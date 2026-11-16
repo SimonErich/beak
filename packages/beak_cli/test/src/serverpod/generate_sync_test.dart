@@ -349,6 +349,92 @@ final class Product extends BeakSchema {
     );
   });
 
+  test('a translation display reads rows under the relation name', () {
+    fixture
+      ..project()
+      ..model('category', '''
+class: Category
+table: category
+fields:
+  id: UuidValue
+  translations: List<CategoryTranslation>?, relation(name=category_translations)
+''')
+      ..model('category_translation', '''
+class: CategoryTranslation
+table: category_translation
+fields:
+  id: UuidValue
+  locale: String
+  name: String
+  category: Category?, relation(name=category_translations, field=categoryId)
+''')
+      ..model('product', '''
+class: Product
+table: product
+fields:
+  id: UuidValue
+  category: Category?, relation(field=categoryId)
+''')
+      ..database([
+        ServerpodFixture.table('category', ['id']),
+        ServerpodFixture.table('category_translation', [
+          'id',
+          'locale',
+          'name',
+          'categoryId',
+        ]),
+        ServerpodFixture.table('product', ['id', 'categoryId']),
+      ])
+      ..define(
+        'catalog/category',
+        '''
+@Resource()
+@ServerpodAdminModel(area: 'catalog', reason: 'Closed.')
+final class Category extends BeakSchema {
+  @Display()
+  @HasMany(owned: true)
+  late final List<CategoryTranslation> translations;
+}''',
+        imports: [
+          'package:shop_definitions/src/catalog/category_translation.dart',
+        ],
+      )
+      ..define('catalog/category_translation', '''
+@Resource()
+@ServerpodAdminModel(area: 'catalog', reason: 'Closed.')
+final class CategoryTranslation extends BeakSchema {
+  late final String locale;
+
+  @Display()
+  late final String name;
+}''')
+      ..define(
+        'catalog/product',
+        '''
+@Resource()
+@ServerpodAdminModel(area: 'catalog', reason: 'Closed.')
+final class Product extends BeakSchema {
+  @BelongsTo()
+  late final Category? category;
+}''',
+        imports: ['package:shop_definitions/src/catalog/category.dart'],
+      );
+
+    runServerpodGenerate(fixture.env());
+
+    final category = fixture.read(
+      'definitions/lib/src/generated/models/catalog/category.beak.dart',
+    );
+    final product = fixture.read(
+      'definitions/lib/src/generated/models/catalog/product.beak.dart',
+    );
+    // The records carry the rows under the relation's key, not the field name.
+    expect(category, contains("key: 'category_translations',"));
+    expect(category, contains("relationKey: 'category_translations',"));
+    expect(category, isNot(contains("relationKey: 'translations',")));
+    expect(product, contains("relationKey: 'category_translations',"));
+  });
+
   test('a stock-only project gets a handler aggregate without arguments', () {
     product(
       handlers: 'server/lib/src/admin',

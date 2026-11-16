@@ -32,6 +32,16 @@ void closeBeakCommandBar() {
   if (entry != null && entry.mounted) entry.remove();
 }
 
+/// The hint of the panel's search: the navigation's placeholder, else the
+/// localized "Search…".
+String beakSearchLabel(BuildContext context, BeakPanelConfig config) =>
+    config.navigation?.searchPlaceholder ??
+    '${BeakLocalizations.of(context).search}…';
+
+/// The keys shown beside the search hint.
+List<String> beakSearchShortcut(BeakPanelConfig config) =>
+    config.navigation?.searchShortcut ?? const ['meta', 'K'];
+
 /// Opens the command palette over the panel's root overlay.
 ///
 /// Closes a palette that is already open.

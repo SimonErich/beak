@@ -225,11 +225,11 @@ Charts read the theme. Series and segments take their colors from the theme's ch
 OiChartThemeData gabelChartTheme(GabelPalette p, GabelText text) =>
     OiChartThemeData(
       grid: OiChartGridTheme(
-        color: p.line,
+        color: p.lineStrong,
         width: 1,
-        dashPattern: const [1, 1],
+        dashPattern: const [1, 2],
       ),
-      centerValueStyle: text(28, 32, weight: 560),
+      centerValueStyle: text(28, 32, weight: 560, width: 106, tracking: -.42),
       legend: OiChartLegendTheme(
         iconSize: 8,
         valueIconSize: 10,
@@ -239,13 +239,13 @@ OiChartThemeData gabelChartTheme(GabelPalette p, GabelText text) =>
       ),
       axis: OiChartAxisTheme(
         labelGap: 8,
-        labelStyle: text(12, 16, weight: 500, tracking: .12),
+        labelStyle: text.tabular(text(12, 16, weight: 500, tracking: .12)),
         labelColor: p.muted,
       ),
       density: const OiChartDensityTheme(
         padding: EdgeInsets.fromLTRB(40, 8, 0, 38),
         radialInset: 7,
-        barWidth: 18,
+        barWidth: 22,
         sectionSpacing: 24,
       ),
     );

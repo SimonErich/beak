@@ -46,7 +46,8 @@ import 'serverpod_beak_data_source.dart';
 /// [roles] answers the account's effective roles after every sign-in; model
 /// permissions are checked against them. [panelRole], when set, must be one of
 /// them or the account cannot enter the panel. [mapException] and
-/// [isUnauthenticated] pass through to the auth adapter.
+/// [isUnauthenticated] pass through to the auth adapter. [account], when set,
+/// names the signed-in account for the shell's account menu.
 Future<void> runServerpodBeakAdmin<C extends ServerpodClientShared>({
   required FutureOr<String> Function() apiUrl,
   required C Function(String url) client,
@@ -57,6 +58,7 @@ Future<void> runServerpodBeakAdmin<C extends ServerpodClientShared>({
   List<Locale> supportedLocales = BeakLocalizations.supportedLocales,
   Iterable<LocalizationsDelegate<Object?>> localizationsDelegates = const [],
   Future<Set<String>> Function(C client)? roles,
+  Future<({String? displayName, String? email})> Function(C client)? account,
   String? panelRole,
   BeakException? Function(Object error, StackTrace stackTrace)? mapException,
   bool Function(Object error)? isUnauthenticated,
@@ -79,15 +81,20 @@ Future<void> runServerpodBeakAdmin<C extends ServerpodClientShared>({
         : (error, stackTrace) =>
               mapException(error, stackTrace) ??
               const BeakInternalException('Authentication transport failed.'),
-    resolveIdentity: roles == null && panelRole == null
+    resolveIdentity: roles == null && panelRole == null && account == null
         ? null
         : (signedIn) async {
             if (!signedIn) return null;
             final granted = roles == null ? const <String>{} : await roles(api);
+            final allowed = panelRole == null || granted.contains(panelRole);
+            // The account is only named for someone who may enter the panel.
+            final named = allowed ? await account?.call(api) : null;
             return BeakAuthIdentity(
               id: session.authInfo?.authUserId ?? '',
+              displayName: named?.displayName,
+              email: named?.email,
               roles: granted,
-              canAccessPanel: panelRole == null || granted.contains(panelRole),
+              canAccessPanel: allowed,
             );
           },
   );

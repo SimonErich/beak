@@ -114,7 +114,7 @@ Sign-in screens follow the panel locale. English and German ship with Beak.
 
 ## Sign out and switching accounts
 
-With `auth:` set and no `shellActions`, the top bar carries `BeakLogoutButton`. Once you set `shellActions` the panel drops that button, because the top bar is yours, so you place it yourself: `BeakLogoutButton(adapter: ...)` takes the same adapter, and `beakDependencies(context)<BeakSessionStore>()` is the default one.
+With `auth:` set, the top bar ends in `BeakAccountMenu`: the signed-in account's initials, opening its name and email (`BeakAuthIdentity.displayName` and `.email`), the theme choice and sign-out. A panel that brings its own `BeakNavigation.userMenu` and no `shellActions` gets `BeakLogoutButton` in the top bar instead, so sign-out stays reachable. Once you set `shellActions` the top bar is yours, so you place it yourself: `BeakLogoutButton(adapter: ...)` takes the same adapter, and `beakDependencies(context)<BeakSessionStore>()` is the default one.
 
 The default store clears its local session first, then asks the server to revoke the token. If the revocation fails, the visitor is signed out locally either way, and the token stays valid on the server until it expires.
 
@@ -276,6 +276,7 @@ Import `package:beak/panel.dart`. The server types are in `package:beak/server.d
 | `BeakAuthGate` | widget | Renders its child only for a signed-in account with access |
 | `BeakAuthRouterRefresh` | `ChangeNotifier` | `redirect(String path)` and the refresh signal for a `GoRouter`, plus `locked`, `lock()` and `unlock()` for the idle lock |
 | `BeakAuthPage`, `BeakAuthMode` | widget, enum | The sign-in, registration and recovery screens; `login`, `register`, `recover` |
+| `BeakAccountMenu` | widget | The default account menu: initials, name, email, theme choice and sign-out |
 | `BeakLogoutButton` | widget | Sign-out button for an adapter |
 | `beakAuthRoutes`, `beakPanelRoutes`, `createBeakRouter` | functions | Routes for a host router, and the full router |
 | `registerBeakDependencies` | function | Registers the client, session store and data source. `externalAuthentication: true` skips the first two |

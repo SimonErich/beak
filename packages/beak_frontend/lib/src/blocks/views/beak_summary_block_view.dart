@@ -45,6 +45,11 @@ class _SummaryQueryView extends HookWidget {
     final result = useState<BeakSummaryResult?>(null);
     final error = useState<BeakException?>(null);
     final loading = useState(true);
+    final groupNames = _useGroupNames(
+      context,
+      block.groupRelation,
+      result.value?.rows ?? const [],
+    );
     useEffect(() {
       var current = true;
       loading.value = true;
@@ -105,25 +110,37 @@ class _SummaryQueryView extends HookWidget {
       );
     }
     final formatting = BeakFormatting.of(context);
+    // Each row's presentation, worked out once per build.
+    final styles = {
+      for (final row in summary.rows) row: block.groupStyle?.call(row),
+    };
+    BeakSummaryGroupStyle? styleOf(BeakSummaryRow row) => styles[row];
     String label(BeakSummaryRow row) =>
-        block.groupStyle?.call(row).label ??
-        (groupColumn == null
-            ? row.group.raw?.toString() ?? formatting.emptyValue
-            : formatting.formatCell(
-                groupColumn,
-                BeakRecord(values: {groupColumn.key: row.group}),
-              ));
-    String display(BeakSummaryRow row, BeakSummaryValue value) {
-      final number = row.valueOf(value.measure);
-      if (number == null) return formatting.emptyValue;
-      if (value.minorUnits && number is int) {
-        return formatting.format(
-          BeakDecimal(number, scale: value.scale),
-          value.format,
-        );
-      }
-      return formatting.format(number, value.format);
-    }
+        styleOf(row)?.label ??
+        switch (row.group.raw) {
+          null => block.emptyGroupLabel ?? formatting.emptyValue,
+          final Object raw when block.groupRelation != null =>
+            groupNames['$raw'] ?? '$raw',
+          final Object raw =>
+            groupColumn == null
+                ? '$raw'
+                : formatting.formatCell(
+                    groupColumn,
+                    BeakRecord(values: {groupColumn.key: row.group}),
+                  ),
+        };
+    String formatValue(BeakSummaryValue value, num number) =>
+        value.minorUnits && number is int
+        ? formatting.format(
+            BeakDecimal(number, scale: value.scale),
+            value.format,
+          )
+        : formatting.format(number, value.format);
+    String display(BeakSummaryRow row, BeakSummaryValue value) =>
+        switch (row.valueOf(value.measure)) {
+          null => formatting.emptyValue,
+          final num number => formatValue(value, number),
+        };
 
     final rows = [...summary.rows];
     if (block.groupOrder.isNotEmpty) {
@@ -135,15 +152,19 @@ class _SummaryQueryView extends HookWidget {
 
       rows.sort((a, b) => rank(a).compareTo(rank(b)));
     }
-    final palette = [
-      context.colors.primary.base,
-      context.colors.warning.base,
-      context.colors.info.base,
-      context.colors.success.base,
-      context.colors.error.base,
-    ];
+    // Series take the theme's chart colors, in order; a theme without any
+    // falls back to its semantic swatches.
+    final palette = context.colors.chart.isNotEmpty
+        ? context.colors.chart
+        : [
+            context.colors.primary.base,
+            context.colors.warning.base,
+            context.colors.info.base,
+            context.colors.success.base,
+            context.colors.error.base,
+          ];
     Color color(int i) =>
-        block.groupStyle?.call(rows[i]).color ?? palette[i % palette.length];
+        styleOf(rows[i])?.color ?? palette[i % palette.length];
     final grouped = query.groupByKey != null;
     final segments = grouped
         ? [
@@ -288,11 +309,14 @@ class _SummaryQueryView extends HookWidget {
           label: block.title,
           showValues: block.showValues,
           showLegend: false,
-          yAxis: OiChartAxis<num>(
-            min: 0,
-            max: block.maximum,
-            divisions: block.divisions,
-          ),
+          yAxis: switch ((block.maximum, block.divisions)) {
+            (null, null) => _countAxis(rows, block.values),
+            (final maximum, final divisions) => OiChartAxis<num>(
+              min: 0,
+              max: maximum,
+              divisions: divisions,
+            ),
+          },
           series: [
             for (var i = 0; i < block.values.length; i++)
               OiBarSeries(
@@ -304,17 +328,15 @@ class _SummaryQueryView extends HookWidget {
             for (final row in rows)
               OiBarCategory(
                 label: label(row),
-                group: block.groupStyle?.call(row).section,
-                emphasized: block.groupStyle?.call(row).emphasized ?? false,
-                colors: block.groupStyle?.call(row).color == null
-                    ? null
-                    : [
-                        for (final _ in block.values)
-                          block.groupStyle!.call(row).color!,
-                      ],
+                group: styleOf(row)?.section,
+                emphasized: styleOf(row)?.emphasized ?? false,
+                colors: switch (styleOf(row)?.color) {
+                  null => null,
+                  final Color color => [for (final _ in block.values) color],
+                },
                 patterns: [
                   for (final _ in block.values)
-                    block.groupStyle?.call(row).hatched == true
+                    styleOf(row)?.hatched == true
                         ? OiBarPattern.diagonal
                         : OiBarPattern.solid,
                 ],
@@ -368,7 +390,39 @@ class _SummaryQueryView extends HookWidget {
           ],
         ),
       ),
-      BeakSummaryPresentation.capacity => _capacityView(context, rows, label),
+      BeakSummaryPresentation.capacity => _capacityView(
+        context,
+        rows,
+        label,
+        styleOf,
+      ),
+      BeakSummaryPresentation.ranking => _RankingView(
+        entries: [
+          for (final row in rows)
+            (
+              label: label(row),
+              value: row.valueOf(block.values.first.measure) ?? 0,
+              text: display(row, block.values.first),
+              color: styleOf(row)?.color,
+            ),
+        ],
+        limit: block.rankedRows,
+        othersLabel: strings.summaryOthers,
+        format: (value) => formatValue(block.values.first, value),
+      ),
+      BeakSummaryPresentation.agenda => _AgendaView(
+        rows: [
+          for (final row in rows)
+            (
+              group: row.group.raw,
+              title:
+                  styleOf(row)?.label ??
+                  '${display(row, block.values.first)} '
+                      '${block.values.first.label}',
+              caption: styleOf(row)?.section,
+            ),
+        ],
+      ),
       BeakSummaryPresentation.table => OiColumn(
         breakpoint: context.breakpoint,
         mainAxisSize: MainAxisSize.min,
@@ -406,7 +460,7 @@ class _SummaryQueryView extends HookWidget {
           : OiSegmentedControl<bool>(
               showLabels: false,
               size: OiSegmentedControlSize.small,
-              semanticLabel: '${block.title} presentation',
+              semanticLabel: strings.summaryPresentation(block.title),
               selected: table.value,
               onChanged: (value) => table.value = value,
               segments: [
@@ -428,10 +482,10 @@ class _SummaryQueryView extends HookWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         gap: const OiResponsive<double>(8),
         children: [
-          if (summary.truncated)
-            const OiLabel.caption(
-              'Only the first groups are shown. Narrow the filters to see every group.',
-            ),
+          // An agenda is short by intent; elsewhere a cut-off is worth saying.
+          if (summary.truncated &&
+              presentation != BeakSummaryPresentation.agenda)
+            OiLabel.caption(strings.summaryTruncated),
           if (block.legend.isNotEmpty)
             OiChartLegend(
               items: [
@@ -439,7 +493,7 @@ class _SummaryQueryView extends HookWidget {
                   OiChartLegendItem(
                     id: '$i',
                     label: block.legend[i].label,
-                    color: block.legend[i].color,
+                    color: block.legend[i].color ?? palette.first,
                     markerShape: block.legend[i].hatched
                         ? OiLegendMarkerShape.hatched
                         : OiLegendMarkerShape.square,
@@ -460,6 +514,7 @@ class _SummaryQueryView extends HookWidget {
     BuildContext context,
     List<BeakSummaryRow> rows,
     String Function(BeakSummaryRow row) label,
+    BeakSummaryGroupStyle? Function(BeakSummaryRow row) styleOf,
   ) {
     final capacity =
         block.capacity ??
@@ -481,13 +536,13 @@ class _SummaryQueryView extends HookWidget {
             for (final row in rows)
               OiCapacityIndicator(
                 label: label(row),
-                subtitle: block.groupStyle?.call(row).section,
+                subtitle: styleOf(row)?.section,
                 horizontal: true,
                 trackWidth: 110,
                 height: capacity.trackHeightInPixels,
                 value: row.valueOf(capacity.used) ?? 0,
                 max: row.valueOf(capacity.total) ?? 0,
-                color: block.groupStyle?.call(row).color,
+                color: styleOf(row)?.color,
                 warningThreshold: capacity.warningThreshold,
                 warningColor: capacity.warningColor,
                 warningText: capacity.warning?.call(row),
@@ -496,5 +551,37 @@ class _SummaryQueryView extends HookWidget {
         ),
       ),
     );
+  }
+}
+
+/// A value axis in whole steps for bars that count: at most five steps of
+/// 1, 2 or 5 times a power of ten reaching the largest value. Bars of
+/// fractional values keep the chart's own axis.
+OiChartAxis<num> _countAxis(
+  List<BeakSummaryRow> rows,
+  List<BeakSummaryValue> values,
+) {
+  final numbers = [
+    for (final row in rows)
+      for (final value in values) ?row.valueOf(value.measure),
+  ];
+  final largest = numbers.fold<num>(0, (max, n) => n > max ? n : max);
+  if (largest <= 0 || numbers.any((n) => n != n.truncate())) {
+    return const OiChartAxis<num>(min: 0);
+  }
+  var magnitude = 1;
+  while (true) {
+    for (final factor in const [1, 2, 5]) {
+      final step = factor * magnitude;
+      if (step * 5 >= largest) {
+        final divisions = (largest / step).ceil();
+        return OiChartAxis<num>(
+          min: 0,
+          max: (step * divisions).toDouble(),
+          divisions: divisions,
+        );
+      }
+    }
+    magnitude *= 10;
   }
 }

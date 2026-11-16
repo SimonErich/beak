@@ -9,6 +9,7 @@ import '../presentation/beak_record_template.dart';
 import '../query/beak_list_defaults.dart';
 import '../query/beak_list_definition.dart';
 import '../query/beak_list_export.dart';
+import '../query/beak_query_controller.dart';
 import 'beak_resource.dart';
 import 'beak_resource_screen.dart';
 
@@ -106,6 +107,7 @@ BeakTableScreen buildStandardTableScreen(
   List<BeakScalarField<Object>>? columns,
   List<BeakTableColumn> leadingColumns = const [],
   List<BeakFilterDef> filters = const [],
+  List<BeakQueryPreset> presets = const [],
   List<BeakActionPresentation>? rowActions,
   BeakQuerySpec? query,
   String? title,
@@ -128,6 +130,7 @@ BeakTableScreen buildStandardTableScreen(
         for (final field in shown) BeakTableColumn.field(field),
       ],
       filters: filters,
+      presets: presets,
       quickFilters: filters.take(defaults.quickFilters).toList(),
       rowActions: rowActions,
       pageSize: defaults.pageSize,

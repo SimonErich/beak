@@ -176,12 +176,16 @@ class BeakFormWidget extends BeakFormNode {
   const BeakFormWidget({
     required this.builder,
     this.showOnRead = true,
+    this.relationLoads = const [],
     super.visibleIf,
     super.enabledIf,
   });
 
   /// Whether this custom content is useful on a record's read surface.
   final bool showOnRead;
+
+  /// Relations the content reads, loaded with the record.
+  final List<BeakRelationLoad> relationLoads;
 
   /// Custom content builder with access to the same local draft.
   final Widget Function(BuildContext context, BeakDraftRecord draft) builder;

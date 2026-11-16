@@ -239,6 +239,26 @@ class BeakLocalizations {
   /// Sign-out shell action.
   String get authSignOut => _de ? 'Abmelden' : 'Sign out';
 
+  /// Accessible name of the account menu, with the account's name when known.
+  String accountMenu(String? name) => switch ((name, _de)) {
+    (null, true) => 'Kontomenü',
+    (null, false) => 'Account menu',
+    (final String name, true) => 'Kontomenü, $name',
+    (final String name, false) => 'Account menu, $name',
+  };
+
+  /// The account menu's name for a signed-in account without a name.
+  String get signedInAccount => _de ? 'Angemeldet' : 'Signed in';
+
+  /// Shows the panel in its light theme.
+  String get themeLight => _de ? 'Helles Design' : 'Light theme';
+
+  /// Shows the panel in its dark theme.
+  String get themeDark => _de ? 'Dunkles Design' : 'Dark theme';
+
+  /// Follows the device's light or dark setting.
+  String get themeSystem => _de ? 'Wie System' : 'Match system';
+
   /// Registration action and screen title.
   String get authRegister => _de ? 'Konto erstellen' : 'Create account';
 
@@ -382,6 +402,64 @@ class BeakLocalizations {
 
   /// Record detail section label.
   String get details => _de ? 'Details' : 'Details';
+
+  /// The attention list when nothing needs anyone to act.
+  String get attentionAllClear => _de
+      ? 'Alles erledigt – nichts braucht gerade Aufmerksamkeit.'
+      : 'All clear – nothing needs attention right now.';
+
+  /// The attention rows beyond the ones shown.
+  String attentionMore(int count) => _de
+      ? (count == 1 ? '1 weiterer Punkt' : '$count weitere Punkte')
+      : (count == 1 ? '1 more item' : '$count more items');
+
+  /// Says a summary shows only its first groups.
+  String get summaryTruncated => _de
+      ? 'Nur die ersten Gruppen werden gezeigt. Filtern Sie enger, um alle zu sehen.'
+      : 'Only the first groups are shown. Narrow the filters to see every group.';
+
+  /// Expands the collapsed sidebar.
+  String get expandSidebar =>
+      _de ? 'Seitenleiste ausklappen' : 'Expand sidebar';
+
+  /// Collapses the sidebar to its icons.
+  String get collapseSidebar =>
+      _de ? 'Seitenleiste einklappen' : 'Collapse sidebar';
+
+  /// The accessible name of the panel's primary rail.
+  String primaryNavigation(String panel) =>
+      _de ? '$panel, Hauptnavigation' : '$panel primary navigation';
+
+  /// The accessible name of a summary's chart or table switch.
+  String summaryPresentation(String title) =>
+      _de ? '$title, Darstellung' : '$title presentation';
+
+  /// The row a ranking folds its remaining groups into.
+  String summaryOthers(int count) =>
+      _de ? 'Weitere ($count)' : 'Others ($count)';
+
+  /// The heading of the attention panel opened from the top bar.
+  String get attentionTitle =>
+      _de ? 'Braucht Aufmerksamkeit' : 'Needs attention';
+
+  /// The accessible name of the attention bell, with how many items wait.
+  String attentionBell(int count) =>
+      _de ? 'Hinweise, $count offen' : 'Notifications, $count open';
+
+  /// The accessible name of the help button and its dialog's close action.
+  String get help => _de ? 'Hilfe' : 'Help';
+
+  /// The heading of the keyboard shortcuts in the help dialog.
+  String get keyboardShortcuts => _de ? 'Tastenkürzel' : 'Keyboard shortcuts';
+
+  /// The shortcut that opens the search.
+  String get shortcutSearch => _de ? 'Suche öffnen' : 'Open search';
+
+  /// The button gathering a page's further actions into one menu.
+  String get moreActions => _de ? 'Weitere' : 'More';
+
+  /// Toggle that reveals a page's aside on a narrow screen.
+  String get summary => _de ? 'Übersicht' : 'Summary';
 
   /// Default first form tab.
   String get general => _de ? 'Allgemein' : 'General';
@@ -634,6 +712,35 @@ class BeakLocalizations {
   String notFoundPath(String path) => _de
       ? 'Die Seite „$path“ wurde nicht gefunden.'
       : 'Page "$path" was not found.';
+
+  /// Heading of the page shown for an unmatched route.
+  String get notFoundTitle =>
+      _de ? 'Diese Seite gibt es nicht' : "We can't find that page";
+
+  /// Explanation on the page shown for an unmatched route.
+  String get notFoundDescription => _de
+      ? 'Der Link ist vielleicht veraltet, oder die Seite wurde verschoben oder '
+            'gelöscht. Prüfen Sie die Adresse oder suchen Sie, was Sie brauchen.'
+      : 'The link may be outdated, or the page was moved or deleted. Check '
+            'the address, or search for what you need.';
+
+  /// Heading above the destinations suggested on the not-found page.
+  String get notFoundSuggestions => _de
+      ? 'Suchen Sie vielleicht eine dieser Seiten?'
+      : 'Were you looking for one of these?';
+
+  /// The reference line support can match a not-found report against.
+  String notFoundReference(String path, String time) => _de
+      ? 'Referenz 404 · $path · $time – geben Sie sie dem Support weiter, wenn '
+            'das Problem bleibt.'
+      : 'Reference 404 · $path · $time – share this with support if the '
+            'problem continues.';
+
+  /// Copies the not-found reference.
+  String get copyReference => _de ? 'Referenz kopieren' : 'Copy reference';
+
+  /// Confirms that the reference was copied.
+  String get referenceCopied => _de ? 'Referenz kopiert' : 'Reference copied';
 
   /// Runs the rule unchanged, translating only a reported validation failure.
   String? validate(BeakRule rule, Object? value) {

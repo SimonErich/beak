@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:obers_ui/obers_ui.dart';
 
+import '../localization/beak_localizations.dart';
 import '../panel/beak_panel_config.dart';
 import '../panel/beak_back_button.dart';
 import '../panel/beak_shell_page_scope.dart';
@@ -112,6 +113,7 @@ final class BeakPageScaffold extends StatelessWidget {
               intrinsic.scrollHeaderWhenCompact &&
               contentWidth < intrinsic.collapseBreakpoint.minWidth;
           return OiPageLayout(
+            asideLabel: BeakLocalizations.of(context).summary,
             padding: pagePadding,
             gap: gapInPixels ?? 16,
             header: scrollHeading ? null : pageHeading,

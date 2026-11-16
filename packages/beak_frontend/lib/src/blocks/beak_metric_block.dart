@@ -64,6 +64,10 @@ final class BeakMetricBlock extends BeakBlock {
     this.unit,
     this.previous,
     this.target,
+    this.comparisonLabel,
+    this.caption,
+    this.featured = false,
+    this.route,
     super.span,
   }) : assert(scale >= 0 && scale <= 12, 'scale must be between 0 and 12'),
        assert(
@@ -108,4 +112,20 @@ final class BeakMetricBlock extends BeakBlock {
 
   /// An optional goal in the aggregate's own units, drawn as a progress track.
   final num? target;
+
+  /// What the change is measured against, shown after it in muted ink
+  /// (`'vs last month'`). Only shown with [previous].
+  final String? comparisonLabel;
+
+  /// A supporting line under the value when there is no change to show, such
+  /// as what the figure covers.
+  final String? caption;
+
+  /// Lifts the card onto the theme's soft highlight, for the one figure a
+  /// dashboard leads with.
+  final bool featured;
+
+  /// The location the card opens when tapped, typically the list the figure
+  /// counts.
+  final String? route;
 }

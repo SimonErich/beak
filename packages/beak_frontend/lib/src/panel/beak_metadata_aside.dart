@@ -27,10 +27,9 @@ BeakCard beakMetadataAside(BuildContext context, BeakModel model) {
 
 BeakFormNode _timestamp(BeakModel model, BeakColumn column, String label) {
   final field = BeakScalarField<Object>(model: model, column: column);
-  return BeakCalculated(
+  return BeakCalculated.field(
+    field,
     label: label,
-    dependencies: [field],
     format: BeakValueFormat.dateTime,
-    value: (state) => state.read(field),
   );
 }

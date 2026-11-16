@@ -567,7 +567,7 @@ theme: GabelTheme(),
 The package builds an `OiThemeData` per mode. Each starts from Obers' own light or dark theme with two font families, then overrides colors, text styles, shadows, borders, icons and the chart palette from a token file:
 
 ```dart title="packages/beak_theme_gabel/lib/src/gabel_theme_data.dart"
-final base = dark
+final base = p.dark
     ? OiThemeData.dark(
         fontFamily: gabelSansFamily,
         monoFontFamily: gabelMonoFamily,

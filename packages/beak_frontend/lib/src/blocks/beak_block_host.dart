@@ -5,10 +5,15 @@ import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:obers_ui/obers_ui.dart';
 import 'package:obers_ui_charts/obers_ui_charts.dart';
 import 'package:signals/signals_flutter.dart';
 
+import '../attention/beak_attention_body.dart';
+import '../attention/beak_attention_list.dart';
+import '../attention/beak_attention_loader.dart';
+import '../presentation/beak_divided_column.dart';
 import '../data/beak_resource_repository.dart';
 import '../data/beak_data_changes.dart';
 import '../query/beak_query_scope.dart';
@@ -26,6 +31,7 @@ import 'beak_block.dart';
 import 'beak_chart_data.dart';
 import 'beak_chart_family.dart';
 
+part 'views/beak_attention_block_view.dart';
 part 'views/beak_calendar_block_view.dart';
 part 'views/beak_bubble_chart_block_view.dart';
 part 'views/beak_candlestick_chart_block_view.dart';
@@ -40,6 +46,7 @@ part 'views/beak_invoice_block_view.dart';
 part 'views/beak_kanban_block_view.dart';
 part 'views/beak_metric_block_view.dart';
 part 'views/beak_summary_block_view.dart';
+part 'views/beak_summary_lists.dart';
 part 'views/beak_pricing_block_view.dart';
 part 'views/beak_carousel_block_view.dart';
 part 'views/beak_map_block_view.dart';
@@ -85,7 +92,7 @@ class BeakBlockHost extends StatelessWidget {
     final BeakColumnBlock column => _column(context, column),
     final BeakRowBlock row => _row(context, row),
     final BeakGridBlock grid => _grid(context, grid),
-    final BeakCardBlock card => _card(card),
+    final BeakCardBlock card => _card(context, card),
     final BeakSectionBlock section => _section(context, section),
     final BeakTabsBlock tabs => _BeakTabsHost(block: tabs),
     final BeakChartBlock chart => _BeakChartBlockView(block: chart),
@@ -100,6 +107,9 @@ class BeakBlockHost extends StatelessWidget {
     ),
     final BeakTableBlock table => _BeakTableBlockView(block: table),
     final BeakMetricBlock metric => _BeakMetricBlockView(block: metric),
+    final BeakAttentionBlock attention => _BeakAttentionBlockView(
+      block: attention,
+    ),
     final BeakSummaryBlock summary => _BeakSummaryBlockView(block: summary),
     final BeakMapBlock map => _BeakMapBlockView(block: map),
     final BeakTileMapBlock tileMap => _BeakTileMapBlockView(block: tileMap),
@@ -248,14 +258,21 @@ class BeakBlockHost extends StatelessWidget {
   }
   // --8<-- [end:spanned]
 
-  Widget _card(BeakCardBlock block) => OiCard(
+  Widget _card(BuildContext context, BeakCardBlock block) => OiCard(
     headerGap: block.headerGapInPixels,
     title: switch (block.title) {
       final String title => OiLabel.h4(title),
       null => null,
     },
     subtitle: switch (block.subtitle) {
-      final String subtitle => OiLabel.caption(subtitle),
+      final String subtitle => OiLabel.body(
+        subtitle,
+        color: context.colors.textMuted,
+      ),
+      null => null,
+    },
+    trailing: switch (block.link) {
+      final BeakBlockLink link => _BlockLink(link),
       null => null,
     },
     footer: switch (block.footer) {
@@ -497,3 +514,21 @@ class _BeakTabsHost extends HookWidget {
   }
 }
 // --8<-- [end:tabsHost]
+
+/// A block header's trailing link, such as "View all".
+class _BlockLink extends StatelessWidget {
+  const _BlockLink(this.link);
+
+  final BeakBlockLink link;
+
+  @override
+  Widget build(BuildContext context) => OiTappable(
+    semanticLabel: link.label,
+    onTap: () => context.go(link.route),
+    child: OiLabel.variant(
+      link.label,
+      variant: OiLabelVariant.link,
+      style: const TextStyle(fontWeight: FontWeight.w500),
+    ),
+  );
+}

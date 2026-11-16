@@ -1939,6 +1939,10 @@ enum BeakCalculatedPresentation {
   message,
 }
 
+/// The weight of a read-only value: regular, like a read-only input, not
+/// the medium emphasis of a featured detail.
+const _readOnlyValueStyle = TextStyle(fontWeight: FontWeight.w400);
+
 /// A reactive display calculation. It is never written as a model field.
 class BeakCalculated extends BeakFormNode {
   /// Displays a reactive calculation from the live draft.
@@ -1964,12 +1968,13 @@ class BeakCalculated extends BeakFormNode {
   ///
   /// [format] follows the column: currency for money (the draft already
   /// reads integer minor units as a decimal amount), a date or date-time for
-  /// dates, text otherwise.
+  /// dates, text otherwise. The label sits above the value, the way a
+  /// read-only input shows it, unless [presentation] says otherwise.
   factory BeakCalculated.field(
     BeakScalarField<Object> field, {
     String? label,
     BeakValueFormat? format,
-    BeakCalculatedPresentation presentation = BeakCalculatedPresentation.text,
+    BeakCalculatedPresentation presentation = BeakCalculatedPresentation.detail,
   }) {
     final column = field.column;
     final bool money = column.semantic.kind == BeakSemanticKind.money;
@@ -1978,6 +1983,9 @@ class BeakCalculated extends BeakFormNode {
       labelBuilder: label == null ? (_) => field.label : null,
       dependencies: [field],
       presentation: presentation,
+      valueStyle: presentation == BeakCalculatedPresentation.detail
+          ? _readOnlyValueStyle
+          : null,
       format:
           format ??
           switch (column) {
@@ -2039,12 +2047,16 @@ class BeakFormWidget extends BeakFormNode {
   const BeakFormWidget({
     required this.builder,
     this.showOnRead = true,
+    this.relationLoads = const [],
     super.visibleIf,
     super.enabledIf,
   });
 
   /// Whether this custom content is useful on a record's read surface.
   final bool showOnRead;
+
+  /// Relations the content reads, loaded with the record.
+  final List<BeakRelationLoad> relationLoads;
 
   /// Custom content builder with access to the same local draft.
   final Widget Function(BuildContext context, BeakDraftRecord draft) builder;

@@ -75,30 +75,66 @@ class _BeakMetricBlockView extends HookWidget {
 
     final strings = BeakLocalizations.of(context);
     final formatting = BeakFormatting.of(context);
+    final colors = context.colors;
+    final semantic = context.theme.resolvedSemanticColors;
+    final route = block.route;
     return OiCard(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+      color: block.featured ? semantic.highlight.soft : null,
+      onTap: route == null ? null : () => context.go(route),
+      label: block.label,
       child: OiColumn(
         breakpoint: context.breakpoint,
         gap: const OiResponsive<double>(8),
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          OiRow(
-            breakpoint: context.breakpoint,
-            gap: const OiResponsive<double>(8),
+          Row(
             children: [
-              if (block.icon case final IconData icon)
-                OiIcon.decorative(icon: icon),
-              Expanded(child: OiLabel.small(block.label)),
+              Expanded(
+                child: OiLabel.body(
+                  block.label,
+                  color: colors.textMuted,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (block.icon case final IconData icon) ...[
+                const SizedBox(width: 12),
+                BeakToneTile(icon: icon, tone: BeakColor.muted),
+              ],
             ],
           ),
-          if (loading.value)
-            OiProgress.linear(indeterminate: true, label: strings.loading)
+          if (loading.value && loaded.value == null)
+            Semantics(
+              label: strings.loading,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  width: 96,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: semantic.surfaces.well,
+                    borderRadius: context.radius.sm,
+                  ),
+                ),
+              ),
+            )
           else if (error.value case final BeakException failure) ...[
             OiLabel.small(strings.errorMessage(failure)),
-            OiButton.ghost(label: strings.retry, onTap: () => attempt.value++),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OiButton.ghost(
+                label: strings.retry,
+                size: OiButtonSize.small,
+                onTap: () => attempt.value++,
+              ),
+            ),
           ] else if (loaded.value case (:final value, :final previous)) ...[
-            OiLabel.h2(_formatted(formatting, value)),
+            _value(context, formatting, _formatted(formatting, value)),
             if (previous case final num prior when prior != 0)
-              _delta(context, formatting, (value - prior) / prior.abs()),
+              _delta(context, formatting, (value - prior) / prior.abs())
+            else if (block.caption case final String caption)
+              OiLabel.caption(caption, color: colors.textMuted),
             if (block.target case final num target when target > 0)
               OiProgress.linear(
                 value: (value / target).clamp(0, 1).toDouble(),
@@ -109,6 +145,38 @@ class _BeakMetricBlockView extends HookWidget {
           ],
         ],
       ),
+    );
+  }
+
+  /// The figure at 28/32 with equal-width digits; the decimals of an amount
+  /// step back into subtle ink, so the whole units read first.
+  Widget _value(BuildContext context, BeakFormatting formatting, String text) {
+    // The theme's large-figure role, the one a donut's center value uses.
+    final base =
+        (context.components.chart?.centerValueStyle ?? context.textTheme.h2)
+            .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final separator = formatting.decimalSeparator;
+    final match = RegExp(
+      '${RegExp.escape(separator)}\\d+\$',
+    ).firstMatch(text.trimRight());
+    final decimals =
+        block.format == BeakValueFormat.currency &&
+        match != null &&
+        block.unit == null;
+    return Text.rich(
+      TextSpan(
+        style: base,
+        children: [
+          TextSpan(text: decimals ? text.substring(0, match.start) : text),
+          if (decimals)
+            TextSpan(
+              text: text.substring(match.start),
+              style: TextStyle(color: context.colors.textSubtle),
+            ),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 
@@ -136,26 +204,45 @@ class _BeakMetricBlockView extends HookWidget {
     };
   }
 
-  /// The signed percentage change, coloured and marked by its direction.
+  /// The signed percentage change, to one decimal, in the success or danger
+  /// ink with a direction arrow, followed by
+  /// [BeakMetricBlock.comparisonLabel].
   Widget _delta(BuildContext context, BeakFormatting formatting, num change) {
-    final text = '${change > 0 ? '+' : ''}${formatting.percent(change)}';
-    if (change == 0) {
-      return OiLabel.small(text, color: context.colors.textMuted);
-    }
-    final rising = change > 0;
-    final color = rising
+    final text =
+        '${change > 0
+            ? '+'
+            : change < 0
+            ? '−'
+            : ''}'
+        '${formatting.percent(change.abs(), precision: 1)}';
+    final muted = context.colors.textMuted;
+    final color = change == 0
+        ? muted
+        : change > 0
         ? context.colors.success.base
         : context.colors.error.base;
-    return OiRow(
-      breakpoint: context.breakpoint,
-      gap: const OiResponsive<double>(4),
+    return Row(
       children: [
-        OiIcon.decorative(
-          icon: rising ? OiIcons.trendingUp : OiIcons.trendingDown,
-          size: 16,
-          color: color,
-        ),
-        OiLabel.small(text, color: color),
+        if (change != 0) ...[
+          OiIcon.decorative(
+            icon: change > 0 ? OiIcons.arrowUpRight : OiIcons.arrowDownRight,
+            size: 16,
+            color: color,
+          ),
+          const SizedBox(width: 4),
+        ],
+        OiLabel.caption(text, color: color),
+        if (block.comparisonLabel case final String comparison) ...[
+          const SizedBox(width: 4),
+          Flexible(
+            child: OiLabel.caption(
+              comparison,
+              color: muted,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
       ],
     );
   }

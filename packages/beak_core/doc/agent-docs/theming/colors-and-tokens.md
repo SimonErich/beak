@@ -136,86 +136,44 @@ abstract final class GabelLight {
 `GabelPalette(dark:)` picks one class by brightness, and `gabelColors` maps its tokens onto the obers_ui slots. First a helper that turns a design's three colors into a swatch, with `dark` deliberately set to the ink color so soft badges read well:
 
 ```dart title="packages/beak_theme_gabel/lib/src/gabel_colors.dart"
-OiColorSwatch _swatch(Color value, Color soft, Color foreground) =>
-    OiColorSwatch(
-      base: value,
-      light: soft,
-      dark: value,
-      muted: soft,
-      foreground: foreground,
-    );
+/// A legacy swatch of one semantic role: `base` fills, `light` and `muted`
+/// carry the soft surface, `dark` the ink.
+OiColorSwatch _swatch(OiRoleColors role, {Color? base}) => OiColorSwatch(
+  base: base ?? role.base,
+  light: role.soft,
+  dark: role.ink,
+  muted: role.soft,
+  foreground: role.onColor,
+);
 ```
 
 Then the whole `OiColorScheme`, copied from the stock theme and overridden slot by slot:
 
 ```dart title="packages/beak_theme_gabel/lib/src/gabel_colors.dart"
-OiColorScheme gabelColors(OiColorScheme base, GabelPalette p) {
-  final pick = p.pick;
-  return base.copyWith(
-    background: p.canvas,
-    surface: p.sheet,
-    surfaceSubtle: p.well,
-    surfaceHover: pick(GabelLight.fillHover, GabelDark.fillHover),
-    surfaceActive: pick(GabelLight.fillPress, GabelDark.fillPress),
-    overlay: pick(GabelLight.scrim, GabelDark.scrim),
-    text: p.ink,
-    textSubtle: p.subtle,
-    textMuted: p.muted,
-    textInverse: pick(GabelLight.onInverse, GabelDark.onInverse),
-    textOnPrimary: p.onPrimary,
-    border: p.border,
-    borderSubtle: p.line,
-    borderFocus: p.primaryInk,
-    borderError: p.dangerInk,
-    primary: _swatch(
-      p.primary,
-      p.primarySoft,
-      p.onPrimary,
-    ).copyWith(dark: p.primaryInk),
-    accent: _swatch(
-      pick(GabelLight.secondary, GabelDark.secondary),
-      pick(GabelLight.secondarySoft, GabelDark.secondarySoft),
-      pick(GabelLight.onSecondary, GabelDark.onSecondary),
-    ),
-    success: _swatch(
-      pick(GabelLight.successInk, GabelDark.successInk),
-      pick(GabelLight.successSoft, GabelDark.successSoft),
-      pick(GabelLight.onSuccess, GabelDark.onSuccess),
-    ),
-    warning: _swatch(
-      pick(GabelLight.warningInk, GabelDark.warningInk),
-      pick(GabelLight.warningSoft, GabelDark.warningSoft),
-      pick(GabelLight.onWarning, GabelDark.onWarning),
-    ),
-    error: _swatch(
-      p.dangerInk,
-      p.dangerSoft,
-      pick(GabelLight.onDanger, GabelDark.onDanger),
-    ),
-    info: _swatch(
-      pick(GabelLight.secondaryInk, GabelDark.secondaryInk),
-      pick(GabelLight.secondarySoft, GabelDark.secondarySoft),
-      pick(GabelLight.onSecondary, GabelDark.onSecondary),
-    ),
-    chart: p.dark
-        ? const [
-            GabelDark.chart1,
-            GabelDark.chart2,
-            GabelDark.chart3,
-            GabelDark.chart4,
-            GabelDark.chart5,
-            GabelDark.chart6,
-          ]
-        : const [
-            GabelLight.chart1,
-            GabelLight.chart2,
-            GabelLight.chart3,
-            GabelLight.chart4,
-            GabelLight.chart5,
-            GabelLight.chart6,
-          ],
-  );
-}
+OiColorScheme gabelColors(OiColorScheme base, GabelPalette p) => base.copyWith(
+  background: p.canvas,
+  surface: p.sheet,
+  surfaceSubtle: p.well,
+  surfaceHover: p.fillHover,
+  surfaceActive: p.fillPress,
+  overlay: p.scrim,
+  text: p.ink,
+  textSubtle: p.subtle,
+  textMuted: p.muted,
+  textInverse: p.onInverse,
+  textOnPrimary: p.onPrimary,
+  border: p.border,
+  borderSubtle: p.line,
+  borderFocus: p.primaryInk,
+  borderError: p.dangerInk,
+  primary: _swatch(p.semantic.primary),
+  accent: _swatch(p.secondary),
+  success: _swatch(p.success, base: p.success.ink),
+  warning: _swatch(p.warning, base: p.warning.ink),
+  error: _swatch(p.danger, base: p.danger.ink),
+  info: _swatch(p.secondary, base: p.secondary.ink),
+  chart: p.charts.categorical,
+);
 ```
 
 Read the mapping as a table of your own: the design's `canvas` is `background`, `sheet` is `surface`, `well` is `surfaceSubtle`, `fill-hover` and `fill-press` are `surfaceHover` and `surfaceActive`, `scrim` is `overlay`, `ink` is `text`, `line` is `borderSubtle`, and each status swatch takes the color's `-ink` token as `base` and `dark`, and its `-soft` token as `light` and `muted`. The six `chart` colors are a list in series order. Everything the design does not name (`glassBackground`, `glassBorder`) keeps the stock value, because the code starts from `base.copyWith(...)`.

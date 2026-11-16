@@ -3,10 +3,10 @@ import 'package:obers_ui/obers_ui.dart';
 
 import '../gabel_palette.dart';
 import '../gabel_text.dart';
-import '../tokens/gabel_dark.dart';
-import '../tokens/gabel_light.dart';
+import '../gabel_theme_data.dart';
 
-/// The Gabel theme for `OiCard`.
+/// The Gabel theme for `OiCard`: a 14 px sheet on the hairline sheet shadow,
+/// 24 px of padding and a 16/24 title over a muted subtitle.
 OiCardThemeData gabelCardTheme(GabelPalette p) => OiCardThemeData(
   headerAlignment: CrossAxisAlignment.start,
   subtitleGap: 2,
@@ -15,26 +15,11 @@ OiCardThemeData gabelCardTheme(GabelPalette p) => OiCardThemeData(
   backgroundColor: p.sheet,
   borderColor: const Color(0x00000000),
   borderWidth: 0,
-  shadow: [
-    BoxShadow(
-      color: p.dark ? GabelDark.line : const Color(0x0E1D1E29),
-      spreadRadius: 1,
-    ),
-    const BoxShadow(
-      color: Color(0x0A1D1E29),
-      offset: Offset(0, 1),
-      blurRadius: 2,
-    ),
-    const BoxShadow(
-      color: Color(0x121D1E29),
-      offset: Offset(0, 3),
-      blurRadius: 8,
-      spreadRadius: -4,
-    ),
-  ],
+  shadow: gabelSheetShadow(p),
 );
 
-/// The Gabel theme for `OiTable`.
+/// The Gabel theme for `OiTable`: a 40 px caption-role header and 56 px rows
+/// that take the translucent hover wash.
 OiTableThemeData gabelTableTheme(GabelPalette p, GabelText text) =>
     OiTableThemeData(
       rowBorderRadius: const BorderRadius.all(Radius.circular(4)),
@@ -43,7 +28,7 @@ OiTableThemeData gabelTableTheme(GabelPalette p, GabelText text) =>
       headerBackground: p.sheet,
       borderColor: p.line,
       selectedBackground: p.primarySoft,
-      hoverBackground: p.well,
+      hoverBackground: p.fillHover,
       headerTextStyle: text(
         12,
         16,
@@ -69,25 +54,31 @@ OiCapacityThemeData gabelCapacityTheme(GabelPalette p, GabelText text) =>
       alignWarningWithTrack: true,
     );
 
-/// The Gabel theme for `OiBulkBar`.
-OiBulkBarThemeData gabelBulkBarTheme(GabelText text) => OiBulkBarThemeData(
-  padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-  borderRadius: const BorderRadius.all(Radius.circular(10)),
-  labelStyle: text(14, 20, weight: 500, foreground: GabelLight.onInverse),
-  compactSeparator: true,
-  actionStyle: OiButtonVariantStyle(
-    background: GabelLight.onInverse.withValues(alpha: .12),
-    foreground: GabelLight.onInverse,
-    backgroundHover: GabelLight.onInverse.withValues(alpha: .18),
-    backgroundPressed: GabelLight.onInverse.withValues(alpha: .24),
-  ),
-  destructiveActionStyle: OiButtonVariantStyle(
-    background: GabelLight.onInverse.withValues(alpha: .12),
-    foreground: GabelDark.dangerInk,
-    backgroundHover: GabelLight.onInverse.withValues(alpha: .18),
-    backgroundPressed: GabelLight.onInverse.withValues(alpha: .24),
-  ),
-);
+/// The Gabel theme for `OiBulkBar`: the inverse surface with translucent
+/// actions.
+OiBulkBarThemeData gabelBulkBarTheme(GabelPalette p, GabelText text) {
+  final on = p.onInverse;
+  return OiBulkBarThemeData(
+    padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+    borderRadius: const BorderRadius.all(Radius.circular(10)),
+    labelStyle: text(14, 20, weight: 500, foreground: on),
+    compactSeparator: true,
+    actionStyle: OiButtonVariantStyle(
+      background: on.withValues(alpha: .12),
+      foreground: on,
+      backgroundHover: on.withValues(alpha: .18),
+      backgroundPressed: on.withValues(alpha: .24),
+    ),
+    destructiveActionStyle: OiButtonVariantStyle(
+      background: on.withValues(alpha: .12),
+      // The inverse surface flips the mode: the light soft fill reads on the
+      // dark inverse, the dark text color on the light one.
+      foreground: p.dark ? p.danger.onColor : p.dangerSoft,
+      backgroundHover: on.withValues(alpha: .18),
+      backgroundPressed: on.withValues(alpha: .24),
+    ),
+  );
+}
 
 /// The Gabel theme for `OiActionBar`.
 OiActionBarThemeData gabelActionBarTheme() => const OiActionBarThemeData(
@@ -106,7 +97,7 @@ OiPaginationThemeData gabelPaginationTheme(GabelPalette p, GabelText text) =>
       showFirstLast: false,
       siblingCount: 2,
       activeBackground: p.primarySoft,
-      activeForeground: p.primary,
+      activeForeground: p.primaryInk,
       buttonRadius: const BorderRadius.all(Radius.circular(8)),
       buttonSize: 32,
       buttonSpacing: 2,

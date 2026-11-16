@@ -2,6 +2,7 @@ import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obers_ui/obers_ui.dart';
 
+import '../attention/beak_attention_source.dart';
 import 'beak_chart_data.dart';
 import '../panel/beak_panel_access.dart';
 import '../panel/beak_panel_config.dart';
@@ -10,6 +11,7 @@ import '../table/beak_table_action.dart';
 
 part 'beak_accordion_block.dart';
 part 'beak_alert_block.dart';
+part 'beak_attention_block.dart';
 part 'beak_badge_block.dart';
 part 'beak_breadcrumbs_block.dart';
 part 'beak_bubble_chart_block.dart';

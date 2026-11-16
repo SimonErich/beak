@@ -96,6 +96,7 @@ class BeakDataTable extends HookWidget {
     this.queryController,
     this.presentations,
     this.showStatusBar = true,
+    this.paginated = true,
     this.shrinkWrap = false,
     this.rowHeightInPixels,
     this.showBulkActionBar = true,
@@ -181,6 +182,10 @@ class BeakDataTable extends HookWidget {
 
   /// Optional status count above pagination.
   final bool showStatusBar;
+
+  /// Whether page controls show under the rows; a preview of one page turns
+  /// them off.
+  final bool paginated;
 
   /// Available page lengths; current length is always included.
   final List<int> pageSizeOptions;
@@ -453,7 +458,9 @@ class BeakDataTable extends HookWidget {
                   ...pageSizeOptions,
                   viewModel.spec.value.pagination.perPage,
                 }.toList()..sort()),
-                paginationMode: OiTablePaginationMode.pages,
+                paginationMode: paginated
+                    ? OiTablePaginationMode.pages
+                    : OiTablePaginationMode.none,
                 totalRows: page?.total ?? 0,
                 onPageChange: (zeroBasedPage, pageSize) {
                   final spec = viewModel.spec.value;

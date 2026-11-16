@@ -152,6 +152,46 @@ class BeakValueBinding<T extends Object> {
   /// Formats the typed value without narrowing its callback through covariance.
   String? formatDisplay(BeakDraftReader reader, BeakFormatPolicy formatting) =>
       display?.call(read(reader), formatting);
+
+  /// The value as text, read from a loaded [record] and formatted the way a
+  /// record template shows it.
+  String textFrom(BeakRecord record, BeakFormatPolicy formatting) =>
+      _bindingText(this, _RecordReader(record), record, formatting);
+}
+
+/// [binding]'s value as text: its own display, its format, a field's
+/// display format or the column's cell format, in that order.
+String _bindingText<T extends Object>(
+  BeakValueBinding<T> binding,
+  BeakDraftReader reader,
+  BeakRecord row,
+  BeakFormatPolicy formatting,
+) {
+  if (binding.hasDisplay) {
+    return binding.formatDisplay(reader, formatting) ?? formatting.emptyValue;
+  }
+  final field = binding.field;
+  if (field == null) {
+    return formatting.format(
+      binding.read(reader),
+      binding.format ?? BeakValueFormat.text,
+    );
+  }
+  if (field case BeakFormattedField<Object>(
+    :final format,
+    :final minorUnits,
+    :final scale,
+  )) {
+    final raw = binding.read(reader);
+    return formatting.format(
+      minorUnits && raw is int ? BeakDecimal(raw, scale: scale) : raw,
+      format,
+    );
+  }
+  final owner = field.ownerRecord(row);
+  return owner == null
+      ? formatting.emptyValue
+      : formatting.formatCell(field.column, owner);
 }
 
 /// A coordinated accessible foreground/background pair for identity avatars.
@@ -552,29 +592,7 @@ class BeakRecordTemplateView extends StatelessWidget {
               BeakColor.muted => context.colors.textMuted,
               null => secondary ? context.colors.textMuted : null,
             };
-        String text() {
-          if (binding.hasDisplay) {
-            return binding.formatDisplay(reader, formatting)!;
-          }
-          if (field == null) {
-            return formatting.format(binding.read(reader), binding.format!);
-          }
-          if (field case BeakFormattedField<Object>(
-            :final format,
-            :final minorUnits,
-            :final scale,
-          )) {
-            final raw = binding.read(reader);
-            return formatting.format(
-              minorUnits && raw is int ? BeakDecimal(raw, scale: scale) : raw,
-              format,
-            );
-          }
-          final owner = field.ownerRecord(row);
-          return owner == null
-              ? formatting.emptyValue
-              : formatting.formatCell(field.column, owner);
-        }
+        String text() => _bindingText(binding, reader, row, formatting);
 
         final heading = identical(binding, template.title)
             ? titleVariant

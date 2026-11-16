@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -24,6 +26,9 @@ enum BeakListToolbarRegion {
   /// Search, filter and saved-view controls only.
   controls,
 }
+
+/// How long typing pauses before the list searches for the term.
+const _searchDebounce = Duration(milliseconds: 250);
 
 /// Shared list controls; filters remain staged until the sheet is applied.
 class BeakListToolbar extends HookWidget {
@@ -89,12 +94,54 @@ class BeakListToolbar extends HookWidget {
     final search = useTextEditingController(
       text: controller.state.value.search,
     );
+    // Typing settles before the list re-queries: one request per pause, not
+    // one per keystroke. Enter applies the term at once.
+    final pendingSearch = useRef<Timer?>(null);
+    useEffect(
+      () =>
+          () => pendingSearch.value?.cancel(),
+      const [],
+    );
+    void applySearch(String term) {
+      pendingSearch.value?.cancel();
+      pendingSearch.value = null;
+      if (!controller.isDisposed && controller.state.value.search != term) {
+        controller.setSearch(term);
+      }
+    }
+
+    void scheduleSearch(String term) {
+      pendingSearch.value?.cancel();
+      pendingSearch.value = Timer(_searchDebounce, () => applySearch(term));
+    }
+
     useEffect(
       () => effect(() {
         final value = controller.state.value.search;
+        // A term still being typed is not overwritten by the applied one.
+        if (pendingSearch.value?.isActive ?? false) return;
         if (search.text != value) search.text = value;
       }),
       [controller, search],
+    );
+    // The toolbar's compact search field theme, derived once per theme
+    // instead of on every rebuild of the list.
+    final theme = context.theme;
+    final compactSearchTheme = useMemoized(
+      () => theme.copyWith(
+        components: theme.components.copyWith(
+          textInput:
+              (theme.components.textInput ?? const OiTextInputThemeData())
+                  .copyWith(
+                    height: theme.componentSizes.small,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                  ),
+        ),
+      ),
+      [theme],
     );
     return SignalBuilder(
       builder: (context) {
@@ -189,28 +236,14 @@ class BeakListToolbar extends HookWidget {
                     final searchInput = Semantics(
                       label: BeakLocalizations.of(context).search,
                       child: OiThemeScope(
-                        data: context.theme.copyWith(
-                          components: context.components.copyWith(
-                            textInput:
-                                (context.components.textInput ??
-                                        const OiTextInputThemeData())
-                                    .copyWith(
-                                      height:
-                                          context.theme.componentSizes.small,
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 6,
-                                          ),
-                                    ),
-                          ),
-                        ),
+                        data: compactSearchTheme,
                         child: OiTextInput.search(
                           placeholder:
                               definition.searchPlaceholder ??
                               BeakLocalizations.of(context).searchPlaceholder,
                           controller: search,
-                          onChanged: controller.setSearch,
+                          onChanged: scheduleSearch,
+                          onSubmitted: applySearch,
                         ),
                       ),
                     );

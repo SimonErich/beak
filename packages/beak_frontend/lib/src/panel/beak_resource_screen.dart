@@ -8,6 +8,7 @@ import '../query/beak_list_definition.dart';
 import '../presentation/beak_action_presentation.dart';
 import '../presentation/beak_record_template.dart';
 import '../query/beak_list_defaults.dart';
+import '../query/beak_query_controller.dart';
 import 'beak_standard_resource.dart';
 
 /// A conventional resource route supplied by a screen definition.
@@ -204,13 +205,14 @@ class BeakTableScreen extends BeakResourceScreen {
   /// The list [BeakResource.standard] shows, for a resource with its own
   /// screens: [columns] (the model's table fields by default) after
   /// [leadingColumns], titled with the model's plural label unless [title]
-  /// is given, with the panel's list conventions from [defaults] and a CSV
-  /// export of the shown fields.
+  /// is given, with the panel's list conventions from [defaults], [presets]
+  /// as tabs above the table and a CSV export of the shown fields.
   factory BeakTableScreen.standard(
     BeakModel model, {
     List<BeakScalarField<Object>>? columns,
     List<BeakTableColumn> leadingColumns = const [],
     List<BeakFilterDef> filters = const [],
+    List<BeakQueryPreset> presets = const [],
     List<BeakActionPresentation>? rowActions,
     BeakQuerySpec? query,
     String? title,
@@ -220,6 +222,7 @@ class BeakTableScreen extends BeakResourceScreen {
     columns: columns,
     leadingColumns: leadingColumns,
     filters: filters,
+    presets: presets,
     rowActions: rowActions,
     query: query,
     title: title,

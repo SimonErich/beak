@@ -283,6 +283,9 @@ void main() {
         final auth = _TestAuth(signedIn: true);
         await pump(tester, config(auth: BeakAuthConfig(adapter: auth)));
         final router = GoRouter.of(tester.element(find.byType(OiAppShell)));
+        // Sign-out lives in the account menu in the top bar's last slot.
+        await tester.tap(find.byType(OiUserMenu));
+        await tester.pumpAndSettle();
         expect(find.text('Sign out'), findsOneWidget);
         await tester.tap(find.text('Sign out'));
         await tester.pumpAndSettle();

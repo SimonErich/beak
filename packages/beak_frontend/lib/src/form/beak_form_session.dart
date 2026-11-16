@@ -2185,6 +2185,7 @@ class BeakFormSession {
       ),
       dependencies,
     ).relationLoads,
+    BeakFormWidget(:final relationLoads) => relationLoads,
     BeakFormLinks(:final links) => beakWithFieldLoads(
       BeakQuerySpec(table: model.table),
       [for (final link in links) ...link.destination.dependencies],

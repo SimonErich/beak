@@ -354,7 +354,10 @@ void main() {
       routerOf(tester).go('/unicorns');
       await tester.pumpAndSettle();
 
-      expect(find.byType(OiErrorPage), findsOneWidget);
+      expect(find.byType(BeakNotFoundPage), findsOneWidget);
+      expect(find.text("We can't find that page"), findsOneWidget);
+      // Inside the shell: the navigation is still there.
+      expect(find.byType(OiAppShell), findsOneWidget);
     });
   });
 

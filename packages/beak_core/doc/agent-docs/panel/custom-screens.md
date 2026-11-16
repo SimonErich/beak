@@ -103,6 +103,7 @@ BeakScreen shopOperations() => BeakScreen(
 | `icon` | required | A `BeakIconToken` for the sidebar |
 | `body` | required | The `BeakBlock` that is the page |
 | `navigationTitle` | `title` | A shorter sidebar label |
+| `heading` | none | `BeakScreenHeading Function(BuildContext)` for the framed header, built again every hour: a title that follows the time of day and a subtitle such as the date |
 | `navigationGroup` | none | The sidebar heading the entry is filed under |
 | `showInNav` | `true` | `false` keeps the route and drops the sidebar entry, for pages reached only by a link |
 | `framed` | `true` | Wraps the body in the page header, gutters and scrolling |
@@ -295,13 +296,14 @@ const BeakScreen({
   this.showInNav = true,
   this.framed = true,
   this.canAccess,
+  this.heading,
 });
 ```
 
 | Symbol | Notes |
 | --- | --- |
 | `BeakScreen` | Immutable; `effectiveNavigationTitle` is `navigationTitle ?? title`; `location` is `path` |
-| `BeakScreenView` | Widget that renders a `BeakScreen`, framed or full-bleed |
+| `BeakScreenView` | Widget that renders a `BeakScreen`, framed or full-bleed; it follows the clock: the heading is rebuilt hourly and the body is rebuilt when the calendar day changes, so blocks with relative dates fetch again |
 | `BeakCustomResourceScreen` | `const BeakCustomResourceScreen({required this.builder, required super.roles})`, with `Widget Function(BuildContext context, Object? recordId) builder` |
 | `BeakScreenRole` | `list`, `read`, `create`, `edit` |
 | `BeakWidgetBlock` | `const BeakWidgetBlock(this.builder, {super.span})`, `builder` is a `WidgetBuilder` |

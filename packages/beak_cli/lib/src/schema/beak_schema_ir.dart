@@ -297,6 +297,23 @@ final class BeakSchemaIr {
   /// The translation relation whose row names a record, or `null`.
   final String? displayTranslationRelation;
 
+  /// The key the records carry [displayTranslationRelation]'s rows under: the
+  /// relation's own key (a Serverpod relation name such as
+  /// `product_translations`), not the Dart field naming it.
+  String? get displayTranslationRelationKey =>
+      switch (displayTranslationRelation) {
+        null => null,
+        final String name =>
+          relations
+                  .where(
+                    (relation) =>
+                        relation.fieldName == name || relation.key == name,
+                  )
+                  .firstOrNull
+                  ?.key ??
+              name,
+      };
+
   /// The translation column with the text, when [displayTranslationRelation]
   /// is set.
   final String? displayTranslationColumn;

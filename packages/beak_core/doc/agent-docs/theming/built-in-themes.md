@@ -154,6 +154,52 @@ $ grep -n "Gabel" lib/beak/panel.g.dart
 
 The tokens are plain constants, so a screen can use them where a design asks for an exact color. Foodio colors its chart legends with `GabelLight.chart1`. Prefer `context.colors` where the color should follow the mode.
 
+## Brand colors
+
+Gabel's violet, sky and apricot are three seed colors. Pass your own and the theme derives everything that follows from them, in both modes, with obers_ui's OKLCH engine (`OiBrandPalette`): the button fills and their hover and press states, links and focus rings, soft fills, the active rail item, the featured-card highlight and the chart series. Every group you do not seed keeps the hand-tuned design.
+
+```dart
+// Re-brand the primary: buttons, links, focus, the active rail item and the
+// sequential chart ramp.
+theme: GabelTheme(primary: const Color(0xFF0F7C6B)),
+
+// Or seed more groups.
+theme: GabelTheme(
+  primary: const Color(0xFF0F7C6B),
+  highlight: const Color(0xFFF4C66B), // the featured metric card
+  neutral: const Color(0xFF6B7A72),   // surfaces, inks and the rail
+  danger: const Color(0xFFC2410C),    // also success: and warning:
+),
+```
+
+| Seed | What it re-derives |
+| --- | --- |
+| `primary` | The primary role (fill, hover, press, label, ink, soft fills), focus ring and halo, active rail item, first and positive chart colors, the sequential ramp |
+| `secondary` | The secondary role, used for info and avatars, and the third chart color |
+| `highlight` | The highlight role (the featured metric card) and the rail badge |
+| `neutral` | Canvas, sheet, well, lines, borders, washes, scrim, inks, info and the rail surface |
+| `success`, `warning`, `danger` | That status role, with hover and press fills |
+
+Each seed is the light-mode color. Dark mode lifts the primary seed the way the design lifts its violet, so one value reads on both canvases; the label on a derived fill switches between light and dark to stay readable.
+
+For full control, build the palettes yourself. `GabelPalette` holds an obers_ui `OiSemanticColors` plus the three status roles, and the theme also installs it as `OiThemeData.semanticColors`, so a widget can read the same colors from `context.theme.resolvedSemanticColors`:
+
+```dart
+theme: GabelTheme.palettes(
+  light: GabelPalette.brand(dark: false, primary: brand),
+  dark: GabelPalette.dark(),
+),
+```
+
+The rail mark at the top of the navigation, `GabelRailMark('Q')`, takes its tile and letter colors from the theme's rail, so it follows a re-brand too:
+
+```dart
+navigation: BeakNavigation(
+  leading: GabelRailMark('Q', label: 'Go to the overview', onTap: goHome),
+  sections: sections,
+),
+```
+
 ## Fonts and licences
 
 The package declares four font families in its own `pubspec.yaml`, and Flutter bundles them for every app that depends on it, under the name `packages/beak_theme_gabel/<family>`. The theme refers to them by that name, including the fallbacks, so an app needs no font declaration and no `fontFamily:` of its own. To set a style of your own in Gabel's type, use the exported names:
@@ -221,6 +267,10 @@ The goldens are `test/goldens/showcase_light.png` and `test/goldens/showcase_dar
 | `BeakTheme.standard()` | The stock obers_ui light and dark theme. |
 | `BeakTheme.registerLicenses()` | Adds the licences to `LicenseRegistry`, once per entry. The panel calls it on mount. |
 | `GabelTheme()` | The Gabel design, both modes preconfigured, with the font licences registered once. |
+| `GabelTheme(primary:, secondary:, highlight:, neutral:, success:, warning:, danger:)` | The Gabel design re-branded from the seeds given; the rest stays hand-tuned. |
+| `GabelTheme.palettes(light:, dark:)` | The Gabel design in explicit palettes. |
+| `GabelPalette.light()`, `.dark()`, `.brand(dark:, ...)` | The colors of one mode: the hand-tuned design, or derived from seeds. |
+| `GabelRailMark(letters, label:, onTap:)` | The lettered tile at the top of the rail, in the theme's rail colors. |
 | `GabelLight`, `GabelDark` | The color tokens. |
 | `gabelNumeric*Style`, `gabelHeading2Style` | Text styles with tabular figures, and the wide heading role. |
 | `gabelIconSources` | `Map<IconData, OiIconSource>` for `OiIconThemeData(sources:)`. |

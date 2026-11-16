@@ -9,6 +9,7 @@ import '../common/beak_exception.dart';
 import '../query/beak_aggregate_spec.dart';
 import '../query/beak_filter.dart';
 import '../query/beak_operator.dart';
+import '../query/beak_relative_date.dart';
 import '../query/beak_query_spec.dart';
 import '../query/beak_record.dart';
 import '../query/beak_relation_load.dart';
@@ -245,6 +246,23 @@ extension BeakComparableFieldPredicates<T extends Comparable<T>>
 
   /// Matches values less than or equal to [value].
   BeakFilter lte(T value) => _compare(BeakOperator.lte, value);
+}
+
+/// Comparisons of a timestamp or date field with dates relative to the
+/// clock, resolved each time the filter is read, so a filter declared once
+/// ("this week") keeps matching the current week.
+extension BeakRelativeDatePredicates on BeakScalarField<DateTime> {
+  /// Matches values on or after [date].
+  BeakFilter onOrAfter(BeakRelativeDate date) =>
+      BeakFieldFilter.relative(qualifiedKey, column, BeakOperator.gte, date);
+
+  /// Matches values before [date].
+  BeakFilter before(BeakRelativeDate date) =>
+      BeakFieldFilter.relative(qualifiedKey, column, BeakOperator.lt, date);
+
+  /// Matches values from [from] up to, not including, [to].
+  BeakFilter within(BeakRelativeDate from, BeakRelativeDate to) =>
+      BeakAndFilter([onOrAfter(from), before(to)]);
 }
 
 /// Exact aggregation for fixed-scale decimal and monetary fields.

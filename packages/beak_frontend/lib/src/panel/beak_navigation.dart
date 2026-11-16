@@ -1,7 +1,9 @@
-import 'dart:convert';
-
 import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
+
+import '../attention/beak_attention_source.dart';
+import 'beak_help.dart';
+import 'beak_resource.dart';
 
 import '../query/beak_query_controller.dart';
 import 'beak_routes.dart';
@@ -56,6 +58,15 @@ final class BeakNavigationItem {
   /// Defaults to the resource icon, or the screen's.
   IconData? get icon => _icon ?? screen?.icon.icon;
 
+  /// The name the navigation shows: this item's label, its screen's title,
+  /// or [resource]'s navigation title.
+  String titleWith(BeakResource? resource) =>
+      label ?? resource?.effectiveNavigationTitle ?? '';
+
+  /// The icon the navigation shows: this item's, its screen's, or
+  /// [resource]'s.
+  IconData? iconWith(BeakResource? resource) => icon ?? resource?.icon.icon;
+
   /// Named list preset; its filter remains declared in the list definition.
   final BeakQueryPreset? preset;
 
@@ -81,19 +92,10 @@ final class BeakNavigationItem {
   }
 
   /// Navigable local URI including a stable serialized preset selection.
-  String get route {
-    final base = screen?.path ?? BeakRoutes.list(model!.table);
-    final chosen = preset;
-    if (chosen == null) return base;
-    return Uri(
-      path: base,
-      queryParameters: {
-        'list': base64Url.encode(
-          utf8.encode(jsonEncode(BeakQueryState(preset: chosen.key).toJson())),
-        ),
-      },
-    ).toString();
-  }
+  String get route => BeakRoutes.listAt(
+    screen?.path ?? BeakRoutes.list(model!.table),
+    preset: preset?.key,
+  );
 }
 
 /// A primary rail destination and its contextual resource navigation.
@@ -142,6 +144,8 @@ final class BeakNavigation {
     this.showCurrentRecord = true,
     this.currentRecordBranch = false,
     this.searchInHeader = true,
+    this.attention = const [],
+    this.help,
   });
   // --8<-- [end:BeakNavigation]
 
@@ -182,4 +186,11 @@ final class BeakNavigation {
 
   /// Includes the loaded current record under its resource when applicable.
   final bool showCurrentRecord;
+
+  /// What needs attention, behind a bell in the top bar with its count; no
+  /// bell when empty. The same sources can feed a `BeakAttentionBlock`.
+  final List<BeakAttentionSource> attention;
+
+  /// Explains the panel behind a help button in the top bar.
+  final BeakHelp? help;
 }

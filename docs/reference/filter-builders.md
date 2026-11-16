@@ -208,6 +208,32 @@ BeakRelationSelectFilter({
 
 The control is a searchable combo box. Typing runs a query on the target model whose search columns are the relationship's search columns (`searchOn` on the annotation, default the display column), and the first page of results is offered. A selected record is resolved by id and shown with the relationship's display label. The emitted predicate is `relationField.matches(...)` around `eq` on the target's primary key. Only to-one fields have this builder.
 
+## Relative dates
+
+A filter that names a fixed date goes stale: "this week" built when the panel opens is last week by Monday. Use `BeakRelativeDate` instead. It is resolved each time the filter is read or sent, so a filter declared once keeps following the calendar. The wire format is unchanged: the server still receives concrete dates.
+
+```dart
+final deliveredThisWeek = OrderModel.deliveryDate.within(
+  const BeakRelativeDate.startOfWeek(),
+  const BeakRelativeDate.startOfWeek(weeks: 1),
+);
+final overdue = InvoiceModel.invoiceDate.before(
+  const BeakRelativeDate.today(days: -14),
+);
+final recentlyCancelled = OrderModel.cancelledAt.onOrAfter(
+  const BeakRelativeDate.now(offset: Duration(days: -3)),
+);
+```
+
+| Constructor | Resolves to |
+| --- | --- |
+| `BeakRelativeDate.now({offset})` | The current instant, to the minute, plus `offset` |
+| `BeakRelativeDate.today({days})` | Local midnight of today, as that day's UTC midnight, plus `days` |
+| `BeakRelativeDate.startOfWeek({weeks})` | The ISO Monday of this week, plus `weeks` |
+| `BeakRelativeDate.startOfMonth({months})` | The first of this month, plus `months` |
+
+`onOrAfter(date)` compares with `>=`, `before(date)` with `<`, and `within(from, to)` matches from `from` up to, not including, `to`. They apply to date and timestamp fields. Two filters built from the same definitions are equal whatever the time is, so a block holding one does not refetch just because the clock moved. Call `resolve()` on a `BeakRelativeDate` to read the same moment in a group style or a label.
+
 ## Choice filters
 
 `BeakChoiceFilter` offers named predicates and ORs the selected ones. The predicates are arbitrary `BeakFilter` values, so a choice can be a compound domain condition.

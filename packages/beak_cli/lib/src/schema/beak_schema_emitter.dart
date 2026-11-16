@@ -680,7 +680,7 @@ abstract final class BeakSchemaEmitter {
     buffer
       ..writeln("    relatedTable: '${related.table}',")
       ..writeln("    displayColumnKey: '${related.displayColumnKey}',");
-    if (related.displayTranslationRelation case final String relation) {
+    if (related.displayTranslationRelationKey case final String relation) {
       buffer
         ..writeln('    displayTranslation: const BeakTranslationDisplay(')
         ..writeln("      relationKey: '$relation',")
@@ -700,7 +700,7 @@ abstract final class BeakSchemaEmitter {
     StringBuffer buffer,
     BeakSchemaIr schema,
   ) {
-    final relation = schema.displayTranslationRelation;
+    final relation = schema.displayTranslationRelationKey;
     if (relation == null) return;
     buffer
       ..writeln()

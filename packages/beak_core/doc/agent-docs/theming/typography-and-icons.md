@@ -78,7 +78,7 @@ A font a package declares reaches the app as `packages/<package>/<family>`, so t
 The theme starts from a stock light or dark theme and hands it the two families, which sets them across the ramp:
 
 ```dart title="packages/beak_theme_gabel/lib/src/gabel_theme_data.dart"
-final base = dark
+final base = p.dark
     ? OiThemeData.dark(
         fontFamily: gabelSansFamily,
         monoFontFamily: gabelMonoFamily,

@@ -3,7 +3,9 @@ import 'package:meta/meta.dart';
 import '../columns/beak_column.dart';
 import '../common/beak_exception.dart';
 import '../common/list_equality.dart';
+import '../model/beak_model.dart' show beakValueForColumn;
 import 'beak_operator.dart';
+import 'beak_relative_date.dart';
 import 'beak_value.dart';
 import '../common/json_support.dart';
 
@@ -171,9 +173,11 @@ final class BeakFieldFilter extends BeakFilter {
   const BeakFieldFilter({
     required BeakColumn column,
     required this.operator,
-    this.value = const BeakNullValue(),
+    BeakValue value = const BeakNullValue(),
   }) : _column = column,
-       _columnKey = null;
+       _columnKey = null,
+       _value = value,
+       _relative = null;
 
   /// Creates a predicate on a raw [columnKey] — the deserialization path
   /// used by [BeakFilter.fromJson]; prefer the default constructor in user
@@ -181,9 +185,27 @@ final class BeakFieldFilter extends BeakFilter {
   const BeakFieldFilter.forKey(
     String columnKey,
     this.operator, [
-    this.value = const BeakNullValue(),
+    BeakValue value = const BeakNullValue(),
   ]) : _columnKey = columnKey,
-       _column = null;
+       _column = null,
+       _value = value,
+       _relative = null;
+
+  /// Creates a predicate comparing [column] (reached as [columnKey]) with a
+  /// date relative to the clock, such as the start of this week.
+  ///
+  /// The operand is resolved each time [value] is read or the filter is
+  /// serialized, so a filter built once stays current; two such filters are
+  /// equal when their definitions are, whatever the time is.
+  const BeakFieldFilter.relative(
+    String columnKey,
+    BeakColumn column,
+    this.operator,
+    BeakRelativeDate date,
+  ) : _columnKey = columnKey,
+      _column = column,
+      _value = const BeakNullValue(),
+      _relative = date;
   // --8<-- [end:fieldFilterConstructors]
 
   /// The column this predicate applies to, when built from a constant.
@@ -195,6 +217,10 @@ final class BeakFieldFilter extends BeakFilter {
 
   final String? _columnKey;
 
+  final BeakValue _value;
+
+  final BeakRelativeDate? _relative;
+
   /// Key of the column this predicate applies to.
   String get columnKey => _columnKey ?? _column!.key;
 
@@ -202,8 +228,12 @@ final class BeakFieldFilter extends BeakFilter {
   final BeakOperator operator;
 
   /// The comparison operand; [BeakNullValue] for operand-less operators
-  /// ([BeakOperator.isNull], [BeakOperator.isNotNull]).
-  final BeakValue value;
+  /// ([BeakOperator.isNull], [BeakOperator.isNotNull]). A relative operand
+  /// is resolved against the clock on every read.
+  BeakValue get value => switch (_relative) {
+    final BeakRelativeDate date => beakValueForColumn(_column, date.resolve()),
+    null => _value,
+  };
 
   @override
   Map<String, Object?> toJson() => {
@@ -218,10 +248,11 @@ final class BeakFieldFilter extends BeakFilter {
       other is BeakFieldFilter &&
       other.columnKey == columnKey &&
       other.operator == operator &&
-      other.value == value;
+      other._relative == _relative &&
+      (_relative != null || other._value == _value);
 
   @override
-  int get hashCode => Object.hash(columnKey, operator, value);
+  int get hashCode => Object.hash(columnKey, operator, _relative ?? _value);
 
   @override
   String toString() => 'BeakFieldFilter($columnKey ${operator.name} $value)';

@@ -1,4 +1,4 @@
-import 'package:meta/meta.dart';
+import 'package:flutter/widgets.dart';
 
 import '../blocks/beak_block.dart';
 import 'beak_destination.dart';
@@ -37,6 +37,7 @@ class BeakScreen implements BeakDestination {
     this.showInNav = true,
     this.framed = true,
     this.canAccess,
+    this.heading,
   });
   // --8<-- [end:BeakScreen]
 
@@ -46,6 +47,12 @@ class BeakScreen implements BeakDestination {
   /// The screen title, shown in the framed header and used as the sidebar
   /// title fallback.
   final String title;
+
+  /// The framed header of this screen, built again each hour and whenever
+  /// the language changes, for a title that follows the time of day ("Good
+  /// morning") and a subtitle such as today's date. Without one the header
+  /// shows [title].
+  final BeakScreenHeading Function(BuildContext context)? heading;
 
   /// The sidebar icon.
   final BeakIconToken icon;
@@ -94,4 +101,18 @@ class BeakScreen implements BeakDestination {
 
   @override
   String get location => path;
+}
+
+/// What a framed screen shows in its page header: a [title] and an optional
+/// muted [subtitle] under it.
+@immutable
+final class BeakScreenHeading {
+  /// Creates a heading.
+  const BeakScreenHeading({required this.title, this.subtitle});
+
+  /// The page title.
+  final String title;
+
+  /// A muted line under the title, such as the date a dashboard reports on.
+  final String? subtitle;
 }

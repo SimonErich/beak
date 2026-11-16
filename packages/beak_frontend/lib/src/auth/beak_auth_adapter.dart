@@ -7,6 +7,7 @@ class BeakAuthIdentity {
   const BeakAuthIdentity({
     required this.id,
     this.displayName,
+    this.email,
     this.canAccessPanel = true,
     this.roles = const {},
   });
@@ -16,6 +17,9 @@ class BeakAuthIdentity {
 
   /// Optional human-readable name used by the panel chrome.
   final String? displayName;
+
+  /// Optional email address shown under the name in the account menu.
+  final String? email;
 
   /// Whether the domain's current permission rules allow panel access.
   final bool canAccessPanel;

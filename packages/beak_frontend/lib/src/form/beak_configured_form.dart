@@ -11,6 +11,7 @@ import 'package:obers_ui_autoforms/obers_ui_autoforms.dart';
 import 'package:signals/signals_flutter.dart';
 
 import '../localization/beak_localizations.dart';
+import '../panel/beak_shell_page_scope.dart';
 import '../actions/beak_uri_action.dart';
 import '../overlays/beak_overlays.dart';
 import '../data/beak_data_changes.dart';
@@ -281,6 +282,37 @@ class BeakConfiguredForm extends HookWidget {
     final sharedTabs = rootTabs?.acrossRegions == true ? rootTabs : null;
     final sharedTabIndex = useState(sharedTabs?.initialIndex ?? 0);
     final displayMode = useState(mode);
+    // The page's record, once loaded and again after each save, names the
+    // page in the shell.
+    final savedRevision = useBeakDataRevision(dataSource, table: model.table);
+    useEffect(() {
+      final id = recordId?.toString();
+      if (id == null) return null;
+      var active = true;
+      final stop = effect(() {
+        if (session.loading.value) return;
+        // After the frame: the shell is an ancestor and must not be marked
+        // dirty while this form builds, and a save has settled by then.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final record = session.root.initialRecord;
+          if (!active ||
+              !context.mounted ||
+              model.primaryKeyOf(record)?.toString() != id) {
+            return;
+          }
+          BeakShellPageScope.publishRecord(
+            context,
+            table: model.table,
+            id: id,
+            record: record,
+          );
+        });
+      });
+      return () {
+        active = false;
+        stop();
+      };
+    }, [session, recordId, savedRevision]);
     useEffect(() {
       session.load();
       onSession?.call(session);
@@ -999,6 +1031,7 @@ class BeakConfiguredForm extends HookWidget {
                 if (externalFrame) {
                   final framedBody = constraints.hasBoundedHeight
                       ? OiPageLayout(
+                          asideLabel: BeakLocalizations.of(context).summary,
                           padding: EdgeInsets.zero,
                           gap: sharedTabs == null ? 16 : 24,
                           footerGap: changeBar == null ? null : 0,
@@ -1114,6 +1147,7 @@ class BeakConfiguredForm extends HookWidget {
                         footer != null ||
                         changeBar != null)) {
                   return OiPageLayout(
+                    asideLabel: BeakLocalizations.of(context).summary,
                     asideWidth: asideWidthInPixels,
                     asideFraction: asideFraction,
                     header: header == null ? null : region(header!),
@@ -3067,11 +3101,16 @@ class _ScalarInput extends HookWidget {
           _ => BeakFormatting.of(context).emptyValue,
         });
       } else {
-        valueChild = renderBeakField(
-          context,
-          field: input.field,
-          record: draft.snapshot,
-          renderContext: BeakContext.detail,
+        // Start-aligned, so an enum badge or a boolean hugs its content
+        // instead of stretching across the card.
+        valueChild = Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: renderBeakField(
+            context,
+            field: input.field,
+            record: draft.snapshot,
+            renderContext: BeakContext.detail,
+          ),
         );
       }
       return _readOnlyLabeledValue(

@@ -20,6 +20,8 @@ library;
 export 'src/gabel_fonts.dart';
 export 'src/gabel_icons.dart';
 export 'src/gabel_numeric_styles.dart';
+export 'src/gabel_palette.dart' show GabelPalette;
+export 'src/gabel_rail_mark.dart';
 export 'src/gabel_theme.dart';
 export 'src/tokens/gabel_dark.dart';
 export 'src/tokens/gabel_light.dart';

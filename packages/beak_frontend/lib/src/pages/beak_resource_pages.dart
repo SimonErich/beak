@@ -18,6 +18,7 @@ import 'package:signals/signals_flutter.dart';
 import '../actions/beak_action.dart';
 import '../localization/beak_localizations.dart';
 import '../actions/beak_action_button.dart';
+import '../actions/beak_action_menu.dart';
 import '../blocks/beak_block_host.dart';
 import '../blocks/beak_block.dart';
 import '../data/beak_data_changes.dart';
@@ -490,12 +491,16 @@ class BeakResourceListPage extends HookWidget {
             controller: sharedQuery!,
             source: dataSource,
           ),
-        for (final action in resource.globalActions)
-          BeakActionButton(
-            action: action,
+        // More than a few become one labelled menu, so every entry keeps its
+        // name instead of shrinking to an unlabelled icon.
+        if (resource.globalActions.length > 3)
+          BeakActionMenu(
+            actions: resource.globalActions,
             actionContext: actionContext,
-            compact: resource.globalActions.length > 3,
-          ),
+          )
+        else
+          for (final action in resource.globalActions)
+            BeakActionButton(action: action, actionContext: actionContext),
         if (resource.allowsCreateTo(panelAccess) && access.canCreate)
           if (definition?.createLabel case final String label)
             OiButton.primary(
@@ -519,6 +524,7 @@ class BeakResourceListPage extends HookWidget {
             : definition.collapsedHeader;
         final pageScroll = definition.scrollMode == BeakListScrollMode.page;
         final page = OiPageLayout(
+          asideLabel: BeakLocalizations.of(context).summary,
           scrollable: pageScroll,
           scrollHeaderWhenCompact: pageScroll,
           padding: EdgeInsets.fromLTRB(

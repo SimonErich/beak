@@ -1,9 +1,27 @@
+import 'dart:convert';
+
+import '../query/beak_query_controller.dart';
+
 /// The canonical route paths of a Beak panel — every navigation and route
 /// registration derives from these builders, so the path shapes live in
 /// exactly one place.
 abstract final class BeakRoutes {
-  /// The list page of [table].
-  static String list(String table) => '/$table';
+  /// The list page of [table], opened on its [preset] tab when one is
+  /// named.
+  static String list(String table, {String? preset}) =>
+      listAt('/$table', preset: preset);
+
+  /// The list at [path] opened on its [preset] tab, for a screen's own path.
+  static String listAt(String path, {String? preset}) => preset == null
+      ? path
+      : Uri(
+          path: path,
+          queryParameters: {
+            'list': base64Url.encode(
+              utf8.encode(jsonEncode(BeakQueryState(preset: preset).toJson())),
+            ),
+          },
+        ).toString();
 
   /// The create page of [table].
   static String create(String table) => '/$table/create';

@@ -11,6 +11,7 @@ final class BeakCardBlock extends BeakBlock {
     this.subtitle,
     this.headerGapInPixels = 16,
     this.footer,
+    this.link,
     super.span,
   });
 
@@ -28,4 +29,20 @@ final class BeakCardBlock extends BeakBlock {
 
   /// Footer content, separated from the body.
   final BeakBlock? footer;
+
+  /// A link in the header's trailing corner, such as "View all" to the list
+  /// the card previews.
+  final BeakBlockLink? link;
+}
+
+/// A labelled link to a panel location, shown by a block's header.
+final class BeakBlockLink {
+  /// Creates a link reading [label] that opens [route].
+  const BeakBlockLink({required this.label, required this.route});
+
+  /// The visible link text.
+  final String label;
+
+  /// The panel location the link opens, for example `BeakRoutes.list(...)`.
+  final String route;
 }

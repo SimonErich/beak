@@ -34,6 +34,15 @@ enum BeakSummaryPresentation {
 
   /// Booked quantities against the configured capacity measure.
   capacity,
+
+  /// Groups ranked by the first measure as labelled horizontal bars, the
+  /// largest first; groups beyond `rankedRows` fold into one "others" row.
+  ranking,
+
+  /// Groups as a short agenda: a date tile, the first measure with its label
+  /// (or the group style's label, for a pluralized line) and the group's
+  /// section as a caption.
+  agenda,
 }
 // --8<-- [end:BeakSummaryPresentation]
 
@@ -72,7 +81,7 @@ final class BeakSummaryLegend {
   // --8<-- [start:BeakSummaryLegend]
   const BeakSummaryLegend({
     required this.label,
-    required this.color,
+    this.color,
     this.hatched = false,
   });
   // --8<-- [end:BeakSummaryLegend]
@@ -80,8 +89,9 @@ final class BeakSummaryLegend {
   /// Human-readable meaning.
   final String label;
 
-  /// Marker color from the application theme.
-  final Color color;
+  /// Marker color from the application theme; null uses the theme's
+  /// primary, the color a series without its own takes.
+  final Color? color;
 
   /// Diagonal pattern, also used by forecast bars and free capacity tracks.
   final bool hatched;
@@ -183,6 +193,9 @@ final class BeakSummaryBlock extends BeakBlock {
     this.divisions,
     this.capacity,
     this.legend = const [],
+    this.groupRelation,
+    this.emptyGroupLabel,
+    this.rankedRows = 6,
     super.span,
   });
   // --8<-- [end:BeakSummaryBlock]
@@ -240,4 +253,17 @@ final class BeakSummaryBlock extends BeakBlock {
 
   /// Required when [presentation] is [BeakSummaryPresentation.capacity].
   final BeakSummaryCapacity? capacity;
+
+  /// Names the groups through this relation when the summary groups by its
+  /// foreign key: the related records are loaded once and shown by their
+  /// display text.
+  final BeakRelationship? groupRelation;
+
+  /// The label of the group without a value, such as invoices without an
+  /// organization.
+  final String? emptyGroupLabel;
+
+  /// How many groups [BeakSummaryPresentation.ranking] lists before folding
+  /// the rest into one row.
+  final int rankedRows;
 }

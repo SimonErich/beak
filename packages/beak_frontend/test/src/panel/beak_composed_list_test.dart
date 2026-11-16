@@ -66,7 +66,8 @@ void main() {
         selection: TextSelection.collapsed(offset: 1),
       ),
     );
-    await tester.pump();
+    // Typing applies the term once it pauses.
+    await tester.pump(const Duration(milliseconds: 300));
     final previous = router.routeInformationProvider.value.uri;
     tester.testTextInput.updateEditingValue(
       const TextEditingValue(
@@ -75,6 +76,9 @@ void main() {
       ),
     );
     await tester.pump();
+    // Still typing: the list has not searched yet.
+    expect(controller.state.value.search, 'q');
+    await tester.pump(const Duration(milliseconds: 300));
     expect(controller.state.value.search, 'qa');
     final editing = tester.widget<EditableText>(input).controller;
     expect(editing.text, 'qa');

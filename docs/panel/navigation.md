@@ -158,7 +158,7 @@ Every field must belong to the model itself: a path through a relationship throw
 
 `shellActions` is a `List<Widget> Function(BuildContext)` whose widgets come first in the top bar, ahead of the search button, the notification bell and the theme toggle. It exists on `BeakPanelConfig` only.
 
-One thing to know before you set it. When the panel has `auth` and no `shellActions`, the shell adds a sign-out button. Once you provide `shellActions`, that button is gone and sign-out is yours. `BeakLogoutButton` is exported for the purpose:
+One thing to know before you set it. When the panel has `auth`, sign-out lives in the account menu at the end of the top bar (or, with your own `userMenu`, in a sign-out button the shell adds). Once you provide `shellActions` alongside your own `userMenu`, that button is gone and sign-out is yours. `BeakLogoutButton` is exported for the purpose:
 
 ```dart
 // Illustrative: the sign-out button of the default session store, placed by hand.
@@ -196,7 +196,7 @@ BeakPanelConfig beakPanel(BeakPanelConfig defaults) => defaults.copyWith(
 | Counts cover the active section only | Resource items with `showCount`, recounted after writes. A dash while loading or on failure |
 | The record child needs a `BeakNavigation` | One extra `getOne` per record page. Without navigation the shell does not fetch it |
 | `headerBuilder` owns the heading | The create button is part of the default heading and goes with it |
-| `shellActions` replaces sign-out | Add `BeakLogoutButton` yourself when the panel has `auth` |
+| `shellActions` with your own `userMenu` replaces sign-out | Add `BeakLogoutButton` yourself when the panel has `auth` |
 | `searchShortcut` is a label | Ctrl-K and Cmd-K are bound in the shell either way |
 | Only `BeakPanelConfig` has `notifications`, `shellActions`, sidebar flags | The `BeakPanel(...)` shorthand does not, see [Resources](resources.md) |
 | A full-screen form has no shell | A `BeakFormScreen(fullScreen: true)` renders without navigation, top bar and command bar |
@@ -246,6 +246,8 @@ The `/` fallback order, including navigation sections, is covered by `beak_home_
 | `BeakSearchPalette` | The palette itself, for a custom shell. Takes `config`, `onSelect`, `onDismiss` and an optional `dataSource` |
 | `BeakThemeController` | The `ValueNotifier<OiThemeMode>` behind the theme toggle |
 | `BeakLogoutButton(adapter:)` | The sign-out button of the shell |
+| `BeakNavigation(attention: [...])` | A bell in the top bar with how many records need attention, opening the first of them; the same `BeakAttentionSource`s can feed a `BeakAttentionBlock` |
+| `BeakNavigation(help: BeakHelp(...))` | A help button opening your text and the panel's keyboard shortcuts |
 
 Every option of the panel with its default is on [Panel and resource options](../reference/panel-options.md).
 

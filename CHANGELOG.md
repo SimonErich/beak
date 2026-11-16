@@ -39,6 +39,71 @@ migration table at the end collects the common ones.
 
 ### Added
 
+#### Design and theming
+
+- Gabel brand colors: `GabelTheme(primary:, secondary:, highlight:, neutral:,
+  success:, warning:, danger:)` re-derives the seeded groups in OKLCH through
+  obers_ui's `OiBrandPalette` and keeps the rest hand-tuned;
+  `GabelTheme.palettes(light:, dark:)` takes explicit palettes. `GabelPalette`
+  (`.light()`, `.dark()`, `.brand(...)`) holds an `OiSemanticColors` plus the
+  status roles, and the theme installs it as `OiThemeData.semanticColors`.
+- `GabelRailMark`, the lettered tile at the top of the rail, in the theme's
+  rail colors.
+- Gabel themes dialogs, toasts, tooltips, context menus, avatars, selects and
+  date pickers; ghost and destructive buttons follow the palette; the sidebar
+  lifts its selected item with `shadow-xs` and uses the caption role for group
+  labels.
+- `BeakAccountMenu`: a signed-in panel shows the account's initials in the top
+  bar, opening its name, email, the theme choice and sign-out; a panel with its
+  own `userMenu` keeps a sign-out button.
+  `BeakAuthIdentity.email`; `runServerpodBeakAdmin(account:)` names the account.
+- `BeakNotFoundPage`: an unmatched location renders inside the shell with
+  search, the way home, suggested destinations and a copyable reference; a
+  signed-out visitor gets a plain page back to sign-in.
+- `BeakActionMenu`: more than three global actions on a list become one
+  labelled menu instead of unlabelled icons.
+- `BeakMetricBlock(caption:, comparisonLabel:, featured:, route:)`; the card
+  shows its icon in a tile, the value at 28/32 with subtle decimals, and a
+  fixed-height placeholder while loading.
+- `BeakCardBlock(link:)` with `BeakBlockLink`; `BeakTableBlock(shrinkWrap:)`;
+  `BeakScreen(heading:)`.
+- `BeakFormatPolicy.percent(precision:)`.
+- `BeakRelativeDate` (`now`, `today`, `startOfWeek`, `startOfMonth`) with the
+  field predicates `onOrAfter`, `before` and `within`, and
+  `BeakFieldFilter.relative`: a filter operand resolved each time the filter is
+  read or sent, so "this week" stays current in a panel left open. The wire
+  format is unchanged.
+- `BeakScreen(heading:)` with `BeakScreenHeading`, built hourly. A
+  `BeakScreenView` rebuilds its body when the calendar day changes, and the
+  attention card and bell load again.
+- `BeakAttentionSource`, `BeakAttentionBlock` and `BeakNavigation(attention:)`:
+  what needs someone to act, as toned rows on a dashboard card and behind a
+  bell with a count in the top bar, from one list of sources; a source the
+  account may not read is left out. `BeakNavigation(help: BeakHelp(...))`
+  adds a help button with the panel's keyboard shortcuts.
+- `BeakSummaryPresentation.ranking` and `.agenda`;
+  `BeakSummaryBlock(groupRelation:, emptyGroupLabel:, rankedRows:)`;
+  `BeakSummaryLegend.color` is optional. Summary series take the theme's chart
+  colors; count bars get whole-step axes.
+- A to-one `link()` whose target is named through its translations shows the
+  translated name; `BeakFormWidget(relationLoads:)`.
+- `BeakTableBlock(paginated: false)` for a one-page preview without page
+  controls.
+
+#### Shell and screen details
+
+- The top bar names the current page; the sidebar header keeps the
+  workspace. The shell names a record through its translated name and formats
+  a date display column; a record page publishes the record it loaded
+  (`BeakShellPageScope.recordSink`), so the shell does not fetch a translated
+  model a second time.
+- `BeakCalculated.field` and the metadata aside show their label above the
+  value; a read-only enum badge hugs its text.
+- List search waits 250 ms after typing before it queries; Enter searches at
+  once.
+- Framed screens use 16 px gutters below 700 px; the aside toggle is
+  localized.
+
 #### Labels
 
 - Label files: `labels:` in `beak.yaml` points at ARB files with path keys

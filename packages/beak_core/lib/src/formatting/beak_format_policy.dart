@@ -168,11 +168,12 @@ class BeakFormatPolicy {
     return num.tryParse([digits, if (parts.length == 2) parts.last].join('.'));
   }
 
-  /// Formats a fractional rate, preserving up to [numberPrecision] decimals.
-  String percent(num value) {
+  /// Formats a fractional rate, preserving up to [precision] decimals
+  /// ([numberPrecision] when omitted).
+  String percent(num value, {int? precision}) {
     final format = NumberFormat.percentPattern(locale)
       ..minimumFractionDigits = 0
-      ..maximumFractionDigits = numberPrecision;
+      ..maximumFractionDigits = precision ?? numberPrecision;
     if (!useGrouping) format.turnOffGrouping();
     return format.format(value);
   }

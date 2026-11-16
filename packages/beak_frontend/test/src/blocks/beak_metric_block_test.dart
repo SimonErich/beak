@@ -86,9 +86,9 @@ void main() {
       ),
     );
 
-    expect(find.text('Loading…'), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.text('Loading…'), findsNothing);
+    expect(find.bySemanticsLabel('Loading…'), findsNothing);
     expect(find.text('200'), findsOneWidget);
   });
 
@@ -247,7 +247,7 @@ void main() {
       expect(dataSource.aggregateCalls, [notes, prior]);
       expect(find.text('200'), findsOneWidget);
       expect(find.text('+25%'), findsOneWidget);
-      expect(icon(OiIcons.trendingUp), findsOneWidget);
+      expect(icon(OiIcons.arrowUpRight), findsOneWidget);
     });
 
     testWidgets('a decrease shows a negative delta', (tester) async {
@@ -261,8 +261,8 @@ void main() {
         ),
       );
 
-      expect(find.text('-25%'), findsOneWidget);
-      expect(icon(OiIcons.trendingDown), findsOneWidget);
+      expect(find.text('−25%'), findsOneWidget);
+      expect(icon(OiIcons.arrowDownRight), findsOneWidget);
     });
 
     testWidgets('an unchanged value shows a neutral delta', (tester) async {
@@ -276,8 +276,8 @@ void main() {
       );
 
       expect(find.text('0%'), findsOneWidget);
-      expect(icon(OiIcons.trendingUp), findsNothing);
-      expect(icon(OiIcons.trendingDown), findsNothing);
+      expect(icon(OiIcons.arrowUpRight), findsNothing);
+      expect(icon(OiIcons.arrowDownRight), findsNothing);
     });
 
     testWidgets('a zero prior period has no defined delta', (tester) async {
@@ -414,7 +414,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('-50%'), findsOneWidget);
+    expect(find.text('−50%'), findsOneWidget);
   });
 
   testWidgets('an equal block rebuilt by its parent does not refetch', (

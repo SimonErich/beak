@@ -15,6 +15,9 @@ import '../actions/beak_pending_actions.dart';
 import '../auth/beak_auth_adapter.dart';
 import '../auth/beak_auth_gate.dart';
 import '../auth/beak_session_store.dart';
+import '../attention/beak_attention_bell.dart';
+import '../attention/beak_attention_source.dart';
+import '../auth/beak_account_menu.dart';
 import '../auth/beak_logout_button.dart';
 import '../localization/beak_label_language.dart';
 import '../localization/beak_localizations.dart';
@@ -27,11 +30,14 @@ import 'beak_screen.dart';
 import 'beak_routes.dart';
 import 'beak_navigation.dart';
 import '../data/beak_resource_repository.dart';
+import '../formatting/beak_formatting.dart';
 import '../data/beak_data_changes.dart';
+import '../pages/beak_not_found_page.dart';
 import '../pages/beak_screen_view.dart';
 import '../query/beak_query_controller.dart';
 import 'beak_auth_config.dart';
 import 'beak_command_bar.dart';
+import 'beak_help.dart';
 import 'beak_maintenance_config.dart';
 import 'beak_notifications.dart';
 import 'beak_panel_config.dart';
@@ -67,13 +73,81 @@ GoRouter createBeakRouter(
     ..._maintenanceRoutes(config.maintenance),
     ..._errorRoutes(config),
   ],
-  errorBuilder: (context, state) => OiErrorPage.notFound(
-    description: BeakLocalizations.of(context).notFoundPath(state.uri.path),
-    actionLabel: BeakLocalizations.of(context).backToDashboard,
-    onAction: () => context.go('/'),
-  ),
+  // An unmatched path keeps the panel's navigation around the page, so the
+  // way back is where it always is.
+  // A signed-out visitor gets a plain page leading back to sign-in.
+  errorBuilder: (context, state) => _signedOut(context, config)
+      ? OiErrorPage.notFound(
+          title: BeakLocalizations.of(context).notFoundTitle,
+          label: BeakLocalizations.of(context).notFoundTitle,
+          description: BeakLocalizations.of(
+            context,
+          ).notFoundPath(state.uri.path),
+          actionLabel: BeakLocalizations.of(context).authBackToLogin,
+          onAction: () => context.go('/login'),
+        )
+      : _panelChrome(
+          context,
+          config,
+          uri: state.uri,
+          authRefresh: authRefresh,
+          child: BeakNotFoundPage(config: config, path: state.uri.path),
+        ),
 );
+
 // --8<-- [end:createBeakRouter]
+
+/// The panel's session authority: the configured adapter, else the
+/// registered session store. Null when the panel does not sign people in,
+/// or when a host application owns the session.
+BeakAuthAdapter? _authAdapter(BuildContext context, BeakPanelConfig config) {
+  final auth = config.auth;
+  if (auth == null) return null;
+  final container = beakDependencies(context);
+  return auth.adapter ??
+      (container.isRegistered<BeakSessionStore>()
+          ? container<BeakSessionStore>()
+          : null);
+}
+
+/// Whether the panel signs people in and nobody is signed in right now.
+bool _signedOut(BuildContext context, BeakPanelConfig config) =>
+    config.auth != null &&
+    _authAdapter(context, config)?.state.value is! BeakAuthAuthenticated;
+
+/// The shell, sign-in gate and idle lock around a routed page at [uri]; a
+/// full-screen form gets the gate without the shell.
+Widget _panelChrome(
+  BuildContext context,
+  BeakPanelConfig config, {
+  required Uri uri,
+  required BeakAuthRouterRefresh? authRefresh,
+  required Widget child,
+}) => BeakLabelLanguage(
+  child: _watchAuth(context, config, (context) {
+    final shell = _fullScreenRoute(config, uri.path)
+        ? child
+        : _BeakShell(config: config, currentUri: uri, child: child);
+    final auth = config.auth;
+    if (auth == null) return shell;
+    return BeakAuthGate(
+      adapter:
+          _authAdapter(context, config) ??
+          (throw const BeakConfigurationException(
+            'The panel signs people in but has no session: pass an adapter '
+            'to BeakAuthConfig or register the session store.',
+          )),
+      child: switch (auth.idleLockTimeout) {
+        final Duration timeout => _BeakIdleLock(
+          timeout: timeout,
+          authRefresh: authRefresh,
+          child: shell,
+        ),
+        null => shell,
+      },
+    );
+  }),
+);
 
 /// Routes and shell for embedding Beak in a host application's router.
 ///
@@ -95,30 +169,12 @@ List<RouteBase> beakPanelRoutes(
   BeakPanelAccess accessNow() => access ?? _registeredAccess();
   return [
     ShellRoute(
-      builder: (context, state, child) => BeakLabelLanguage(
-        child: _watchAuth(context, config, (context) {
-          final shell = _fullScreenRoute(config, state.uri.path)
-              ? child
-              : _BeakShell(
-                  config: config,
-                  currentPath: state.uri.path,
-                  child: child,
-                );
-          final auth = config.auth;
-          if (auth == null) return shell;
-          return BeakAuthGate(
-            adapter:
-                auth.adapter ?? beakDependencies(context)<BeakSessionStore>(),
-            child: switch (auth.idleLockTimeout) {
-              final Duration timeout => _BeakIdleLock(
-                timeout: timeout,
-                authRefresh: authRefresh,
-                child: shell,
-              ),
-              null => shell,
-            },
-          );
-        }),
+      builder: (context, state, child) => _panelChrome(
+        context,
+        config,
+        uri: state.uri,
+        authRefresh: authRefresh,
+        child: child,
       ),
       routes: [
         // `/` is claimed by a screen, or forwards to the panel's home; sign-in
@@ -422,13 +478,7 @@ List<RouteBase> _errorRoutes(BeakPanelConfig config) => [
 /// the sign-in page instead, after its session ends.
 Widget _forbiddenPage(BuildContext context, BeakPanelConfig config) {
   final strings = BeakLocalizations.of(context);
-  final container = beakDependencies(context);
-  final BeakAuthAdapter? adapter = config.auth == null
-      ? null
-      : config.auth?.adapter ??
-            (container.isRegistered<BeakSessionStore>()
-                ? container<BeakSessionStore>()
-                : null);
+  final adapter = _authAdapter(context, config);
   return SignalBuilder(
     builder: (context) {
       final refused = switch (adapter?.state.value) {
@@ -456,13 +506,18 @@ Widget _forbiddenPage(BuildContext context, BeakPanelConfig config) {
 final class _BeakShell extends HookWidget {
   const _BeakShell({
     required this.config,
-    required this.currentPath,
+    required this.currentUri,
     required this.child,
   });
 
   final BeakPanelConfig config;
-  final String currentPath;
+
+  /// The location being shown. Passed in rather than read from the router
+  /// state, which an unmatched location's error page does not have.
+  final Uri currentUri;
   final Widget child;
+
+  String get currentPath => currentUri.path;
 
   @override
   Widget build(BuildContext context) {
@@ -504,17 +559,29 @@ final class _BeakShell extends HookWidget {
                 .split('/')
                 .first,
           );
-    final currentRecord = useState<BeakRecord?>(null);
+    final fetchedRecord = useState<BeakRecord?>(null);
+    // The page publishes the record it loaded; a model named through its
+    // translations is not fetched a second time by the shell.
+    final pageRecord = useMemoized(
+      () => ValueNotifier<Map<String, BeakRecord>>(const {}),
+    );
+    useEffect(() => pageRecord.dispose, [pageRecord]);
+    useEffect(() {
+      pageRecord.value = const {};
+      return null;
+    }, [recordId]);
+    final published = useValueListenable(pageRecord);
     final source = beakDependencies(context)<BeakDataSource>();
     final revision = useBeakDataRevision(
       source,
       table: recordResource?.model.table ?? '',
     );
     useEffect(() {
-      currentRecord.value = null;
+      fetchedRecord.value = null;
       if (recordResource == null ||
           recordId == null ||
-          config.navigation == null) {
+          config.navigation == null ||
+          recordResource.model.translationDisplay != null) {
         return null;
       }
       var active = true;
@@ -522,11 +589,18 @@ final class _BeakShell extends HookWidget {
         source,
       ).getOne(recordResource.model.table, recordId).then((result) {
         if (active) {
-          if (result case BeakOk(:final value)) currentRecord.value = value;
+          if (result case BeakOk(:final value)) fetchedRecord.value = value;
         }
       });
       return () => active = false;
     }, [source, recordResource, recordId, revision]);
+    final currentRecord =
+        switch ((recordResource, recordId)) {
+          (final BeakResource resource, final String id) =>
+            published[BeakShellPageScope.recordKey(resource.model.table, id)],
+          _ => null,
+        } ??
+        fetchedRecord.value;
     final countRevision = useBeakDataRevision(source);
     final navigationCounts = useState(const <String, int?>{});
     useEffect(() {
@@ -569,12 +643,11 @@ final class _BeakShell extends HookWidget {
       });
       return () => active = false;
     }, [source, section, config.resources, countRevision]);
-    final recordLabel = currentRecord.value == null || recordResource == null
-        ? recordId ?? ''
-        : currentRecord.value![recordResource.model.displayColumnKey]?.raw
-                  ?.toString() ??
-              recordId ??
-              '';
+    final recordLabel = switch ((currentRecord, recordResource)) {
+      (final BeakRecord record, final BeakResource resource) =>
+        _recordLabel(context, resource.model, record) ?? recordId ?? '',
+      _ => recordId ?? '',
+    };
     final recordMonospace =
         section?.items.any(
           (item) =>
@@ -582,18 +655,25 @@ final class _BeakShell extends HookWidget {
               item.recordLabelMonospace,
         ) ??
         false;
+    // The top bar names the page, the sidebar header its workspace.
+    final currentItem = section?.items
+        .where((item) => visible(item) && item.matches(currentUri))
+        .firstOrNull;
+    final pageTitle = currentItem?.titleWith(
+      resources[currentItem.model?.table],
+    );
     OiNavItem navItem(BeakNavigationItem item) {
       final resource = resources[item.model?.table];
       return OiNavItem(
-        label: item.label ?? resource?.effectiveNavigationTitle ?? '',
-        icon: item.icon ?? resource?.icon.icon ?? OiIcons.layoutDashboard,
+        label: item.titleWith(resource),
+        icon: item.iconWith(resource) ?? OiIcons.layoutDashboard,
         section: item.group,
         route: item.route,
         badge: item.showCount
             ? navigationCounts.value[item.route]?.toString() ?? '—'
             : null,
         children:
-            currentRecord.value != null &&
+            currentRecord != null &&
                 recordResource == resource &&
                 item.preset == null &&
                 (config.navigation?.showCurrentRecord ?? false)
@@ -611,6 +691,21 @@ final class _BeakShell extends HookWidget {
     }
 
     final themeController = beakDependencies(context)<BeakThemeController>();
+    final showThemeToggle = config.navigation?.showThemeToggle ?? true;
+    final authAdapter = _authAdapter(context, config);
+    // A signed-in panel gets an account menu in the top bar's last slot,
+    // holding the theme choice and sign-out, unless the navigation brings
+    // its own.
+    final Widget? accountMenu =
+        config.navigation?.userMenu ??
+        (authAdapter == null
+            ? null
+            : BeakAccountMenu(
+                adapter: authAdapter,
+                themeController: showThemeToggle ? themeController : null,
+              ));
+    final themeInAccountMenu =
+        config.navigation?.userMenu == null && authAdapter != null;
     final workspaceCreate = config.navigation?.showCreateAction == true
         ? section?.items
               .where((item) => item.model != null && visible(item))
@@ -659,6 +754,7 @@ final class _BeakShell extends HookWidget {
                         : config.navigation == null
                         ? config.title
                         : recordResource?.effectiveNavigationTitle ??
+                              pageTitle ??
                               section?.label ??
                               config.title,
                     breadcrumbs: ownsBreadcrumbs
@@ -667,7 +763,7 @@ final class _BeakShell extends HookWidget {
                               label: recordResource.effectiveNavigationTitle,
                               onTap: () => context.go(
                                 BeakBackButton.destination(
-                                  GoRouterState.of(context).uri,
+                                  currentUri,
                                   recordResource.route,
                                 ),
                               ),
@@ -684,12 +780,8 @@ final class _BeakShell extends HookWidget {
                                 ? 180
                                 : 360,
                             child: OiSearchTrigger(
-                              label:
-                                  config.navigation?.searchPlaceholder ??
-                                  '${BeakLocalizations.of(context).search} (Ctrl-K)',
-                              shortcut:
-                                  config.navigation?.searchShortcut ??
-                                  const ['meta', 'K'],
+                              label: beakSearchLabel(context, config),
+                              shortcut: beakSearchShortcut(config),
                               onPressed: openCommandBar,
                             ),
                           )
@@ -697,10 +789,17 @@ final class _BeakShell extends HookWidget {
                     onSearch: config.navigation?.searchInHeader == true
                         ? openCommandBar
                         : null,
-                    searchLabel:
-                        config.navigation?.searchPlaceholder ??
-                        '${BeakLocalizations.of(context).search} (Ctrl-K)',
+                    searchLabel: beakSearchLabel(context, config),
                     sidebarCollapsible: config.sidebarCollapsible,
+                    expandSidebarLabel: BeakLocalizations.of(
+                      context,
+                    ).expandSidebar,
+                    collapseSidebarLabel: BeakLocalizations.of(
+                      context,
+                    ).collapseSidebar,
+                    primaryNavigationLabel: BeakLocalizations.of(
+                      context,
+                    ).primaryNavigation(config.title),
                     sidebarDefaultCollapsed: config.sidebarDefaultCollapsed,
                     primaryNavigation: [
                       for (final section in sections.where(
@@ -749,39 +848,42 @@ final class _BeakShell extends HookWidget {
                                         ),
                                       ),
                               ),
-                    userMenu: config.navigation?.userMenu,
+                    userMenu: accountMenu,
                     navigationFooter: config.navigation?.footer,
                     currentRoute:
-                        currentRecord.value != null && recordResource != null
+                        currentRecord != null && recordResource != null
                         ? BeakRoutes.show(recordResource.model.table, recordId!)
                         : section?.items
                                   .where(
                                     (item) =>
                                         item.preset != null &&
-                                        item.matches(
-                                          GoRouterState.of(context).uri,
-                                        ),
+                                        item.matches(currentUri),
                                   )
                                   .firstOrNull
                                   ?.route ??
                               section?.items
-                                  .where(
-                                    (item) => item.matches(
-                                      GoRouterState.of(context).uri,
-                                    ),
-                                  )
+                                  .where((item) => item.matches(currentUri))
                                   .firstOrNull
                                   ?.route ??
                               currentPath,
                     onNavigate: (route) => context.go(route),
                     actions: [
                       ...?config.shellActions?.call(context),
-                      if (config.shellActions == null && config.auth != null)
-                        BeakLogoutButton(
-                          adapter:
-                              config.auth?.adapter ??
-                              beakDependencies(context)<BeakSessionStore>(),
+                      // A panel with its own user menu and no actions of its
+                      // own still gets a way to sign out.
+                      if (config.shellActions == null &&
+                          config.navigation?.userMenu != null &&
+                          authAdapter != null)
+                        BeakLogoutButton(adapter: authAdapter),
+                      if (config.navigation?.help case final BeakHelp help)
+                        BeakHelpButton(
+                          help: help,
+                          searchShortcut: beakSearchShortcut(config),
                         ),
+                      if (config.navigation?.attention
+                          case final List<BeakAttentionSource> attention
+                          when attention.isNotEmpty)
+                        BeakAttentionBell(sources: attention),
                       if (config.navigation?.searchInHeader != true)
                         OiButton.icon(
                           icon: OiIcons.search,
@@ -795,7 +897,7 @@ final class _BeakShell extends HookWidget {
                       // Listens directly to the controller: go_router preserves the
                       // shell across navigations, so it would not otherwise see mode
                       // changes.
-                      if (config.navigation?.showThemeToggle ?? true)
+                      if (showThemeToggle && !themeInAccountMenu)
                         ValueListenableBuilder<OiThemeMode>(
                           valueListenable: themeController,
                           builder: (context, mode, _) => OiThemeToggle(
@@ -833,21 +935,13 @@ final class _BeakShell extends HookWidget {
                       runner: beakDependencies(
                         context,
                       )<BeakModelActionRunner>(),
-                      principal: switch ((config.auth?.adapter ??
-                              (beakDependencies(
-                                    context,
-                                  ).isRegistered<BeakSessionStore>()
-                                  ? beakDependencies(
-                                      context,
-                                    )<BeakSessionStore>()
-                                  : null))
-                          ?.state
-                          .value) {
+                      principal: switch (authAdapter?.state.value) {
                         BeakAuthAuthenticated(:final identity) => identity.id,
                         _ => null,
                       },
                       child: BeakShellPageScope(
                         ownsBreadcrumbs: ownsBreadcrumbs,
+                        pageRecord: pageRecord,
                         child: child,
                       ),
                     ),
@@ -860,6 +954,22 @@ final class _BeakShell extends HookWidget {
       },
     );
   }
+}
+
+/// The shell's name for [record]: its translated name or display column,
+/// with a date shown in the panel's format. Null when it has none, so the
+/// caller can fall back to the id.
+String? _recordLabel(BuildContext context, BeakModel model, BeakRecord record) {
+  final formatting = BeakFormatting.of(context);
+  final label = switch (model.translationDisplay?.labelOf(record)) {
+    final String text when text.isNotEmpty => text,
+    _ => switch (record[model.displayColumnKey]?.raw) {
+      final DateTime value => formatting.dateTime(value),
+      null => null,
+      final Object value => value.toString(),
+    },
+  };
+  return label == null || label.trim().isEmpty ? null : label;
 }
 
 /// Routers whose idle lock is closing the panel. A lock is not a decision to
@@ -877,17 +987,8 @@ Future<bool> _confirmExit(BuildContext context, BeakPanelConfig config) async =>
     await beakConfirmFormExit(context);
 
 /// Whether the panel has an authentication adapter whose session is over.
-bool _sessionEnded(BuildContext context, BeakPanelConfig config) {
-  final auth = config.auth;
-  if (auth == null) return false;
-  final container = beakDependencies(context);
-  final BeakAuthAdapter? adapter =
-      auth.adapter ??
-      (container.isRegistered<BeakSessionStore>()
-          ? container<BeakSessionStore>()
-          : null);
-  return adapter?.state.value is BeakAuthGuest;
-}
+bool _sessionEnded(BuildContext context, BeakPanelConfig config) =>
+    _authAdapter(context, config)?.state.value is BeakAuthGuest;
 
 /// Locks the panel to `/lock` after [timeout] of no pointer or key activity,
 /// on every routed page including a full-screen form. Any pointer event resets

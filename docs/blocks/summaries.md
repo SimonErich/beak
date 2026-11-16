@@ -46,7 +46,7 @@ Measures are matched by object, not by key. You read a number back with `row.val
 
 `groupBy: TaskModel.status` also decides how each group is named. The block looks the field up in the model registry, so the segments carry the enum's labels and a date column would use the panel's date pattern. You declare the grouping once.
 
-## The six presentations
+## The eight presentations
 
 ### Bar, with a table toggle
 
@@ -91,6 +91,28 @@ The strip is the compact one. It draws no card heading (the title stays as its a
 ```
 
 `table` is text, not a table widget: one line per group, the group's name followed by `Tasks: 3` and `Done: 1`. `metrics` is what you get without a `presentation`: a caption and a number per value, and for a grouped summary one per group and value.
+
+### Ranking and agenda
+
+`BeakSummaryPresentation.ranking` lists the groups as labelled horizontal bars against the largest, the largest first; the groups past `rankedRows` (6 by default) fold into one "Others (n)" row. `BeakSummaryPresentation.agenda` lists them as rows with a date tile, the first measure with its label and the group's `section` as a caption; a group style's `label` replaces the line, for a pluralized count.
+
+When the summary groups by a foreign key, `groupRelation` names each group by the related record's display text (translated when the related model is named through its translations), loaded in one batch, and `emptyGroupLabel` names the group without a value:
+
+```dart
+BeakSummaryBlock(
+  title: 'Revenue by customer',
+  query: const InvoiceModel().summary(
+    groupBy: InvoiceModel.organizationId,
+    measures: [revenue],
+  ),
+  values: [BeakSummaryValue(measure: revenue, label: 'Total', format: BeakValueFormat.currency, minorUnits: true)],
+  groupRelation: InvoiceRelations.organization,
+  emptyGroupLabel: 'Private customers',
+  presentation: BeakSummaryPresentation.ranking,
+)
+```
+
+Series take the theme's chart colors in order. A bar chart of whole counts without `maximum` and `divisions` gets an axis in whole steps.
 
 ## Conditional measures
 

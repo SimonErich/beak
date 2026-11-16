@@ -264,7 +264,7 @@ void main() {
         config(home: _labels),
         location: '/unicorns',
       );
-      expect(find.byType(OiErrorPage), findsOneWidget);
+      expect(find.byType(BeakNotFoundPage), findsOneWidget);
 
       await tester.tap(find.text('Back to dashboard'));
       await tester.pumpAndSettle();

@@ -18,8 +18,11 @@ class _BeakTableBlockView extends StatelessWidget {
     final void Function(BuildContext, BeakRecord) open =
         block.onRowTap ?? _openRecord;
     final table = SizedBox(
-      height: block.heightInPixels,
+      height: block.shrinkWrap ? null : block.heightInPixels,
       child: BeakDataTable(
+        paginated: block.paginated,
+        showStatusBar: block.paginated,
+        shrinkWrap: block.shrinkWrap,
         model: block.model,
         dataSource: beakDependencies(context)<BeakDataSource>(),
         actions: block.actions,

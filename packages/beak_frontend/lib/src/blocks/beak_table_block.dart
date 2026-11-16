@@ -41,6 +41,8 @@ final class BeakTableBlock extends BeakBlock {
     this.actions = const [],
     this.onRowTap,
     this.heightInPixels = 360,
+    this.paginated = true,
+    this.shrinkWrap = false,
     super.span,
   });
   // --8<-- [end:BeakTableBlock]
@@ -51,6 +53,14 @@ final class BeakTableBlock extends BeakBlock {
   /// Bounded render height, so the table lays out inside a grid cell or
   /// card (which otherwise impose no vertical bound).
   final double heightInPixels;
+
+  /// Whether page controls and the row count show under the rows. A short
+  /// preview of the newest rows turns them off and links to the full list.
+  final bool paginated;
+
+  /// Sizes the table to its rows instead of [heightInPixels], for a preview
+  /// that shows one page.
+  final bool shrinkWrap;
 
   /// The model whose rows the table lists.
   final BeakModel model;

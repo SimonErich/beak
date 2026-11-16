@@ -276,9 +276,11 @@ static BeakFilter _decode(Map<String, Object?> json, int depth) {
 const BeakFieldFilter({
   required BeakColumn column,
   required this.operator,
-  this.value = const BeakNullValue(),
+  BeakValue value = const BeakNullValue(),
 }) : _column = column,
-     _columnKey = null;
+     _columnKey = null,
+     _value = value,
+     _relative = null;
 
 /// Creates a predicate on a raw [columnKey] — the deserialization path
 /// used by [BeakFilter.fromJson]; prefer the default constructor in user
@@ -286,9 +288,27 @@ const BeakFieldFilter({
 const BeakFieldFilter.forKey(
   String columnKey,
   this.operator, [
-  this.value = const BeakNullValue(),
+  BeakValue value = const BeakNullValue(),
 ]) : _columnKey = columnKey,
-     _column = null;
+     _column = null,
+     _value = value,
+     _relative = null;
+
+/// Creates a predicate comparing [column] (reached as [columnKey]) with a
+/// date relative to the clock, such as the start of this week.
+///
+/// The operand is resolved each time [value] is read or the filter is
+/// serialized, so a filter built once stays current; two such filters are
+/// equal when their definitions are, whatever the time is.
+const BeakFieldFilter.relative(
+  String columnKey,
+  BeakColumn column,
+  this.operator,
+  BeakRelativeDate date,
+) : _columnKey = columnKey,
+    _column = column,
+    _value = const BeakNullValue(),
+    _relative = date;
 ```
 
 ### Operators

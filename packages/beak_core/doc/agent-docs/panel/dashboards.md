@@ -325,6 +325,10 @@ const BeakMetricBlock({
   this.unit,
   this.previous,
   this.target,
+  this.comparisonLabel,
+  this.caption,
+  this.featured = false,
+  this.route,
   super.span,
 }) : assert(scale >= 0 && scale <= 12, 'scale must be between 0 and 12'),
      assert(

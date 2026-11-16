@@ -9,6 +9,7 @@ import '../panel/beak_routes.dart';
 import '../presentation/beak_record_template.dart';
 import '../table/beak_data_table.dart';
 import 'beak_form_layout.dart';
+import 'beak_form_session.dart';
 
 /// A read-only table of the records that point at the open form's record.
 ///
@@ -242,6 +243,29 @@ extension BeakToOneLink on BeakToOneField {
       value: value,
       title: title,
       label: label,
+      translated: _translatedDisplay(),
+    );
+  }
+
+  /// The related record's translated name and the loads it needs, when the
+  /// target is named through its translations.
+  ({BeakRelationLoad load, String Function(BeakDraftRecord draft) name})?
+  _translatedDisplay() {
+    final display = target.translationDisplay;
+    if (display == null) return null;
+    final chain = [...path, relation];
+    return (
+      load: chain.reversed.fold(
+        BeakRelationLoad(display.relationKey),
+        (nested, step) => BeakRelationLoad(step.key, nested: [nested]),
+      ),
+      name: (draft) {
+        BeakRecord? record = draft.snapshot;
+        for (final step in chain) {
+          record = record?.relations[step.key]?.firstOrNull;
+        }
+        return record == null ? '' : display.labelOf(record);
+      },
     );
   }
 }
@@ -254,11 +278,17 @@ BeakFormWidget _recordLink({
   required BeakScalarField<Object> value,
   BeakValueBinding<String>? title,
   String? label,
+  ({BeakRelationLoad load, String Function(BeakDraftRecord draft) name})?
+  translated,
 }) => BeakFormWidget(
+  relationLoads: [?translated?.load],
   builder: (context, draft) {
     final recordId = draft.read(id);
     final raw = draft.read<Object>(value);
-    final text = title?.read(draft) ?? (raw == null ? '—' : '$raw');
+    final name = translated?.name(draft) ?? '';
+    final text =
+        title?.read(draft) ??
+        (name.isNotEmpty ? name : (raw == null ? '—' : '$raw'));
     if (recordId == null) return OiLabel.body(label ?? text);
     return OiTappable(
       semanticLabel: text,
