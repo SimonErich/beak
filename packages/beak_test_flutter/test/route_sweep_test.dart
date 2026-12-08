@@ -5,22 +5,15 @@ import 'package:beak_test_flutter/beak_test_flutter.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../beak_test/test/support/contract_models.dart';
+import 'support/sweep_models.dart';
 
 void main() {
   testWidgets('sweeps every visible route at both widths', (tester) async {
     final source = InMemoryBeakDataSource(
-      registry: BeakModelRegistry()
-        ..register(const ProductModel())
-        ..register(const CategoryModel()),
+      registry: BeakModelRegistry()..register(const ProductModel()),
     );
     source.seed(const ProductModel(), [
-      BeakRecord.fromRow({
-        'id': 'p1',
-        'name': 'Espresso',
-        'price': 12.5,
-        'active': true,
-      }),
+      BeakRecord.fromRow({'id': 'p1', 'name': 'Espresso', 'price': 12.5}),
     ]);
     const config = BeakPanelConfig(
       title: 'Sweep',
@@ -62,19 +55,47 @@ void main() {
     expect(visited, contains('1280:/products/create'));
   });
 
-  testWidgets('stops when the identity sees no route', (tester) async {
+  testWidgets('fails, naming the size, when the identity sees no route', (
+    tester,
+  ) async {
     const config = BeakPanelConfig(
       title: 'Sweep',
       resources: [BeakResource(model: _GuardedModel(), title: 'Guarded')],
     );
 
-    final visited = await beakRouteSweep(
-      tester,
-      config,
-      identity: const BeakAuthIdentity(id: 'nobody'),
-    );
+    TestFailure? failure;
+    try {
+      await beakRouteSweep(
+        tester,
+        config,
+        identity: const BeakAuthIdentity(id: 'nobody'),
+      );
+    } on TestFailure catch (error) {
+      failure = error;
+    }
 
-    expect(visited, isEmpty);
+    expect(failure?.message, contains('375x800'));
+  });
+
+  testWidgets('a localized sweep leaves the label language as it found it', (
+    tester,
+  ) async {
+    BeakLabels.language = 'en';
+    // Tear-downs run last-registered first: the sweep's own restore runs
+    // before this check, and the reset after it.
+    addTearDown(() => BeakLabels.language = null);
+    addTearDown(() => expect(BeakLabels.language, 'en'));
+    await beakLocalizedRouteSweep(
+      tester,
+      (context) => const BeakPanelConfig(
+        title: 'Sweep',
+        resources: [BeakResource(model: ProductModel(), title: 'Produkte')],
+      ),
+      locale: const Locale('de'),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      identity: const BeakAuthIdentity(id: 'admin'),
+    );
+    expect(BeakLabels.language, 'de', reason: 'the sweep itself runs in de');
   });
 }
 

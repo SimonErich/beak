@@ -33,6 +33,10 @@ import 'package:beak_test/beak_test.dart' show InMemoryBeakDataSource;
 /// [InMemoryBeakDataSource] still visits every route. A detail route for a
 /// model with no row uses its primary key's sentinel, which is the page's
 /// not-found path, not a different route.
+///
+/// Throws a [TestFailure] when the panel mounts no shell at a size, for
+/// example because [identity] may see nothing: a sweep that visits no route
+/// proves nothing.
 Future<List<String>> beakRouteSweep(
   WidgetTester tester,
   BeakPanelConfig config, {
@@ -78,6 +82,10 @@ Future<List<String>> beakLocalizedRouteSweep(
   BeakAuthIdentity? identity,
 }) async {
   final locales = supportedLocales ?? [locale];
+  // Building the configuration sets the label language, as the panel does;
+  // the test after this one starts from the language it had before.
+  final String? previousLanguage = BeakLabels.language;
+  addTearDown(() => BeakLabels.language = previousLanguage);
   // The routes come from the built configuration, so build it once in the
   // context the panel will give it.
   late BeakPanelConfig built;
@@ -139,7 +147,13 @@ Future<List<String>> _sweep(
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(panel(ValueKey(size), auth, source));
     await tester.pumpAndSettle();
-    if (find.byType(OiAppShell).evaluate().isEmpty) return visited;
+    if (find.byType(OiAppShell).evaluate().isEmpty) {
+      throw TestFailure(
+        'No panel shell mounted at ${size.width.toInt()}x'
+        '${size.height.toInt()}, so no route was visited. Sign in as an '
+        'identity that may see at least one resource or page.',
+      );
+    }
     final router = GoRouter.of(tester.element(find.byType(OiAppShell)));
     for (final path in await _visiblePaths(config, access, source)) {
       router.go(path);
@@ -169,9 +183,6 @@ Future<List<String>> _visiblePaths(
     final model = resource.model;
     if (resource.allowsCreateTo(access)) {
       paths.add('${resource.route}/create');
-    }
-    if (!resource.allowsEditTo(access) && !resource.isVisibleTo(access)) {
-      continue;
     }
     final id = await _firstId(model, source);
     paths.add('${resource.route}/$id');

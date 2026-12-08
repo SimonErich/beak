@@ -10,8 +10,8 @@ issue_tracker: https://github.com/SimonErich/beak/issues
 topics: [admin-panel, testing, flutter]
 
 environment:
-  sdk: ^3.11.0
-  flutter: '>=3.41.0'
+  sdk: ^3.12.0
+  flutter: '>=3.44.0'
 
 dependencies:
   beak_core:
@@ -28,7 +28,7 @@ dependencies:
   obers_ui:
     git:
       url: https://github.com/SimonErich/obers_ui
-      ref: 2cecec0f724cfc0b2cdd36aae46396960008f80e
+      ref: 2b99629135f1939567fc5e2351824196d86c4c34
   signals: ^7.1.0
 
 dev_dependencies:
