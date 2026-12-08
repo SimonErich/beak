@@ -48,11 +48,10 @@ String _kindOf(BeakRelationship relation) => switch (relation) {
 String _idOf(BeakModel model, int index) => '${model.table}-${index + 1}';
 
 /// A filter admitting only row [index] of [model].
-BeakFilter _onlyRow(BeakModel model, int index) => BeakFieldFilter(
+BeakFilter _onlyRow(BeakModel model, int index) => BeakScalarField<Object>(
+  model: model,
   column: model.primaryKey,
-  operator: BeakOperator.eq,
-  value: BeakValue.of(_idOf(model, index)),
-);
+).eq(_idOf(model, index));
 
 /// One relationship on one owner model, with the rows that wire it.
 final class _Edge {
@@ -157,9 +156,13 @@ final class _Fixture {
 
     final factory = BeakRecordFactory();
     for (final table in tables.values) {
+      // The keys come from relationship metadata, which names columns rather
+      // than typed fields, so they are laid over the generated row.
       await seed(source, table.model, [
         for (final overrides in table.overrides)
-          factory.build(table.model, overrides: overrides),
+          BeakRecord(
+            values: {...factory.build(table.model).values, ...overrides},
+          ),
       ]);
     }
 

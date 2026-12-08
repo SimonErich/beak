@@ -29,6 +29,57 @@ final class _IdOnlyModel extends BeakModel {
   List<BeakColumn> get columns => const [ProductColumns.id];
 }
 
+/// A model keyed by an integer.
+final class _CounterModel extends BeakModel {
+  const _CounterModel();
+
+  static const id = BeakIntColumn(key: 'id', label: 'Id');
+
+  @override
+  String get table => 'counters';
+
+  @override
+  String get displayColumnKey => 'id';
+
+  @override
+  List<BeakColumn> get columns => const [id];
+}
+
+/// A soft-deleting model that names its own marker and timestamp columns.
+final class _ArchiveModel extends BeakModel {
+  const _ArchiveModel();
+
+  @override
+  String get table => 'archives';
+
+  @override
+  String get displayColumnKey => 'id';
+
+  @override
+  bool get softDeletes => true;
+
+  @override
+  String get createdAtColumnKey => 'opened_at';
+
+  @override
+  String get updatedAtColumnKey => 'changed_at';
+
+  @override
+  String get deletedAtColumnKey => 'archived_at';
+
+  @override
+  String get isDeletedColumnKey => 'archived';
+
+  @override
+  List<BeakColumn> get columns => const [
+    BeakStringColumn(key: 'id', label: 'Id'),
+    BeakDateTimeColumn(key: 'opened_at', label: 'Opened'),
+    BeakDateTimeColumn(key: 'changed_at', label: 'Changed'),
+    BeakDateTimeColumn(key: 'archived_at', label: 'Archived at'),
+    BeakBoolColumn(key: 'archived', label: 'Archived'),
+  ];
+}
+
 InMemoryBeakDataSource _inMemory(BeakDataSource source) => switch (source) {
   final InMemoryBeakDataSource inMemory => inMemory,
   _ => throw StateError('Expected an InMemoryBeakDataSource, got $source.'),
@@ -592,6 +643,28 @@ void main() {
       expect((await source.getOne('products', '2'))?['category_id']?.raw, 'c1');
     });
 
+    test('has-many links match keys whatever their stored type', () async {
+      source
+        ..seed(_category, [
+          const BeakRecord(
+            values: {'id': BeakIntValue(7), 'name': BeakStringValue('Tea')},
+          ),
+        ])
+        ..seed(_product, [
+          BeakRecord(
+            values: {
+              ...product('1').values,
+              'category_id': const BeakIntValue(7),
+            },
+          ),
+        ]);
+      await source.detach('categories', '7', 'products', ['1']);
+      expect(
+        (await source.getOne('products', '1'))?['category_id']?.raw,
+        isNull,
+      );
+    });
+
     test('a non-pivot relation cannot be attached', () {
       expect(
         () => source.attach('products', '1', 'category', ['c1']),
@@ -645,6 +718,81 @@ void main() {
         ),
       );
       expect(created['id']?.raw, 'generated-id');
+    });
+
+    test('create keeps the type of a supplied key', () async {
+      final source = InMemoryBeakDataSource(
+        registry: BeakModelRegistry()..register(const _CounterModel()),
+      );
+      final created = await source.create(
+        'counters',
+        const BeakRecord(values: {'id': BeakIntValue(7)}),
+      );
+      expect(created['id'], const BeakIntValue(7));
+      final page = await source.query(
+        const _CounterModel().query(
+          filter: const BeakScalarField<int>(
+            model: _CounterModel(),
+            column: _CounterModel.id,
+          ).eq(7),
+        ),
+      );
+      expect(page.items, hasLength(1));
+    });
+
+    test('without an id seam, each source counts its own ids', () async {
+      Future<Object?> firstId() async {
+        final source = InMemoryBeakDataSource(
+          registry: buildContractRegistry(),
+        );
+        final created = await source.create(
+          'categories',
+          const BeakRecord(values: {'name': BeakStringValue('x')}),
+        );
+        return created['id']?.raw;
+      }
+
+      expect(await firstId(), 'id-1');
+      expect(await firstId(), 'id-1');
+    });
+
+    test('restore clears the marker and keeps the column', () async {
+      final source = sourceWith()..seed(_product, [product('1')]);
+      await source.delete('products', '1');
+      await source.restore('products', '1');
+      final BeakRecord stored = source.rowsOf('products').single;
+      expect(stored.values, containsPair('deleted_at', const BeakNullValue()));
+      expect(await source.getOne('products', '1'), isNotNull);
+    });
+
+    test('a model naming its own soft-delete and timestamp columns has them '
+        'written and read', () async {
+      final source = InMemoryBeakDataSource(
+        registry: BeakModelRegistry()..register(const _ArchiveModel()),
+        now: () => DateTime.utc(2026, 7, 26, 12),
+      );
+      final created = await source.create(
+        'archives',
+        const BeakRecord(
+          values: {
+            'id': BeakStringValue('a1'),
+            'archived': BeakBoolValue(false),
+          },
+        ),
+      );
+      expect(created['opened_at']?.raw, DateTime.utc(2026, 7, 26, 12));
+      expect(created['changed_at']?.raw, DateTime.utc(2026, 7, 26, 12));
+
+      await source.delete('archives', 'a1');
+      expect(await source.getOne('archives', 'a1'), isNull);
+      final BeakRecord deleted = source.rowsOf('archives').single;
+      expect(deleted['archived']?.raw, isTrue);
+      expect(deleted['archived_at']?.raw, DateTime.utc(2026, 7, 26, 12));
+
+      final restored = await source.restore('archives', 'a1');
+      expect(restored['archived']?.raw, isFalse);
+      expect(restored['archived_at']?.raw, isNull);
+      expect(await source.getOne('archives', 'a1'), isNotNull);
     });
 
     test('soft delete writes the marker and hides the row', () async {

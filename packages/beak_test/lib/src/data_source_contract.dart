@@ -36,9 +36,8 @@ import 'data_source_relation_contract.dart';
 /// seeded records. A many-to-many relationship also needs links: [seedLinks]
 /// writes them the way the store holds them, and without it the suite links
 /// through the source's own `attach`, so a broken `attach` then fails the load
-/// tests too. A caller that names no [relationModels] gets one skipped test in
-/// place of the relation groups, so the gap shows in the run instead of
-/// passing silently.
+/// tests too. A caller that names no [relationModels] gets no relation groups
+/// at all: a source without relationships has none to exercise.
 ///
 /// The relation groups assume the store does not enforce foreign keys on the
 /// rows the suite seeds (the seeded rows of a model carry generated values in
@@ -81,10 +80,18 @@ void runBeakDataSourceContract(
       );
   final BeakColumn? number =
       numericColumn ??
-      model.columns.cast<BeakColumn?>().firstWhere(
-        (column) => column is BeakIntColumn || column is BeakDecimalColumn,
-        orElse: () => null,
-      );
+      model.columns
+          .where(
+            (column) => column is BeakIntColumn || column is BeakDecimalColumn,
+          )
+          .firstOrNull;
+  // The contract discovers its columns from the model, so it has no generated
+  // fields to hand: it wraps the columns it found.
+  final idField = BeakScalarField<Object>(
+    model: model,
+    column: model.primaryKey,
+  );
+  final textField = BeakScalarField<String>(model: model, column: textColumn);
 
   group('$description satisfies the BeakDataSource contract', () {
     late BeakDataSource source;
@@ -152,13 +159,7 @@ void runBeakDataSourceContract(
       test('filters by equality', () async {
         final BeakRecord target = seeded.first;
         final page = await source.query(
-          model.query(
-            filter: BeakFieldFilter(
-              column: model.primaryKey,
-              operator: BeakOperator.eq,
-              value: BeakValue.of(idOf(target)),
-            ),
-          ),
+          model.query(filter: idField.eq(idOf(target))),
         );
         expect(page.items, hasLength(1));
         expect(page.total, 1, reason: 'total counts matches, not all rows');
@@ -169,16 +170,8 @@ void runBeakDataSourceContract(
         final page = await source.query(
           model.query(
             filter: BeakOrFilter([
-              BeakFieldFilter(
-                column: model.primaryKey,
-                operator: BeakOperator.eq,
-                value: BeakValue.of(idOf(seeded[0])),
-              ),
-              BeakFieldFilter(
-                column: model.primaryKey,
-                operator: BeakOperator.eq,
-                value: BeakValue.of(idOf(seeded[1])),
-              ),
+              idField.eq(idOf(seeded[0])),
+              idField.eq(idOf(seeded[1])),
             ]),
           ),
         );
@@ -188,22 +181,10 @@ void runBeakDataSourceContract(
       test('filters by inList and its negation', () async {
         final ids = [idOf(seeded[0]), idOf(seeded[1])];
         final included = await source.query(
-          model.query(
-            filter: BeakFieldFilter(
-              column: model.primaryKey,
-              operator: BeakOperator.inList,
-              value: BeakValue.of(ids),
-            ),
-          ),
+          model.query(filter: idField.isIn(ids)),
         );
         final excluded = await source.query(
-          model.query(
-            filter: BeakFieldFilter(
-              column: model.primaryKey,
-              operator: BeakOperator.notInList,
-              value: BeakValue.of(ids),
-            ),
-          ),
+          model.query(filter: idField.notIn(ids)),
         );
         expect(included.total, 2);
         expect(excluded.total, seeded.length - 2);
@@ -226,25 +207,23 @@ void runBeakDataSourceContract(
       test('contains, startsWith and endsWith ignore case', () async {
         final BeakRecord target = seeded.first;
         final String text = '${target[textColumn.key]?.raw}';
-        final needles = <BeakOperator, String>{
-          BeakOperator.contains: text.substring(1, text.length - 1),
-          BeakOperator.startsWith: text.substring(0, text.length - 1),
-          BeakOperator.endsWith: text.substring(1),
+        final needles = <String, (String, BeakFilter Function(String))>{
+          'contains': (text.substring(1, text.length - 1), textField.contains),
+          'startsWith': (
+            text.substring(0, text.length - 1),
+            textField.startsWith,
+          ),
+          'endsWith': (text.substring(1), textField.endsWith),
         };
-        for (final MapEntry(key: operator, value: needle) in needles.entries) {
+        for (final MapEntry(key: name, value: (needle, filterFor))
+            in needles.entries) {
           final page = await source.query(
-            model.query(
-              filter: BeakFieldFilter(
-                column: textColumn,
-                operator: operator,
-                value: BeakStringValue(needle.toUpperCase()),
-              ),
-            ),
+            model.query(filter: filterFor(needle.toUpperCase())),
           );
           expect(
             page.items.map(idOf),
             contains(idOf(target)),
-            reason: '${operator.name} "${needle.toUpperCase()}" on "$text"',
+            reason: '$name "${needle.toUpperCase()}" on "$text"',
           );
         }
       });
@@ -279,10 +258,9 @@ void runBeakDataSourceContract(
         // A fresh id: a second factory restarts its sequence, so its first
         // generated key is the first seeded row's. Only a store that
         // enforces primary keys (any real database) notices.
-        final BeakRecord draft = BeakRecordFactory(seed: 99).build(
-          model,
-          overrides: {model.primaryKey.key: const BeakStringValue('fresh-id')},
-        );
+        final BeakRecord draft = BeakRecordFactory(
+          seed: 99,
+        ).build(model, overrides: [idField.to('fresh-id')]);
         final BeakRecord created = await source.create(model.table, draft);
 
         expect(model.primaryKeyOf(created), isNotNull);
@@ -298,10 +276,9 @@ void runBeakDataSourceContract(
         // BeakResourceService owns `generateId`, and a data source that
         // invents keys behind the service's back would produce two sources of
         // truth. A source is only required to round-trip what it stored.
-        final BeakRecord draft = BeakRecordFactory(seed: 7).build(
-          model,
-          overrides: {model.primaryKey.key: const BeakStringValue('given-id')},
-        );
+        final BeakRecord draft = BeakRecordFactory(
+          seed: 7,
+        ).build(model, overrides: [idField.to('given-id')]);
         final BeakRecord created = await source.create(model.table, draft);
         expect('${model.primaryKeyOf(created)}', 'given-id');
       });
@@ -467,26 +444,14 @@ void runBeakDataSourceContract(
 
       test('honours the filter', () async {
         final count = await source.aggregate(
-          model.count(
-            filter: BeakFieldFilter(
-              column: model.primaryKey,
-              operator: BeakOperator.eq,
-              value: BeakValue.of(idOf(seeded.first)),
-            ),
-          ),
+          model.count(filter: idField.eq(idOf(seeded.first))),
         );
         expect(count, 1);
       });
 
       test('returns 0 over an empty set, never null', () async {
         final count = await source.aggregate(
-          model.count(
-            filter: BeakFieldFilter(
-              column: model.primaryKey,
-              operator: BeakOperator.eq,
-              value: const BeakStringValue('no-such-id'),
-            ),
-          ),
+          model.count(filter: idField.eq('no-such-id')),
         );
         expect(count, 0);
       });
@@ -519,15 +484,6 @@ void runBeakDataSourceContract(
   });
 
   if (relationModels.isEmpty) {
-    group('$description satisfies the BeakDataSource relation contract', () {
-      test(
-        'relation loads, attach and detach',
-        () {},
-        skip:
-            'Pass relationModels to run the relation contract: eager '
-            'loads, nested and filtered loads, attach and detach.',
-      );
-    });
     return;
   }
   defineBeakRelationContract(

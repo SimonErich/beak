@@ -1,3 +1,4 @@
+import 'package:beak_core/beak_core.dart';
 import 'package:beak_test/beak_test.dart';
 import 'package:test/test.dart';
 
@@ -18,6 +19,32 @@ BeakSchemaColumns completeSchema() => {
   'tags': {'id', 'name'},
   'product_tag': {'product_id', 'tag_id'},
 };
+
+/// A soft-deleting model naming its own marker columns, which it does not
+/// declare: only the soft-delete check can notice they are missing.
+final class _ArchiveModel extends BeakModel {
+  const _ArchiveModel();
+
+  @override
+  String get table => 'archives';
+
+  @override
+  String get displayColumnKey => 'id';
+
+  @override
+  bool get softDeletes => true;
+
+  @override
+  String get deletedAtColumnKey => 'archived_at';
+
+  @override
+  String get isDeletedColumnKey => 'archived';
+
+  @override
+  List<BeakColumn> get columns => const [
+    BeakStringColumn(key: 'id', label: 'Id'),
+  ];
+}
 
 void main() {
   final registry = buildContractRegistry();
@@ -80,6 +107,31 @@ void main() {
             (failure) => failure.message,
             'message',
             contains('soft-deletes'),
+          ),
+        ),
+      );
+    });
+
+    test('checks the soft-delete columns the model names', () {
+      final archives = BeakModelRegistry()..register(const _ArchiveModel());
+      expectSchemaParity(
+        registry: archives,
+        actual: {
+          'archives': {'id', 'archived_at', 'archived'},
+        },
+      );
+      expect(
+        () => expectSchemaParity(
+          registry: archives,
+          actual: {
+            'archives': {'id', 'archived_at'},
+          },
+        ),
+        throwsA(
+          isA<TestFailure>().having(
+            (failure) => failure.message,
+            'message',
+            contains('no archived column'),
           ),
         ),
       );

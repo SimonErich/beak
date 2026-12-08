@@ -26,20 +26,22 @@ final class InMemoryBeakDataSource implements BeakDataSource {
   /// Creates an empty source over [registry].
   ///
   /// [registry] resolves relationships for eager loads and the soft-delete
-  /// flag per model. [now] and [generateId] are seams so tests can pin
-  /// timestamps and ids.
+  /// columns per model. [now] and [generateId] are seams so tests can pin
+  /// timestamps and ids; without [generateId] each source counts its own
+  /// ids from `id-1`.
   InMemoryBeakDataSource({
     required this.registry,
     DateTime Function()? now,
     String Function()? generateId,
   }) : _now = now ?? DateTime.now,
-       _generateId = generateId ?? _sequentialId;
+       _generateId = generateId;
 
   /// The models this source knows how to serve.
   final BeakModelRegistry registry;
 
   final DateTime Function() _now;
-  final String Function() _generateId;
+  final String Function()? _generateId;
+  int _idCount = 0;
 
   /// Rows by table, then by stringified primary key. Insertion-ordered, so an
   /// unsorted query returns rows in the order they were seeded.
@@ -48,15 +50,7 @@ final class InMemoryBeakDataSource implements BeakDataSource {
   /// Pivot links by pivot table: each entry is an (owner id, related id) pair.
   final Map<String, Set<(String, String)>> _pivots = {};
 
-  static int _idCounter = 0;
-
-  static String _sequentialId() => 'id-${++_idCounter}';
-
-  /// The column key holding the soft-delete marker.
-  ///
-  /// Matches `WormDataSource`, so a test against this source and a run
-  /// against the real one agree about what "deleted" means.
-  static const String softDeleteColumnKey = 'deleted_at';
+  String _nextId() => _generateId?.call() ?? 'id-${++_idCount}';
 
   /// Replaces [model]'s rows with [records].
   ///
@@ -140,13 +134,18 @@ final class InMemoryBeakDataSource implements BeakDataSource {
   Future<BeakRecord> create(String table, BeakRecord data) async {
     final BeakModel model = registry.byTableOrThrow(table);
     final String key = model.primaryKey.key;
-    final Object? supplied = data[key]?.raw;
-    final String id = supplied == null || '$supplied'.isEmpty
-        ? _generateId()
-        : '$supplied';
+    // The supplied key keeps its type, so a later `eq` on it matches; only
+    // the row map is keyed by its text.
+    final BeakValue id = switch (data[key]) {
+      final BeakValue supplied
+          when supplied.raw != null && '${supplied.raw}'.isNotEmpty =>
+        supplied,
+      _ => BeakValue.of(_nextId()),
+    };
+    final String rowKey = '${id.raw}';
 
     final rows = _rows.putIfAbsent(table, () => {});
-    if (rows.containsKey(id)) {
+    if (rows.containsKey(rowKey)) {
       // A real source refuses a second row under the same key rather than
       // replacing the first.
       throw const BeakConflictException(
@@ -154,13 +153,9 @@ final class InMemoryBeakDataSource implements BeakDataSource {
       );
     }
     final stored = BeakRecord(
-      values: {
-        ...data.values,
-        key: BeakValue.of(id),
-        ..._timestamps(model, isCreate: true),
-      },
+      values: {...data.values, key: id, ..._timestamps(model, isCreate: true)},
     );
-    rows[id] = stored;
+    rows[rowKey] = stored;
     return stored;
   }
 
@@ -197,7 +192,8 @@ final class InMemoryBeakDataSource implements BeakDataSource {
       return;
     }
     _rows[table]!['$id'] = BeakRecord(
-      values: {...existing.values, softDeleteColumnKey: BeakValue.of(_now())},
+      values: {...existing.values, ..._softDeleteMarkers(model, _now())},
+      relations: existing.relations,
     );
   }
 
@@ -216,7 +212,7 @@ final class InMemoryBeakDataSource implements BeakDataSource {
       );
     }
     final restored = BeakRecord(
-      values: {...existing.values}..remove(softDeleteColumnKey),
+      values: {...existing.values, ..._softDeleteMarkers(model, null)},
       relations: existing.relations,
     );
     _rows[table]!['$id'] = restored;
@@ -300,7 +296,8 @@ final class InMemoryBeakDataSource implements BeakDataSource {
     if (rows == null) return;
     for (final id in ids) {
       final row = rows['$id'];
-      if (row == null || (detach && row[relation.foreignKey]?.raw != ownerId)) {
+      if (row == null ||
+          (detach && '${row[relation.foreignKey]?.raw}' != '$ownerId')) {
         continue;
       }
       rows['$id'] = BeakRecord(
@@ -355,24 +352,39 @@ final class InMemoryBeakDataSource implements BeakDataSource {
         : rows.where((record) => !_isTrashed(model, record));
   }
 
-  /// Whether [record] carries a soft-delete marker on a soft-deleting model.
+  /// Whether [record] is soft-deleted on a soft-deleting model: its flag is
+  /// set when [BeakModel.isDeletedColumnKey] names one, its
+  /// [BeakModel.deletedAtColumnKey] is otherwise.
   bool _isTrashed(BeakModel model, BeakRecord record) =>
-      model.softDeletes && record[softDeleteColumnKey]?.raw != null;
+      model.softDeletes &&
+      switch (model.isDeletedColumnKey) {
+        final String flag => record[flag]?.raw == true,
+        null => record[model.deletedAtColumnKey]?.raw != null,
+      };
+
+  /// The soft-delete columns of [model] for a record deleted at [deletedAt],
+  /// or restored when it is `null`. The flag and the timestamp move together.
+  static Map<String, BeakValue> _softDeleteMarkers(
+    BeakModel model,
+    DateTime? deletedAt,
+  ) => {
+    model.deletedAtColumnKey: BeakValue.of(deletedAt),
+    if (model.isDeletedColumnKey case final String flag)
+      flag: BeakBoolValue(deletedAt != null),
+  };
 
   /// The created/updated stamps [model] declares, for a write.
   Map<String, BeakValue> _timestamps(
     BeakModel model, {
     required bool isCreate,
   }) {
-    final stamps = <String, BeakValue>{};
     final DateTime at = _now();
-    if (isCreate && model.columnByKey('created_at') != null) {
-      stamps['created_at'] = BeakValue.of(at);
-    }
-    if (model.columnByKey('updated_at') != null) {
-      stamps['updated_at'] = BeakValue.of(at);
-    }
-    return stamps;
+    return {
+      if (isCreate && model.columnByKey(model.createdAtColumnKey) != null)
+        model.createdAtColumnKey: BeakValue.of(at),
+      if (model.columnByKey(model.updatedAtColumnKey) != null)
+        model.updatedAtColumnKey: BeakValue.of(at),
+    };
   }
 
   /// The many-to-many relationship [relationKey] names on [table].

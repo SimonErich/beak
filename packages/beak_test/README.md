@@ -79,7 +79,7 @@ rows, so they are opt-in: name the models whose relationships to exercise in
 through `seed`, which also carries the foreign keys. Many-to-many links go through
 `seedLinks` when you supply it (write pivot rows the way your store holds them)
 and through your own `attach` when you do not. Without `relationModels` the run
-carries one skipped test where the relation groups would be, so the gap shows.
+has no relation groups, which suits a source that has no relationships.
 This is how `beak_backend` holds `WormDataSource` to all of it:
 
 ```dart title="packages/beak_backend/test/src/data/worm/worm_data_source_contract_test.dart"
@@ -127,7 +127,7 @@ notes, so the run can load a relation inside a relation.
 | `InMemoryBeakDataSource` | A `BeakDataSource` over maps. It honors filters (including dotted relation paths and relation filters), sorts, search, paging, eager relation loads, soft deletes, has-many and many-to-many attach and detach, and aggregates. `seed(model, records)` and `seedPivot(...)` fill it; `rowsOf(table)` reads what a write persisted; `now` and `generateId` pin timestamps and ids. |
 | `BeakRecordingDataSource` | Forwards every call to an inner source and records it: `queryCalls`, `getOneCalls`, `batchGetCalls`, `createCalls`, `updateCalls`, `deleteCalls`, `restoreCalls`, `attachCalls`, `detachCalls`, `aggregateCalls`, and `clearRecordedCalls()`. It is a `base class`, so a subclass can make one operation fail. |
 | `runBeakDataSourceContract` | The executable contract, described above: the ten `BeakDataSource` methods, with eager loads, `attach` and `detach` for the models you name in `relationModels`. |
-| `BeakRecordFactory`, `beakFakeRecord` | Records derived from a model's column metadata and rules, so a fixture cannot drift from `BeakMaxLength(60)`. Deterministic under a seed; `overrides` take a value by column key. Soft-delete markers are left unset, so a fixture is not born deleted. |
+| `BeakRecordFactory`, `beakFakeRecord` | Records derived from a model's column metadata and rules, so a fixture cannot drift from `BeakMaxLength(60)`. Deterministic under a seed; `overrides` take typed field values (`ProductModel.name.to('Espresso')`) and `links` point a belongs-to field at a stored record. Values follow a column's semantic, so an email field gets an address and a money field integral units. Soft-delete markers are left unset, so a fixture is not born deleted. |
 | `expectSchemaParity` | Asserts that every model has a table with the columns it declares, plus the foreign key of every belongs-to. You supply the columns your stack can introspect. |
 | `expectNoOrphanTables` | The other direction: a table no model claims. |
 | `beakSchemaParityProblems` | The pure half of the parity check. It returns the disagreements as a list of strings instead of failing, for a tool that is not a test. |

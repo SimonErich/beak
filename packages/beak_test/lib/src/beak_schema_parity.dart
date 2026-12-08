@@ -10,10 +10,9 @@ typedef BeakSchemaColumns = Map<String, Set<String>>;
 /// Asserts that every model in [registry] has a table with the columns it
 /// declares, and vice versa.
 ///
-/// Both demo apps had written this test, separately, because nothing asserts
-/// model ⟷ migration agreement on its own — the exact gap
-/// `WORM_MISSING_FEATURES.md` §3d names, and which it correctly concluded
-/// cannot live in worm because the metadata source is a Beak concept.
+/// Nothing else asserts model ⟷ migration agreement. worm cannot: the
+/// metadata to compare against is the [BeakModelRegistry], a Beak concept, so
+/// the check lives here.
 ///
 /// [actual] maps table name to the column names the schema has. Get it from
 /// whatever your stack can introspect; the assertion does not care how.
@@ -104,10 +103,14 @@ List<String> beakSchemaParityProblems({
         );
       }
     }
-    if (model.softDeletes && !columns.contains('deleted_at')) {
-      problems.add(
-        '${model.table} soft-deletes but the schema has no deleted_at column',
-      );
+    if (model.softDeletes) {
+      for (final key in [model.deletedAtColumnKey, ?model.isDeletedColumnKey]) {
+        if (!columns.contains(key)) {
+          problems.add(
+            '${model.table} soft-deletes but the schema has no $key column',
+          );
+        }
+      }
     }
   }
   return problems;
@@ -134,7 +137,7 @@ void expectNoOrphanTables({
       if (!modelled.contains(table) &&
           !pivots.contains(table) &&
           !ignoreTables.contains(table) &&
-          !frameworkTables.contains(table))
+          !beakFrameworkTables.contains(table))
         table,
   ]..sort();
 
@@ -147,7 +150,7 @@ void expectNoOrphanTables({
 }
 
 /// Bookkeeping tables migration frameworks create, never modelled by an app.
-const Set<String> frameworkTables = {
+const Set<String> beakFrameworkTables = {
   'migrations',
   'worm_migrations',
   'schema_migrations',
