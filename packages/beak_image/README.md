@@ -71,6 +71,8 @@ For a 1600 x 900 PNG, the result is `image/webp` at 1200 x 675, and
 `result.variants['thumb']` is an `image/webp` 200 x 200 crop. Steps run in
 declaration order, and a thumbnail is encoded in the format the pipeline has
 chosen at that point, so put the format step before it.
+`example/beak_image_example.dart` runs this pipeline on a file named on the
+command line and writes the results next to it.
 
 ## Rules the runner follows
 
@@ -84,6 +86,16 @@ chosen at that point, so put the format step before it.
   `maxPixelCount` pixels (`ImageTransformRunner.defaultMaxPixelCount`, 50
   million, about 200 MB decoded) with a `BeakValidationException`, so a file of
   a few dozen bytes cannot ask for gigabytes.
+- **Off the event loop.** Decoding, the steps and encoding run in a short-lived
+  isolate (`Isolate.run`), so a large photo does not stop a server from
+  answering other requests while it transforms. Errors come back typed, as
+  they would from the caller's isolate.
+- **A concurrency limit.** At most `maxConcurrentTransforms` transforms run at
+  once (`ImageTransformRunner.defaultMaxConcurrentTransforms`, 2); further
+  calls wait their turn. The limit belongs to the runner instance, and `const`
+  runners with the same arguments are one instance, so the server's default
+  runner holds it across every upload. A value below 1 makes `run` throw a
+  `BeakConfigurationException`.
 - **Resize.** With one dimension the image scales and keeps its aspect ratio.
   With both, `BeakImageFit` decides: `contain` (the default) fits inside,
   `cover` fills and crops from the centre, `fill` stretches.
@@ -100,7 +112,7 @@ chosen at that point, so put the format step before it.
 
 | Type | What it is |
 | --- | --- |
-| `ImageTransformRunner` | The `const` runner, and the only type this package exports. It is stateless, so one instance serves every upload. `maxPixelCount` sets its ceiling. |
+| `ImageTransformRunner` | The `const` runner, and the only type this package exports. One instance serves every upload. `maxPixelCount` sets its ceiling and `maxConcurrentTransforms` how many transforms run at once. |
 | `beakImageVersion` | The package version string. |
 
 The collaborators come from `beak_core`: `BeakTransformRunner` (the interface the
@@ -115,9 +127,12 @@ runner implements), `BeakImageTransform` (`resize`, `format`, `webp` and
   `webp(quality: 10)` and one with `webp(quality: 90)` produce the same bytes).
   Choose `jpg` when you want to trade fidelity for size.
 - **The whole image is decoded.** Memory grows with the decoded size, not the
-  file size, up to `maxPixelCount`. Bound uploads with `maxSizeInBytes` and
-  `maxDimensions` on the column. Only the first frame of an animated GIF is
-  decoded, so the ceiling counts what is held in memory.
+  file size, up to `maxPixelCount` per transform and `maxConcurrentTransforms`
+  transforms at a time (about 400 MB with the defaults). Bound uploads with
+  `maxSizeInBytes` and `maxDimensions` on the column. Only the first frame of
+  an animated GIF is decoded, so the ceiling counts what is held in memory.
+- **Each run starts an isolate.** That costs a few milliseconds and a copy of
+  the source bytes, small next to decoding a photo.
 - **A damaged file is a validation error.** A truncated or corrupt image, or
   one that decodes to nothing, throws a `BeakValidationException` and never a
   raw codec error.
