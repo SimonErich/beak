@@ -27,6 +27,7 @@ final class BeakS3Config extends BeakStorageConfig {
     required this.region,
     this.usePathStyle = false,
     this.publicBaseUrl,
+    this.operationTimeout,
   });
   // --8<-- [end:BeakS3Config]
 
@@ -54,6 +55,10 @@ final class BeakS3Config extends BeakStorageConfig {
   /// front of the bucket); `null` lets the driver build endpoint URLs.
   final Uri? publicBaseUrl;
 
+  /// How long one request to the endpoint may take before it fails; `null`
+  /// leaves the driver's own default (two minutes).
+  final Duration? operationTimeout;
+
   @override
   String get driverId => 's3';
 
@@ -61,5 +66,6 @@ final class BeakS3Config extends BeakStorageConfig {
   String toString() =>
       'BeakS3Config(endpoint: $endpoint, bucket: $bucket, region: $region, '
       'usePathStyle: $usePathStyle, publicBaseUrl: $publicBaseUrl, '
+      'operationTimeout: $operationTimeout, '
       'accessKey: [redacted], secretKey: [redacted])';
 }

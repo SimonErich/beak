@@ -16,7 +16,11 @@ part of 'beak_relationship.dart';
 ///   foreignKey: 'user_id',
 /// );
 /// ```
-final class BeakHasOne extends BeakRelationship {
+///
+/// It declares no `onDelete`: the foreign-key constraint lives on the related
+/// table, so the related model's [BeakBelongsTo.onDelete] decides what
+/// happens to the related row when this record is deleted.
+final class BeakHasOne extends BeakChildRelationship {
   /// Creates a has-one relationship resolved via [foreignKey].
   const BeakHasOne({
     required super.key,
@@ -24,17 +28,11 @@ final class BeakHasOne extends BeakRelationship {
     super.translations,
     required super.relatedTable,
     required super.displayColumnKey,
-    required this.foreignKey,
+    required super.foreignKey,
     super.searchColumnKeys,
     super.displayTranslation,
-    this.owned = false,
+    super.owned,
   });
-
-  /// The column on the related table pointing back at this model's id.
-  final String foreignKey;
-
-  /// Whether the related record belongs exclusively to this parent.
-  final bool owned;
 
   @override
   BeakRenderConfig get renderConfig =>

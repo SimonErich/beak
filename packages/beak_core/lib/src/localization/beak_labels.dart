@@ -25,7 +25,11 @@ abstract final class BeakLabels {
   /// The language code labels resolve in, such as `de`.
   ///
   /// `null` keeps every declared default label. The panel sets it from its
-  /// locale; assign it directly only in a test or for a server request.
+  /// locale; assign it directly only in a test.
+  ///
+  /// It is one process-wide value, which suits a panel with one user. A
+  /// server handles concurrent requests in different languages, so it never
+  /// assigns this per request: two requests would read each other's labels.
   static String? language;
 
   /// The entry of [translations] for [language], or [fallback].

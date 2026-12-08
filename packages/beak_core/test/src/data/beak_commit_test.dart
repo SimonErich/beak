@@ -61,6 +61,32 @@ void main() {
     expect(() => plan.operations.clear(), throwsUnsupportedError);
   });
 
+  test('a write with an unreadable expected timestamp is rejected', () {
+    final json = BeakSaveOperation(
+      id: 'update',
+      kind: BeakSaveOperationKind.update,
+      target: const BeakRecordRef.existing('things', 'saved'),
+      expectedUpdatedAt: DateTime.utc(2026),
+    ).toJson();
+    expect(
+      BeakSaveOperation.fromJson(json).expectedUpdatedAt,
+      DateTime.utc(2026),
+    );
+    expect(
+      () => BeakSaveOperation.fromJson({
+        ...json,
+        'expectedUpdatedAt': 'yesterday',
+      }),
+      throwsA(
+        isA<BeakConfigurationException>().having(
+          (e) => e.message,
+          'message',
+          'Invalid expected timestamp.',
+        ),
+      ),
+    );
+  });
+
   test(
     'staged writes resolve identities and duplicate submit never replays',
     () async {
@@ -94,6 +120,84 @@ void main() {
       expect((await executor.recover('save-1')).toJson(), result.toJson());
     },
   );
+
+  test('settled receipts are kept for the most recent saves only', () async {
+    final source = _Source();
+    final executor = BeakStagedCommitDataSource(
+      source: source,
+      registry: BeakModelRegistry()..register(const _Model()),
+    );
+    BeakSavePlan planFor(String saveId) => BeakSavePlan(
+      saveId: saveId,
+      root: _plan().root,
+      operations: _plan().operations,
+    );
+    source.fail = true;
+    final uncertain = await executor.commit(planFor('uncertain'));
+    expect(uncertain.hasUnknown, isTrue);
+    source.fail = false;
+    for (var index = 0; index <= 100; index++) {
+      await executor.commit(planFor('save-$index'));
+    }
+    await expectLater(
+      executor.recover('save-0'),
+      throwsA(isA<BeakNotFoundException>()),
+    );
+    expect((await executor.recover('save-100')).complete, isTrue);
+    expect(
+      (await executor.recover('uncertain')).toJson(),
+      uncertain.toJson(),
+      reason: 'an unknown outcome keeps its receipt for recovery',
+    );
+  });
+
+  test('a malformed or oversized plan names what is wrong with it', () {
+    final registry = BeakModelRegistry()..register(const _Model());
+    final base = _plan();
+    BeakSavePlan plan({
+      String saveId = 'save',
+      List<BeakSaveOperation>? operations,
+      String? action,
+    }) => BeakSavePlan(
+      saveId: saveId,
+      root: base.root,
+      operations: operations ?? base.operations,
+      action: action,
+    );
+    final cases = <String, BeakSavePlan>{
+      'needs a save id': plan(saveId: ''),
+      'save id has at most 200 characters': plan(saveId: 'x' * 201),
+      'at most 1000 operations': plan(
+        operations: [
+          for (var index = 0; index <= 1000; index++)
+            BeakSaveOperation(
+              id: 'op-$index',
+              kind: BeakSaveOperationKind.create,
+              target: BeakRecordRef.draft('things', 'draft-$index'),
+            ),
+        ],
+      ),
+      'action needs a name': plan(action: ''),
+      'action name has at most 200 characters': plan(action: 'a' * 201),
+      'with an action needs an operation': plan(
+        operations: const [],
+        action: 'place',
+      ),
+    };
+    for (final MapEntry(key: problem, value: invalid) in cases.entries) {
+      expect(
+        () => invalid.orderedOperations(registry),
+        throwsA(
+          isA<BeakConfigurationException>().having(
+            (error) => error.message,
+            'message',
+            contains(problem),
+          ),
+        ),
+        reason: problem,
+      );
+    }
+  });
 
   test('changed content under the same save identity is rejected', () async {
     final executor = BeakStagedCommitDataSource(

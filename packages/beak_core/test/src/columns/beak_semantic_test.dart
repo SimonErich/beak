@@ -60,12 +60,6 @@ void main() {
         ).decode(const BeakIntValue(125)),
         const BeakDecimal(125, scale: 3),
       );
-      expect(
-        () => const BeakSemantic(
-          kind: BeakSemanticKind.primitiveList,
-        ).encode(<String>[]),
-        throwsFormatException,
-      );
       const integer = BeakIntColumn(key: 'number', label: 'Number');
       const schema = BeakObjectSchema(columns: [integer]);
       expect(
@@ -75,7 +69,15 @@ void main() {
         ),
         2,
       );
-      expect(schema.read(integer, const BeakJsonObject({})), isNull);
+      expect(schema.readValue<int>(integer, const BeakJsonObject({})), isNull);
+      expect(
+        schema.readValue<String>(
+          integer,
+          const BeakJsonObject({'number': BeakJsonNumber(2)}),
+        ),
+        isNull,
+        reason: 'an integer child cannot be read as a string',
+      );
     },
   );
 
@@ -104,7 +106,7 @@ void main() {
       const schema = BeakObjectSchema(columns: [column]);
       final timestamp = DateTime.utc(2026, 1, 2, 3, 4);
       final object = schema.write(column, const BeakJsonObject({}), timestamp);
-      expect(schema.read(column, object), timestamp);
+      expect(schema.readValue<DateTime>(column, object), timestamp);
       expect(schema.toRecord(object)['at'], BeakDateTimeValue(timestamp));
     },
   );
@@ -429,7 +431,7 @@ void main() {
         const Duration(seconds: -1),
       );
       expect(
-        const BeakSemantic().encode(_Choice.first),
+        const BeakSemantic.none().encode(_Choice.first),
         const BeakStringValue('first'),
       );
       const currency = BeakStringColumn(key: 'currency', label: 'Currency');
@@ -519,18 +521,13 @@ void main() {
     },
   );
 
-  test('defaults and format copies retain declared column metadata', () {
+  test('columns retain their declared defaults', () {
     const column = BeakDateTimeColumn(
       key: 'date',
       label: 'Date',
-      indexed: true,
-      unique: true,
       defaultValue: '2026-01-01T00:00:00Z',
     );
-    final changed = column.withFormat(BeakDateFormat.dateOnly);
-    expect(changed.indexed, isTrue);
-    expect(changed.unique, isTrue);
-    expect(changed.defaultValue, column.defaultValue);
+    expect(column.defaultValue, '2026-01-01T00:00:00Z');
     const enumeration = BeakEnumColumn<_Choice>(
       key: 'choice',
       label: 'Choice',
@@ -682,8 +679,24 @@ void main() {
     const semantic = BeakSemantic.object(shape);
     const value = BeakJsonObject({'name': BeakJsonString('Ada')});
     expect(semantic.decode(semantic.encode(value)), value);
-    expect(shape.read(name, value), 'Ada');
-    expect(shape.read(name, shape.write(name, value, 'Grace')), 'Grace');
+    expect(shape.readValue<String>(name, value), 'Ada');
+    expect(
+      shape.readValue<String>(name, shape.write(name, value, 'Grace')),
+      'Grace',
+    );
+  });
+
+  test('an object child reads exactly as a typed field of a record does', () {
+    const cents = BeakIntColumn(
+      key: 'cents',
+      label: 'Cents',
+      semantic: BeakSemantic.money(currency: 'EUR'),
+    );
+    const shape = BeakObjectSchema(columns: [cents]);
+    const object = BeakJsonObject({'cents': BeakJsonNumber(1250)});
+    const field = BeakScalarField<int>(model: _SemanticModel(), column: cents);
+    expect(shape.readValue<int>(cents, object), 1250);
+    expect(field.readFrom(shape.toRecord(object)), 1250);
   });
 }
 

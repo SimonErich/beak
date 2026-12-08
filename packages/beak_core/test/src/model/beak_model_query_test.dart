@@ -51,36 +51,6 @@ void main() {
     value: BeakStringValue('x'),
   );
 
-  group('BeakTableRef', () {
-    test('carries the physical name across the wire', () {
-      expect(const BeakTableRef.raw('products').name, 'products');
-      expect(const BeakTableRef.raw('products').toString(), 'products');
-    });
-
-    test('compares by value, so a registry can key a map on it', () {
-      expect(
-        const BeakTableRef.raw('products'),
-        const BeakTableRef.raw('products'),
-      );
-      expect(
-        const BeakTableRef.raw('products').hashCode,
-        const BeakTableRef.raw('products').hashCode,
-      );
-      expect(
-        const BeakTableRef.raw('products'),
-        isNot(const BeakTableRef.raw('users')),
-      );
-      expect(const BeakTableRef.raw('products'), isNot('products'));
-    });
-  });
-
-  group('BeakModel.ref', () {
-    test('derives from the model, so it cannot disagree with it', () {
-      expect(model.ref, const BeakTableRef.raw('products'));
-      expect(model.ref.name, model.table);
-    });
-  });
-
   group('BeakModel.query', () {
     test('targets the model table with no string written', () {
       expect(model.query().table, 'products');

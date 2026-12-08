@@ -244,21 +244,8 @@ final class BeakModelBehavior {
           value.lifecycle == BeakValueLifecycle.derived ||
           value.lifecycle == BeakValueLifecycle.suggested,
     ))
-      for (final field in value.dependencies) ?_load(field),
+      for (final field in value.dependencies) ?field.relationLoad,
   ];
-
-  static BeakRelationLoad? _load(BeakFieldRef<Object> field) {
-    final path = [
-      ...field.path,
-      if (field is BeakToOneField) field.relation,
-      if (field is BeakToManyField) field.relation,
-    ];
-    BeakRelationLoad? result;
-    for (final relation in path.reversed) {
-      result = BeakRelationLoad(relation.key, nested: [?result]);
-    }
-    return result;
-  }
 
   /// Whether authoritative graph preparation is required.
   bool get isEmpty =>

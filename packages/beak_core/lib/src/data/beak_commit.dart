@@ -185,7 +185,7 @@ final class BeakSaveOperation {
     target: BeakRecordRef.draftOf(model, draftId),
     values: model.record(values),
     references: {
-      for (final link in links) _foreignKeyOf(model, link): link.target,
+      for (final link in links) link.foreignKeyOn(model): link.target,
     },
     dependsOn: dependsOn,
     owner: owner,
@@ -199,19 +199,6 @@ final class BeakSaveOperation {
       );
     }
     return through?.key;
-  }
-
-  static String _foreignKeyOf(BeakModel model, BeakFieldLink link) {
-    final field = link.field;
-    if (field.model.table == model.table && field.path.isEmpty) {
-      if (field.relation case BeakBelongsTo(:final foreignKey)) {
-        return foreignKey;
-      }
-    }
-    throw BeakConfigurationException(
-      'Field "${field.qualifiedKey}" is not a root belongs-to field of '
-      '${model.table}.',
-    );
   }
 
   // --8<-- [start:BeakSaveOperationFields]
@@ -266,16 +253,10 @@ final class BeakSaveOperation {
     for (final entry in references.entries) {
       resolved[entry.key] = BeakValue.of(entry.value.resolve(identities));
     }
-    if (owner case final BeakRecordRef parent) {
-      final relation = registry
-          .byTableOrThrow(parent.table)
-          .relationshipByKey(relationKey!);
-      final foreignKey = switch (relation) {
-        BeakHasMany(:final foreignKey) => foreignKey,
-        BeakHasOne(:final foreignKey) => foreignKey,
-        _ => null,
-      };
-      if (foreignKey != null && kind == BeakSaveOperationKind.create) {
+    if (owner case final BeakRecordRef parent
+        when kind == BeakSaveOperationKind.create) {
+      if (registry.byTableOrThrow(parent.table).relationshipByKey(relationKey!)
+          case BeakChildRelationship(:final foreignKey)) {
         resolved[foreignKey] = BeakValue.of(parent.resolve(identities));
       }
     }
@@ -316,18 +297,13 @@ final class BeakSaveOperation {
       throw const BeakConfigurationException('Unknown save operation.');
     }
     final refs = optionalJsonMap(json, 'references', context) ?? const {};
-    final dependencies = json['dependsOn'] ?? const <Object?>[];
-    if (dependencies is! List<Object?> ||
-        dependencies.any((value) => value is! String)) {
-      throw const BeakConfigurationException('Invalid save dependencies.');
-    }
     BeakRecordRef? reference(String key) {
       final map = optionalJsonMap(json, key, context);
       return map == null ? null : BeakRecordRef.fromJson(map);
     }
 
-    final timestamp = json['expectedUpdatedAt'];
-    final expected = timestamp is String ? DateTime.tryParse(timestamp) : null;
+    final timestamp = optionalJsonString(json, 'expectedUpdatedAt', context);
+    final expected = timestamp == null ? null : DateTime.tryParse(timestamp);
     if (timestamp != null && expected == null) {
       throw const BeakConfigurationException('Invalid expected timestamp.');
     }
@@ -342,11 +318,9 @@ final class BeakSaveOperation {
             requireJsonMap(refs, entry.key, context),
           ),
       },
-      dependsOn: dependencies.cast<String>(),
+      dependsOn: optionalJsonStringList(json, 'dependsOn', context) ?? const [],
       owner: reference('owner'),
-      relationKey: json['relationKey'] == null
-          ? null
-          : requireJsonString(json, 'relationKey', context),
+      relationKey: optionalJsonString(json, 'relationKey', context),
       related: reference('related'),
       expectedUpdatedAt: expected,
     );
@@ -382,6 +356,36 @@ final class BeakSavePlan {
   final BeakRecord arguments;
   // --8<-- [end:BeakSavePlanFields]
 
+  /// The longest save id, in characters.
+  static const int _maxSaveIdLength = 200;
+
+  /// The most operations one plan may carry.
+  static const int _maxOperations = 1000;
+
+  /// The longest action name, in characters.
+  static const int _maxActionLength = 200;
+
+  /// What makes this plan's identity, size or action unacceptable, or `null`.
+  String? _sizeProblem() {
+    if (saveId.isEmpty) return 'A save plan needs a save id.';
+    if (saveId.length > _maxSaveIdLength) {
+      return 'A save id has at most $_maxSaveIdLength characters.';
+    }
+    if (operations.length > _maxOperations) {
+      return 'A save plan has at most $_maxOperations operations.';
+    }
+    if (action case final String name?) {
+      if (name.isEmpty) return 'A save plan action needs a name.';
+      if (name.length > _maxActionLength) {
+        return 'An action name has at most $_maxActionLength characters.';
+      }
+      if (operations.isEmpty) {
+        return 'A save plan with an action needs an operation.';
+      }
+    }
+    return null;
+  }
+
   /// Whether this plan executes [command] on its root.
   ///
   /// The way a server preparer asks "which command is this?" without ever
@@ -393,12 +397,8 @@ final class BeakSavePlan {
 
   /// Validates model references and returns a stable topological ordering.
   List<BeakSaveOperation> orderedOperations(BeakModelRegistry registry) {
-    if (saveId.isEmpty ||
-        saveId.length > 200 ||
-        operations.length > 1000 ||
-        (action != null &&
-            (action!.isEmpty || action!.length > 200 || operations.isEmpty))) {
-      throw const BeakConfigurationException('Invalid or oversized save plan.');
+    if (_sizeProblem() case final String message) {
+      throw BeakConfigurationException(message);
     }
     registry.byTableOrThrow(root.table);
     final byId = <String, BeakSaveOperation>{};
@@ -502,14 +502,11 @@ final class BeakSavePlan {
   factory BeakSavePlan.fromJson(Map<String, Object?> json) => BeakSavePlan(
     saveId: requireJsonString(json, 'saveId', 'BeakSavePlan'),
     root: BeakRecordRef.fromJson(requireJsonMap(json, 'root', 'BeakSavePlan')),
-    action: json['action'] == null
-        ? null
-        : requireJsonString(json, 'action', 'BeakSavePlan'),
-    arguments: json['arguments'] == null
-        ? const BeakRecord(values: {})
-        : BeakRecord.fromJson(
-            requireJsonMap(json, 'arguments', 'BeakSavePlan'),
-          ),
+    action: optionalJsonString(json, 'action', 'BeakSavePlan'),
+    arguments: switch (optionalJsonMap(json, 'arguments', 'BeakSavePlan')) {
+      null => const BeakRecord(values: {}),
+      final Map<String, Object?> arguments => BeakRecord.fromJson(arguments),
+    },
     operations: [
       for (final op in requireJsonMapList(
         json['operations'],
@@ -542,13 +539,47 @@ enum BeakSaveMode {
   /// Changes committed individually.
   staged,
 }
+
+/// Why an operation's receipt records the status it does. Serialized by
+/// [name].
+enum BeakOperationReason {
+  /// The operation failed; its receipt carries the failure.
+  rejected,
+
+  /// The operation was fine on its own and undone because another operation
+  /// of the atomic plan failed.
+  rolledBack,
+
+  /// The operation was not dispatched.
+  notStarted,
+
+  /// A checkpoint written before the operation ran.
+  inFlight,
+
+  /// The plan needs model behavior and the source cannot commit atomically.
+  unsupportedBehavior,
+
+  /// The commit call failed in a way that cannot prove nothing was written:
+  /// a dropped connection, a timeout, a server error.
+  responseUnavailable,
+
+  /// The receipt lookup proved the plan never arrived.
+  notReceived,
+
+  /// The receipt of a pending save cannot be read again, because the source
+  /// keeps receipts in memory only.
+  receiptLost,
+
+  /// A reload found the stored snapshot of a save in flight.
+  restoredPendingSave,
+}
 // --8<-- [end:BeakSaveOutcomes]
 
 /// A serializable failure associated with an operation.
 final class BeakSaveError {
   /// Captures a safe error message and nested field errors.
   BeakSaveError({
-    required this.code,
+    this.code,
     required this.message,
     Map<String, List<String>> fieldErrors = const {},
   }) : fieldErrors = Map.unmodifiable({
@@ -556,8 +587,10 @@ final class BeakSaveError {
            entry.key: List<String>.unmodifiable(entry.value),
        });
 
-  /// Stable failure category.
-  final String code;
+  /// The failure category, or `null` when the failure is not a Beak one (the
+  /// outcome of the write could not be confirmed) or names a code this
+  /// version does not know.
+  final BeakErrorCode? code;
 
   /// User-facing explanation.
   final String message;
@@ -573,37 +606,37 @@ final class BeakSaveError {
       code: code,
       message: message,
     ),
-    _ => BeakSaveError(
-      code: 'unknown',
-      message: 'The write outcome could not be confirmed.',
+    _ => BeakSaveError(message: 'The write outcome could not be confirmed.'),
+  };
+
+  /// The Beak exception this failure describes, or `null` when it carries no
+  /// [code].
+  BeakException? toException() => switch (code) {
+    final BeakErrorCode code => BeakException.fromCode(
+      code,
+      message,
+      fieldErrors: fieldErrors,
     ),
+    null => null,
   };
 
   /// Wire representation.
   Map<String, Object?> toJson() => {
-    'code': code,
+    if (code != null) 'code': code!.wireName,
     'message': message,
     'fieldErrors': fieldErrors,
   };
 
   /// Decodes a safe failure.
-  factory BeakSaveError.fromJson(Map<String, Object?> json) {
-    final fields =
-        optionalJsonMap(json, 'fieldErrors', 'BeakSaveError') ?? const {};
-    final errors = <String, List<String>>{};
-    for (final entry in fields.entries) {
-      final value = entry.value;
-      if (value is! List<Object?> || value.any((item) => item is! String)) {
-        throw const BeakConfigurationException('Malformed field errors.');
-      }
-      errors[entry.key] = value.cast<String>();
-    }
-    return BeakSaveError(
-      code: requireJsonString(json, 'code', 'BeakSaveError'),
-      message: requireJsonString(json, 'message', 'BeakSaveError'),
-      fieldErrors: errors,
-    );
-  }
+  ///
+  /// Throws a [BeakConfigurationException] on malformed input.
+  factory BeakSaveError.fromJson(Map<String, Object?> json) => BeakSaveError(
+    code: BeakErrorCode.fromWireName(
+      optionalJsonString(json, 'code', 'BeakSaveError'),
+    ),
+    message: requireJsonString(json, 'message', 'BeakSaveError'),
+    fieldErrors: optionalJsonFieldErrors(json, 'fieldErrors', 'BeakSaveError'),
+  );
 }
 
 /// Receipt for a single operation.
@@ -641,8 +674,8 @@ final class BeakOperationResult {
   /// Failure that stopped this operation.
   final BeakSaveError? error;
 
-  /// Reason an operation was not applied.
-  final String? reason;
+  /// Why the operation has its [status], when the receipt says.
+  final BeakOperationReason? reason;
 
   /// Wire representation.
   Map<String, Object?> toJson() => {
@@ -653,7 +686,7 @@ final class BeakOperationResult {
     if (table != null) 'table': table,
     if (record != null) 'record': record!.toJson(),
     if (error != null) 'error': error!.toJson(),
-    if (reason != null) 'reason': reason,
+    if (reason != null) 'reason': reason!.name,
   };
 
   /// Decodes a receipt.
@@ -664,6 +697,13 @@ final class BeakOperationResult {
     if (status == null) {
       throw const BeakConfigurationException('Invalid write outcome.');
     }
+    final reasonName = optionalJsonString(json, 'reason', context);
+    final reason = reasonName == null
+        ? null
+        : BeakOperationReason.values.asNameMap()[reasonName] ??
+              (throw BeakConfigurationException(
+                'Unknown operation reason "$reasonName".',
+              ));
     final record = optionalJsonMap(json, 'record', context);
     final error = optionalJsonMap(json, 'error', context);
     final resolvedId = json['resolvedId'];
@@ -673,18 +713,12 @@ final class BeakOperationResult {
     return BeakOperationResult(
       id: requireJsonString(json, 'id', context),
       status: status,
-      draftId: json['draftId'] == null
-          ? null
-          : requireJsonString(json, 'draftId', context),
+      draftId: optionalJsonString(json, 'draftId', context),
       resolvedId: resolvedId,
-      table: json['table'] == null
-          ? null
-          : requireJsonString(json, 'table', context),
+      table: optionalJsonString(json, 'table', context),
       record: record == null ? null : BeakRecord.fromJson(record),
       error: error == null ? null : BeakSaveError.fromJson(error),
-      reason: json['reason'] == null
-          ? null
-          : requireJsonString(json, 'reason', context),
+      reason: reason,
     );
   }
 }
@@ -765,9 +799,7 @@ final class BeakSaveResult {
         ))
           BeakOperationResult.fromJson(entry),
       ],
-      rootOperationId: json['rootOperationId'] == null
-          ? null
-          : requireJsonString(json, 'rootOperationId', context),
+      rootOperationId: optionalJsonString(json, 'rootOperationId', context),
     );
   }
 }

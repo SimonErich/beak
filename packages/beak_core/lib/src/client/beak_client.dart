@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 import '../common/beak_exception.dart';
+import '../common/json_support.dart';
 import '../data/beak_commit.dart';
 import '../formatting/beak_format_policy.dart';
 import '../query/beak_aggregate_spec.dart';
@@ -34,10 +35,7 @@ import '../validation/beak_validation_data_source.dart';
 ///   tokenProvider: () => session.bearerToken, // null while logged out
 /// );
 ///
-/// final page = await client.query(
-///   'products',
-///   const BeakQuerySpec(table: 'products'),
-/// );
+/// final page = await client.query(const ProductModel().query());
 ///
 /// client.close(); // release the underlying HTTP client when done
 /// ```
@@ -143,10 +141,10 @@ final class BeakClient {
     _ensureSuccess(response);
   }
 
-  /// Runs [spec] against `POST /api/{table}/query`.
-  Future<BeakPage<BeakRecord>> query(String table, BeakQuerySpec spec) async {
+  /// Runs [spec] against `POST /api/{table}/query`, for the spec's table.
+  Future<BeakPage<BeakRecord>> query(BeakQuerySpec spec) async {
     final response = await _postJson(
-      '/api/${_segment(table)}/query',
+      '/api/${_segment(spec.table)}/query',
       spec.toJson(),
     );
     return BeakPage.fromJson(
@@ -220,14 +218,14 @@ final class BeakClient {
       '/api/${_segment(table)}/${_segment(id)}/restore',
       const {},
     );
-    _ensureSuccess(response);
     return BeakRecord.fromJson(_decodeObject(response.body));
   }
 
-  /// Computes an aggregate via `POST /api/{table}/aggregate`.
-  Future<num> aggregate(String table, BeakAggregateSpec spec) async {
+  /// Computes an aggregate via `POST /api/{table}/aggregate`, for the
+  /// spec's table.
+  Future<num> aggregate(BeakAggregateSpec spec) async {
     final response = await _postJson(
-      '/api/${_segment(table)}/aggregate',
+      '/api/${_segment(spec.table)}/aggregate',
       spec.toJson(),
     );
     return switch (_decodeObject(response.body)['value']) {
@@ -346,7 +344,6 @@ final class BeakClient {
 
   /// Exports [spec]'s rows as CSV via `POST /api/{table}/export`.
   Future<String> export(
-    String table,
     BeakQuerySpec spec, {
     BeakFormatPolicy? formatting,
     List<String>? columns,
@@ -358,7 +355,7 @@ final class BeakClient {
         'Raw exports cannot also request display formatting.',
       );
     }
-    final response = await _postJson('/api/${_segment(table)}/export', {
+    final response = await _postJson('/api/${_segment(spec.table)}/export', {
       ...spec.toJson(),
       'columns': ?columns,
       if (formats.isNotEmpty)
@@ -416,21 +413,16 @@ final class BeakClient {
       final String text => text,
       _ => 'HTTP ${response.statusCode}.',
     };
-    throw switch (body['code']) {
-      'validation' => BeakValidationException(
+    throw switch (BeakErrorCode.fromWireName(switch (body['code']) {
+      final String code => code,
+      _ => null,
+    })) {
+      final BeakErrorCode code => BeakException.fromCode(
+        code,
         message,
         fieldErrors: _fieldErrors(body),
       ),
-      'not_found' => BeakNotFoundException(message),
-      'authentication' => BeakAuthenticationException(message),
-      'authorization' => BeakAuthorizationException(message),
-      'conflict' => BeakConflictException(message),
-      'storage' => BeakStorageException(message),
-      'configuration' => BeakConfigurationException(message),
-      'internal' => BeakInternalException(message),
-      'payload_too_large' => BeakPayloadTooLargeException(message),
-      'transport' => BeakTransportException(message),
-      _ => _exceptionForStatus(response.statusCode, message, body),
+      null => _exceptionForStatus(response.statusCode, message, body),
     };
   }
 
@@ -463,20 +455,15 @@ final class BeakClient {
     }
   }
 
-  Map<String, List<String>> _fieldErrors(Map<String, Object?> body) =>
-      switch (body['fieldErrors']) {
-        final Map<String, Object?> raw => {
-          for (final MapEntry(:key, :value) in raw.entries)
-            key: [
-              for (final message in switch (value) {
-                final List<Object?> list => list,
-                _ => const <Object?>[],
-              })
-                message.toString(),
-            ],
-        },
-        _ => const {},
-      };
+  /// The field errors of an error [body], or none when it carries malformed
+  /// ones: the failure being reported matters more than its details.
+  Map<String, List<String>> _fieldErrors(Map<String, Object?> body) {
+    try {
+      return optionalJsonFieldErrors(body, 'fieldErrors', 'Error body');
+    } on BeakConfigurationException {
+      return const {};
+    }
+  }
 
   Map<String, Object?> _decodeObject(String body) =>
       _asObject(jsonDecode(body));

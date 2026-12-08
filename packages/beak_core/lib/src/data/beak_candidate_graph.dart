@@ -162,7 +162,7 @@ final class BeakCandidateGraph {
     int maxNodes = 10000,
     Future<void> Function(BeakRecordRef ref)? authorizeRead,
   }) async {
-    plan.orderedOperations(registry);
+    final operations = plan.orderedOperations(registry);
     final graph = BeakCandidateGraph._(
       plan: plan,
       source: source,
@@ -170,7 +170,7 @@ final class BeakCandidateGraph {
       maxNodes: maxNodes,
       authorizeRead: authorizeRead,
     );
-    for (final op in plan.orderedOperations(registry)) {
+    for (final op in operations) {
       final node = await graph.load(op.target);
       node._changed = true;
       if (op.kind == BeakSaveOperationKind.delete) node._deleted = true;
@@ -188,15 +188,11 @@ final class BeakCandidateGraph {
       if (op.owner case final owner?) {
         node._owner = owner;
         node._relationKey = op.relationKey;
-        final relation = registry
-            .byTableOrThrow(owner.table)
-            .relationshipByKey(op.relationKey!);
-        final foreignKey = switch (relation) {
-          BeakHasMany(:final foreignKey) ||
-          BeakHasOne(:final foreignKey) => foreignKey,
-          _ => null,
-        };
-        if (foreignKey != null && op.kind == BeakSaveOperationKind.create) {
+        if (registry
+                .byTableOrThrow(owner.table)
+                .relationshipByKey(op.relationKey!)
+            case BeakChildRelationship(:final foreignKey)
+            when op.kind == BeakSaveOperationKind.create) {
           node._references[foreignKey] = owner;
           if (owner.id != null) {
             node._values[foreignKey] = BeakValue.of(owner.id);
@@ -309,8 +305,7 @@ final class BeakCandidateGraph {
       return node.deleted && !includeDeleted ? [] : [node];
     }
     final foreignKey = switch (relation) {
-      BeakHasMany(:final foreignKey) ||
-      BeakHasOne(:final foreignKey) => foreignKey,
+      BeakChildRelationship(:final foreignKey) => foreignKey,
       _ => null,
     };
     final selected = <BeakRecordRef>{};
@@ -341,27 +336,8 @@ final class BeakCandidateGraph {
           page++;
         }
       } else {
-        final result = await source.query(
-          parent.model.query(
-            filter: BeakFieldFilter(
-              column: parent.model.primaryKey,
-              operator: BeakOperator.eq,
-              value: BeakValue.of(id),
-            ),
-            relationLoads: [BeakRelationLoad(relation.key)],
-            pagination: const BeakPagination(perPage: 1),
-          ),
-        );
-        for (final row
-            in result.items.firstOrNull?.relations[relation.key] ??
-                <BeakRecord>[]) {
-          final model = registry.byTableOrThrow(relation.relatedTable);
-          final ref = BeakRecordRef.existing(
-            model.table,
-            model.primaryKeyOf(row)!,
-          );
-          await load(ref);
-          selected.add(ref);
+        for (final node in await _storedThroughParent(parent, relation, id)) {
+          selected.add(node.ref);
         }
       }
     }
@@ -413,20 +389,16 @@ final class BeakCandidateGraph {
       final relation = registry
           .byTableOrThrow(owner.table)
           .relationshipByKey(node._relationKey!);
-      if (!ownedOnly ||
-          relation is BeakHasMany && relation.owned ||
-          relation is BeakHasOne && relation.owned) {
+      if (!ownedOnly || relation is BeakChildRelationship && relation.owned) {
         refs.add(owner);
       }
     }
     for (final model in registry.all) {
       for (final relation in model.relationships) {
         final foreignKey = switch (relation) {
-          BeakHasMany(:final owned, :final foreignKey) ||
-          BeakHasOne(
-            :final owned,
-            :final foreignKey,
-          ) when owned || !ownedOnly => foreignKey,
+          BeakChildRelationship(:final owned, :final foreignKey)
+              when owned || !ownedOnly =>
+            foreignKey,
           _ => null,
         };
         if (foreignKey == null || relation.relatedTable != node.ref.table) {
@@ -461,11 +433,7 @@ final class BeakCandidateGraph {
     }
 
     for (final field in fields) {
-      await visit(node, [
-        ...field.path,
-        if (field is BeakToOneField) field.relation,
-        if (field is BeakToManyField) field.relation,
-      ]);
+      await visit(node, field.relationPath);
     }
     return result.values.toList();
   }
@@ -476,68 +444,52 @@ final class BeakCandidateGraph {
     Iterable<BeakFieldRef<Object>> fields = const [],
   }) async {
     if (node.initial == null) return null;
-    final paths = <List<BeakRelationship>>[
-      for (final field in fields)
-        [
-          ...field.path,
-          if (field is BeakToOneField) field.relation,
-          if (field is BeakToManyField) field.relation,
-        ],
-    ];
-    return _initial(node, paths.where((path) => path.isNotEmpty).toList());
+    return _materializeAlong(node, _relationPaths(fields), original: true);
   }
 
-  Future<BeakRecord> _initial(
+  /// The related rows of [relation] as they were stored before this
+  /// transaction. Only stored nodes reach this walk: [materializeInitial]
+  /// starts at a stored record and every row it loads is stored.
+  Future<List<BeakCandidateNode>> _originalRelated(
     BeakCandidateNode node,
-    List<List<BeakRelationship>> paths,
+    BeakRelationship relation,
   ) async {
-    final grouped = <String, List<List<BeakRelationship>>>{};
-    for (final path in paths) {
-      grouped.putIfAbsent(path.first.key, () => []).add(path);
+    if (relation is BeakBelongsTo) {
+      final id = node.initial?[relation.foreignKey]?.raw;
+      return id == null
+          ? []
+          : [await load(BeakRecordRef.existing(relation.relatedTable, id))];
     }
-    final relations = <String, List<BeakRecord>>{};
-    for (final entry in grouped.entries) {
-      final relation = entry.value.first.first;
-      final rows = <BeakCandidateNode>[];
-      if (relation is BeakBelongsTo) {
-        final id = node.initial?[relation.foreignKey]?.raw;
-        if (id != null) {
-          rows.add(
-            await load(BeakRecordRef.existing(relation.relatedTable, id)),
-          );
-        }
-      } else if (node.ref.id != null) {
-        final result = await source.query(
-          node.model.query(
-            filter: BeakFieldFilter(
-              column: node.model.primaryKey,
-              operator: BeakOperator.eq,
-              value: BeakValue.of(node.ref.id),
-            ),
-            relationLoads: [BeakRelationLoad(relation.key)],
-            pagination: const BeakPagination(perPage: 1),
-          ),
-        );
-        for (final row
-            in result.items.firstOrNull?.relations[relation.key] ??
-                <BeakRecord>[]) {
-          final target = registry.byTableOrThrow(relation.relatedTable);
-          rows.add(
-            await load(
-              BeakRecordRef.existing(target.table, target.primaryKeyOf(row)!),
-            ),
-          );
-        }
-      }
-      relations[entry.key] = [
-        for (final child in rows)
-          await _initial(child, [
-            for (final path in entry.value)
-              if (path.length > 1) path.sublist(1),
-          ]),
-      ];
-    }
-    return BeakRecord(values: node.initial!.values, relations: relations);
+    return _storedThroughParent(node, relation, node.ref.id!);
+  }
+
+  /// Loads the stored rows [relation] holds for the stored record [id] of
+  /// [parent]'s model, read through the parent's own query.
+  Future<List<BeakCandidateNode>> _storedThroughParent(
+    BeakCandidateNode parent,
+    BeakRelationship relation,
+    Object id,
+  ) async {
+    final result = await source.query(
+      parent.model.query(
+        filter: BeakFieldFilter(
+          column: parent.model.primaryKey,
+          operator: BeakOperator.eq,
+          value: BeakValue.of(id),
+        ),
+        relationLoads: [BeakRelationLoad(relation.key)],
+        pagination: const BeakPagination(perPage: 1),
+      ),
+    );
+    final target = registry.byTableOrThrow(relation.relatedTable);
+    return [
+      for (final row
+          in result.items.firstOrNull?.relations[relation.key] ??
+              const <BeakRecord>[])
+        await load(
+          BeakRecordRef.existing(target.table, target.primaryKeyOf(row)!),
+        ),
+    ];
   }
 
   /// Writes a typed scalar; each generated operation is still authorized on commit.
@@ -587,30 +539,13 @@ final class BeakCandidateGraph {
       node._references[key] = target;
     }
     node._changed = true;
-    final original = node._write;
-    final previous = original == null
-        ? _additions[node.ref]
-        : _replacements[original.id] ?? original;
-    final operation = BeakSaveOperation(
-      id: previous?.id ?? _nextId(),
-      kind: previous?.kind ?? BeakSaveOperationKind.update,
-      target: node.ref,
-      values: BeakRecord(
-        values: {...?previous?.values.values, key: BeakValue.of(target?.id)},
-      ),
-      references: {...?previous?.references, key: ?target}
-        ..removeWhere((entryKey, _) => entryKey == key && target == null),
-      dependsOn: previous?.dependsOn ?? const [],
-      owner: previous?.owner ?? node._owner,
-      relationKey: previous?.relationKey ?? node._relationKey,
-      related: previous?.related,
-      expectedUpdatedAt: previous?.expectedUpdatedAt,
+    _planWrite(
+      node,
+      values: {key: BeakValue.of(target?.id)},
+      references: (previous) =>
+          {...previous, key: ?target}
+            ..removeWhere((entryKey, _) => entryKey == key && target == null),
     );
-    if (original == null) {
-      _additions[node.ref] = operation;
-    } else {
-      _replacements[original.id] = operation;
-    }
   }
 
   /// Writes several typed scalars at once.
@@ -667,6 +602,28 @@ final class BeakCandidateGraph {
       node._references.remove(key);
     }
     node._changed = true;
+    _planWrite(
+      node,
+      values: changed,
+      references: (previous) => {
+        for (final entry in previous.entries)
+          if (!changed.containsKey(entry.key)) entry.key: entry.value,
+      },
+    );
+  }
+
+  /// Folds [values] into the write planned for [node], creating an update
+  /// when the request planned none, and keeps every other identity of that
+  /// write. [references] derives the new foreign references from the
+  /// previous ones.
+  void _planWrite(
+    BeakCandidateNode node, {
+    required Map<String, BeakValue> values,
+    required Map<String, BeakRecordRef> Function(
+      Map<String, BeakRecordRef> previous,
+    )
+    references,
+  }) {
     final original = node._write;
     final previous = original == null
         ? _additions[node.ref]
@@ -675,13 +632,8 @@ final class BeakCandidateGraph {
       id: previous?.id ?? _nextId(),
       kind: previous?.kind ?? BeakSaveOperationKind.update,
       target: node.ref,
-      values: BeakRecord(values: {...?previous?.values.values, ...changed}),
-      references: {
-        for (final entry
-            in previous?.references.entries ??
-                <MapEntry<String, BeakRecordRef>>[])
-          if (!changed.containsKey(entry.key)) entry.key: entry.value,
-      },
+      values: BeakRecord(values: {...?previous?.values.values, ...values}),
+      references: references(previous?.references ?? const {}),
       dependsOn: previous?.dependsOn ?? const [],
       owner: previous?.owner ?? node._owner,
       relationKey: previous?.relationKey ?? node._relationKey,
@@ -711,22 +663,15 @@ final class BeakCandidateGraph {
   Future<BeakRecord> materialize(
     BeakCandidateNode node, {
     Iterable<BeakFieldRef<Object>> fields = const [],
-  }) async {
-    final paths = <List<BeakRelationship>>[
-      for (final field in fields)
-        [
-          ...field.path,
-          if (field is BeakToOneField) field.relation,
-          if (field is BeakToManyField) field.relation,
-        ],
-    ];
-    return _materialize(node, paths.where((path) => path.isNotEmpty).toList());
-  }
+  }) => _materializeAlong(node, _relationPaths(fields), original: false);
 
-  Future<BeakRecord> _materialize(
+  /// [node] with every relationship on [paths] loaded, either as stored
+  /// before this transaction ([original]) or with its proposed changes.
+  Future<BeakRecord> _materializeAlong(
     BeakCandidateNode node,
-    List<List<BeakRelationship>> paths,
-  ) async {
+    List<List<BeakRelationship>> paths, {
+    required bool original,
+  }) async {
     final grouped = <String, List<List<BeakRelationship>>>{};
     for (final path in paths) {
       grouped.putIfAbsent(path.first.key, () => []).add(path);
@@ -734,17 +679,30 @@ final class BeakCandidateGraph {
     final relations = <String, List<BeakRecord>>{};
     for (final entry in grouped.entries) {
       final relation = entry.value.first.first;
-      final rows = await _related(node, relation);
+      final rows = original
+          ? await _originalRelated(node, relation)
+          : await _related(node, relation);
       relations[entry.key] = [
         for (final child in rows)
-          await _materialize(child, [
+          await _materializeAlong(child, [
             for (final path in entry.value)
               if (path.length > 1) path.sublist(1),
-          ]),
+          ], original: original),
       ];
     }
-    return BeakRecord(values: node.record.values, relations: relations);
+    return BeakRecord(
+      values: original ? node.initial!.values : node.record.values,
+      relations: relations,
+    );
   }
+
+  /// The non-empty relation paths of [fields].
+  static List<List<BeakRelationship>> _relationPaths(
+    Iterable<BeakFieldRef<Object>> fields,
+  ) => [
+    for (final field in fields)
+      if (field.relationPath case final path when path.isNotEmpty) path,
+  ];
 
   // --8<-- [start:BeakCandidateGraphBuild]
   /// Builds a new plan while preserving command, retry and operation identities.

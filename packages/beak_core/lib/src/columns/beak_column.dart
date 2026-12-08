@@ -82,7 +82,7 @@ sealed class BeakColumn {
     this.indexed = false,
     this.unique = false,
     this.rules = const [],
-    this.semantic = const BeakSemantic(),
+    this.semantic = const BeakSemantic.none(),
     this.translations = const {},
     this.hints = const {},
     Object? defaultValue,
@@ -222,10 +222,13 @@ mixin BeakTypedColumn<V extends Object> {
 /// Reads [value] as text, accepting any scalar a source may store.
 String? _readText(BeakValue? value) => value?.raw?.toString();
 
-/// Reads [value] as an integer, accepting wire strings and wider numerics.
+/// Reads [value] as an integer, accepting wire strings and a wider numeric
+/// that holds a whole number. A fraction, NaN or infinity reads as `null`
+/// rather than being truncated.
 int? _readInt(BeakValue? value) => switch (value?.raw) {
   final int raw => raw,
-  final num raw => raw.toInt(),
+  final double raw when raw.isFinite && raw == raw.truncateToDouble() =>
+    raw.toInt(),
   final String raw => int.tryParse(raw),
   _ => null,
 };
@@ -290,3 +293,56 @@ sealed class BeakUploadColumn extends BeakColumn {
 }
 
 // --8<-- [end:BeakUploadColumn]
+
+/// [raw] as the [BeakValue] [column] describes.
+///
+/// A database says what it can: SQLite has no boolean, date or decimal type,
+/// so a row comes back with `1` where the model declares a flag and a string
+/// where it declares an instant. Typing values by their Dart runtime type
+/// alone therefore produces a record whose shape depends on the driver — the
+/// panel renders `1` instead of a badge, and a conditional update cannot find
+/// the timestamp it was asked to compare.
+///
+/// This is the one place that decides, so every data source agrees. A value
+/// the column cannot read keeps its literal form rather than being dropped.
+BeakValue beakValueForColumn(BeakColumn? column, Object? raw) {
+  if (column is BeakJsonColumn &&
+      !column.semantic.hasCodec &&
+      (raw is BeakJson ||
+          raw is Map<Object?, Object?> ||
+          raw is List<Object?>)) {
+    return BeakStringValue(
+      (raw is BeakJson ? raw : BeakJson.fromEncodable(raw)).encode(),
+    );
+  }
+  if (column != null && column.semantic.hasCodec) {
+    // Typed callers and drivers meet at the same canonical primitive shape.
+    // Preserve malformed driver data so boundary validation can report it.
+    try {
+      return column.semantic.encode(raw);
+    } on FormatException {
+      return BeakValue.of(raw);
+    }
+  }
+  final BeakValue value = BeakValue.of(raw is Enum ? raw.name : raw);
+  return switch (column) {
+        BeakBoolColumn() => switch (column.readValue(value)) {
+          final bool parsed => BeakBoolValue(parsed),
+          null => null,
+        },
+        BeakDateTimeColumn() => switch (column.readValue(value)) {
+          final DateTime parsed => BeakDateTimeValue(parsed),
+          null => null,
+        },
+        BeakDecimalColumn() => switch (column.readValue(value)) {
+          final double parsed => BeakDoubleValue(parsed),
+          null => null,
+        },
+        BeakIntColumn() => switch (column.readValue(value)) {
+          final int parsed => BeakIntValue(parsed),
+          null => null,
+        },
+        _ => null,
+      } ??
+      value;
+}

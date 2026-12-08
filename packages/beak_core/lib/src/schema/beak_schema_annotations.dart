@@ -447,8 +447,6 @@ final class BelongsToMany {
     this.foreignPivotKey,
     this.relatedPivotKey,
     this.searchOn = const <Symbol>[],
-    this.allowCreate = false,
-    this.maxAllowed,
     this.onDelete = BeakOnDelete.cascade,
     this.inverse = true,
   });
@@ -472,12 +470,6 @@ final class BelongsToMany {
 
   /// Pivot column pointing at the related table.
   final String? relatedPivotKey;
-
-  /// Whether the relation manager may create related records inline.
-  final bool allowCreate;
-
-  /// Highest number of related records allowed.
-  final int? maxAllowed;
 
   /// What happens to the pivot rows when this row is deleted.
   final BeakOnDelete onDelete;

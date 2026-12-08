@@ -47,6 +47,12 @@ void main() {
       );
     });
 
+    test('reading relations again reuses the same view', () {
+      final record = productRecord();
+      expect(identical(record.relations, record.relations), isTrue);
+      expect(record.relations['tags'], hasLength(2));
+    });
+
     test('relations default to empty', () {
       const record = BeakRecord(values: {'id': BeakIntValue(1)});
       expect(record.relations, isEmpty);

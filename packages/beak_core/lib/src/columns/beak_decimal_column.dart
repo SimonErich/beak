@@ -56,10 +56,8 @@ final class BeakDecimalColumn extends BeakColumn with BeakTypedColumn<double> {
   /// Number of fraction digits, displayed and stored.
   ///
   /// The generated migration uses this as the column's SQL scale, so a
-  /// column that shows four decimals holds four. It used to be display-only
-  /// while every decimal column was created `NUMERIC(10, 2)`, which rounded
-  /// the value on the way in and then showed the rounded number to four
-  /// places.
+  /// column that shows four decimals holds four rather than rounding the
+  /// value on the way in.
   final int precision;
 
   /// Total digits the column stores, fraction digits included.

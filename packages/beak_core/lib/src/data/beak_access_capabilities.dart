@@ -1,3 +1,6 @@
+import '../common/beak_exception.dart';
+import '../common/json_support.dart';
+
 // --8<-- [start:BeakAccessCapabilities]
 /// Server-resolved access for one resource and current identity: the fields
 /// it may read and write, the actions it may run, and whether it may create
@@ -55,29 +58,25 @@ final class BeakAccessCapabilities {
     'canDelete': canDelete,
   };
 
-  /// Decodes a server access description, rejecting malformed allowlists.
-  factory BeakAccessCapabilities.fromJson(Map<String, Object?> json) =>
-      BeakAccessCapabilities(
-        readableFields: _fields(json['readableFields']),
-        writableFields: _fields(json['writableFields']),
-        executableActions: _fields(json['executableActions']),
-        canCreate: _permission(json['canCreate']),
-        canDelete: _permission(json['canDelete']),
-      );
-
-  // An older server reports nothing, which allows the operation.
-  static bool _permission(Object? value) => switch (value) {
-    null => true,
-    final bool allowed => allowed,
-    _ => throw const FormatException('Create and delete must be booleans.'),
-  };
-
-  static Set<String>? _fields(Object? value) {
-    if (value == null) return null;
-    if (value is! List<Object?> || value.any((key) => key is! String)) {
-      throw const FormatException('Field capabilities must be string lists.');
-    }
-    return Set.unmodifiable(value.whereType<String>());
+  /// Decodes a server access description.
+  ///
+  /// An absent permission allows the operation and an absent allowlist allows
+  /// every entry. Throws a [BeakConfigurationException] for a permission that
+  /// is not a boolean or an allowlist that is not a list of strings.
+  factory BeakAccessCapabilities.fromJson(Map<String, Object?> json) {
+    const context = 'BeakAccessCapabilities';
+    Set<String>? allowlist(String key) =>
+        switch (optionalJsonStringList(json, key, context)) {
+          null => null,
+          final List<String> keys => Set.unmodifiable(keys),
+        };
+    return BeakAccessCapabilities(
+      readableFields: allowlist('readableFields'),
+      writableFields: allowlist('writableFields'),
+      executableActions: allowlist('executableActions'),
+      canCreate: optionalJsonBool(json, 'canCreate', context, orElse: true),
+      canDelete: optionalJsonBool(json, 'canDelete', context, orElse: true),
+    );
   }
 }
 // --8<-- [end:BeakAccessCapabilities]

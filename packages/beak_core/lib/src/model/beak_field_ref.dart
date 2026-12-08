@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 
 import '../columns/beak_column.dart';
+import '../columns/beak_column_reader.dart';
 import '../columns/beak_semantic.dart';
 import '../columns/beak_semantic_values.dart';
 import '../data/beak_commit.dart';
@@ -51,6 +52,31 @@ abstract class BeakFieldRef<T extends Object> {
   /// Relation-qualified storage key used by the query wire contract.
   String get qualifiedKey =>
       [...path.map((relation) => relation.key), key].join('.');
+
+  /// Every relationship from [model] to the value this field reads: the
+  /// [path], followed by the field's own relationship when it is a relation
+  /// field.
+  List<BeakRelationship> get relationPath => path;
+
+  /// The eager load that brings every relationship on [relationPath] along
+  /// with a root record, or `null` for a field of the root model itself.
+  BeakRelationLoad? get relationLoad => relationLoadWith(const []);
+
+  /// The eager load of [relationPath] with [nested] loaded on the related
+  /// record at its end, or `null` when [relationPath] is empty.
+  ///
+  /// For a collection, pass the load of a child field to bring it along with
+  /// every row: `items.relationLoadWith([?ItemModel.product.relationLoad])`.
+  BeakRelationLoad? relationLoadWith(List<BeakRelationLoad> nested) {
+    BeakRelationLoad? load;
+    for (final relation in relationPath.reversed) {
+      load = BeakRelationLoad(
+        relation.key,
+        nested: load == null ? nested : [load],
+      );
+    }
+    return load;
+  }
 
   /// Reads an already-loaded record without network or state side effects.
   T? readFrom(BeakRecord record);
@@ -117,34 +143,13 @@ class BeakScalarField<T extends Object> extends BeakFieldRef<T> {
   T? readFrom(BeakRecord record) {
     final owner = ownerRecord(record);
     if (owner == null) return null;
-    // Money on an integer column is stored in minor units: the Dart type is
-    // still `int`, so the semantic must not widen it to a decimal.
-    if (column case final BeakIntColumn intColumn
-        when intColumn.semantic.kind == BeakSemanticKind.money && T == int) {
-      final int? value = intColumn.readFrom(owner);
-      return switch (value) {
-        final T typed => typed,
-        _ => null,
-      };
-    }
-    if (column.semantic.hasCodec) {
-      return switch (column.semantic.tryDecode(owner[key])) {
-        final T value => value,
-        _ => null,
-      };
-    }
-    if (column case final BeakJsonColumn json when T != String) {
-      return switch (json.readDocument(owner[key])) {
-        final T value => value,
-        _ => null,
-      };
-    }
-    return switch (column) {
-      final BeakTypedColumn<T> typed => typed.readFrom(owner),
-      _ => throw BeakConfigurationException(
+    return readColumnValue<T>(
+      column,
+      owner,
+      incompatible: () => throw BeakConfigurationException(
         'Field "$qualifiedKey" has a column incompatible with $T.',
       ),
-    };
+    );
   }
 
   /// Reads a required value, reporting a malformed or absent field precisely.
@@ -211,8 +216,23 @@ class BeakScalarField<T extends Object> extends BeakFieldRef<T> {
     value,
   );
 
+  /// Matches values equal to one of [values].
+  BeakFilter isIn(Iterable<T> values) =>
+      _compareAll(BeakOperator.inList, values);
+
+  /// Matches values equal to none of [values].
+  BeakFilter notIn(Iterable<T> values) =>
+      _compareAll(BeakOperator.notInList, values);
+
   BeakFilter _compare(BeakOperator operator, T? value) =>
       BeakFieldFilter.forKey(qualifiedKey, operator, encode(value));
+
+  BeakFilter _compareAll(BeakOperator operator, Iterable<T> values) =>
+      BeakFieldFilter.forKey(
+        qualifiedKey,
+        operator,
+        BeakListValue([for (final value in values) encode(value)]),
+      );
 }
 
 // --8<-- [start:BeakNumericFieldPredicates]
@@ -229,6 +249,10 @@ extension BeakNumericFieldPredicates<T extends num> on BeakScalarField<T> {
 
   /// Matches values less than or equal to [value].
   BeakFilter lte(T value) => _compare(BeakOperator.lte, value);
+
+  /// Matches values from [low] to [high], both included.
+  BeakFilter between(T low, T high) =>
+      _compareAll(BeakOperator.between, [low, high]);
 }
 // --8<-- [end:BeakNumericFieldPredicates]
 
@@ -246,6 +270,10 @@ extension BeakComparableFieldPredicates<T extends Comparable<T>>
 
   /// Matches values less than or equal to [value].
   BeakFilter lte(T value) => _compare(BeakOperator.lte, value);
+
+  /// Matches values from [low] to [high], both included.
+  BeakFilter between(T low, T high) =>
+      _compareAll(BeakOperator.between, [low, high]);
 }
 
 /// Comparisons of a timestamp or date field with dates relative to the
@@ -357,6 +385,13 @@ extension BeakExactDecimalAggregates on BeakScalarField<BeakDecimal> {
 extension BeakTextFieldPredicates on BeakScalarField<String> {
   /// Case-insensitive substring match.
   BeakFilter contains(String value) => _compare(BeakOperator.contains, value);
+
+  /// Case-insensitive prefix match.
+  BeakFilter startsWith(String value) =>
+      _compare(BeakOperator.startsWith, value);
+
+  /// Case-insensitive suffix match.
+  BeakFilter endsWith(String value) => _compare(BeakOperator.endsWith, value);
 }
 // --8<-- [end:BeakTextFieldPredicates]
 
@@ -389,22 +424,17 @@ class BeakToOneField extends BeakFieldRef<BeakRecord> {
     return rows == null || rows.isEmpty ? null : rows.first;
   }
 
+  @override
+  List<BeakRelationship> get relationPath => [...path, relation];
+
   /// The eager load that brings this related record along with its root
-  /// record, including every relationship on the [path] leading to it.
-  BeakRelationLoad get relationLoad {
-    var load = BeakRelationLoad(
-      key,
-      nested: [
-        if (relation.displayTranslation
-            case final BeakTranslationDisplay display)
-          BeakRelationLoad(display.relationKey),
-      ],
-    );
-    for (final step in path.reversed) {
-      load = BeakRelationLoad(step.key, nested: [load]);
-    }
-    return load;
-  }
+  /// record, including every relationship on the [path] leading to it and
+  /// the translation the related record's display label reads.
+  @override
+  BeakRelationLoad get relationLoad => relationLoadWith([
+    if (relation.displayTranslation case final BeakTranslationDisplay display)
+      BeakRelationLoad(display.relationKey),
+  ])!;
 
   /// Pairs this belongs-to field with the [target] record it should reference.
   ///
@@ -508,6 +538,9 @@ final class BeakToManyField extends BeakFieldRef<List<BeakRecord>> {
   List<BeakRecord>? readFrom(BeakRecord record) =>
       ownerRecord(record)?.relations[key];
 
+  @override
+  List<BeakRelationship> get relationPath => [...path, relation];
+
   /// Matches when one related record satisfies the complete [filter].
   ///
   /// Use target model fields inside [filter]; grouping here avoids separate
@@ -572,15 +605,7 @@ final class BeakOptionQuery {
     }
     return BeakOptionQuery(
       model: model,
-      query: BeakQuerySpec(
-        table: query.table,
-        filter: query.filter,
-        sorts: query.sorts,
-        search: query.search,
-        relationLoads: loads,
-        pagination: query.pagination,
-        withTrashed: query.withTrashed,
-      ),
+      query: query.copyWith(relationLoads: loads),
     );
   }
 }

@@ -1,5 +1,8 @@
 import 'package:meta/meta.dart';
 
+import '../common/beak_exception.dart';
+import '../common/json_support.dart';
+
 /// The authenticated identity of a request.
 ///
 /// A principal is what a [BeakAccess] value is checked against. The server
@@ -14,6 +17,17 @@ import 'package:meta/meta.dart';
 final class BeakPrincipal {
   /// Creates a principal identified by [id] carrying [roles].
   const BeakPrincipal({required this.id, this.roles = const {}});
+
+  /// Decodes [json] (produced by [toJson]); absent roles mean none.
+  ///
+  /// Throws a [BeakConfigurationException] on malformed input, including a
+  /// role that is not a string.
+  factory BeakPrincipal.fromJson(Map<String, Object?> json) => BeakPrincipal(
+    id: requireJsonString(json, 'id', 'BeakPrincipal'),
+    roles: Set.unmodifiable(
+      optionalJsonStringList(json, 'roles', 'BeakPrincipal') ?? const [],
+    ),
+  );
 
   /// Stable identifier of the account.
   final String id;

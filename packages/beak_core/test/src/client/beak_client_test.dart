@@ -52,7 +52,10 @@ void main() {
       {'format': 'currency', 'scale': -1},
       {'format': 'currency', 'scale': 13},
     ]) {
-      expect(() => BeakExportFormat.fromJson(invalid), throwsFormatException);
+      expect(
+        () => BeakExportFormat.fromJson(invalid),
+        throwsA(isA<BeakConfigurationException>()),
+      );
     }
   });
 
@@ -218,7 +221,7 @@ void main() {
         'total': 1,
         'page': 1,
         'perPage': 25,
-      }).query('notes', const BeakQuerySpec(table: 'notes'));
+      }).query(const BeakQuerySpec(table: 'notes'));
 
       final request = requests.single;
       expect(request.method, 'POST');
@@ -408,7 +411,6 @@ void main() {
       );
 
       final String csv = await exporting.export(
-        'notes',
         const BeakQuerySpec(table: 'notes'),
         columns: const ['title'],
         formats: const {'title': BeakExportFormat(BeakValueFormat.text)},
@@ -436,22 +438,16 @@ void main() {
           timeZoneOffsetMinutes: 60,
         );
         await exporting.export(
-          'notes',
           const BeakQuerySpec(table: 'notes'),
           formatting: policy,
         );
         final Object? body = jsonDecode(bodies.single);
         expect(body, containsPair('formatting', policy.toJson()));
-        await exporting.export(
-          'notes',
-          const BeakQuerySpec(table: 'notes'),
-          raw: true,
-        );
+        await exporting.export(const BeakQuerySpec(table: 'notes'), raw: true);
         final Object? rawBody = jsonDecode(bodies.last);
         expect(rawBody, containsPair('raw', true));
         expect(
           () => exporting.export(
-            'notes',
             const BeakQuerySpec(table: 'notes'),
             raw: true,
             formatting: policy,
@@ -496,6 +492,23 @@ void main() {
         });
       }
       expect(caught, isNotNull);
+    });
+
+    test('malformed field errors still report the validation failure', () {
+      return expectLater(
+        client(const {
+          'code': 'validation',
+          'message': 'Validation failed.',
+          'fieldErrors': {'title': 'not a list'},
+        }, statusCode: 422).getOne('notes', 'n1'),
+        throwsA(
+          isA<BeakValidationException>().having(
+            (error) => error.fieldErrors,
+            'fieldErrors',
+            isEmpty,
+          ),
+        ),
+      );
     });
 
     test('statuses map onto the typed exception family', () async {
@@ -623,7 +636,7 @@ void main() {
       expect(
         await client(const {
           'value': 7,
-        }).aggregate('notes', const BeakAggregateSpec.count(table: 'notes')),
+        }).aggregate(const BeakAggregateSpec.count(table: 'notes')),
         7,
       );
     });
@@ -632,7 +645,7 @@ void main() {
       expect(
         () => client(const {
           'value': 'seven',
-        }).aggregate('notes', const BeakAggregateSpec.count(table: 'notes')),
+        }).aggregate(const BeakAggregateSpec.count(table: 'notes')),
         throwsA(isA<BeakConfigurationException>()),
       );
     });
@@ -663,9 +676,9 @@ void main() {
       }).login(username: 'ada@example.com', password: 'espresso');
 
       expect(session.token, 'tok-1');
-      expect(session.principalId, 'u1');
-      expect(session.hasRole('staff'), isTrue);
-      expect(session.hasRole('owner'), isFalse);
+      expect(session.principal.id, 'u1');
+      expect(session.principal.hasRole('staff'), isTrue);
+      expect(session.principal.hasRole('owner'), isFalse);
       expect(session.toString(), contains('u1'));
       expect(requests.single.url.path, '/api/auth/login');
 
@@ -679,7 +692,7 @@ void main() {
         'token': 'tok',
         'principal': {'id': 'u2'},
       });
-      expect(session.roles, isEmpty);
+      expect(session.principal.roles, isEmpty);
     });
 
     test('malformed principal roles are a configuration error', () {
@@ -687,6 +700,19 @@ void main() {
         () => BeakSession.fromJson(const {
           'token': 'tok',
           'principal': {'id': 'u3', 'roles': 'staff'},
+        }),
+        throwsA(isA<BeakConfigurationException>()),
+      );
+    });
+
+    test('a role that is not a string is refused, not dropped', () {
+      expect(
+        () => BeakSession.fromJson(const {
+          'token': 'tok',
+          'principal': {
+            'id': 'u4',
+            'roles': ['staff', 7],
+          },
         }),
         throwsA(isA<BeakConfigurationException>()),
       );

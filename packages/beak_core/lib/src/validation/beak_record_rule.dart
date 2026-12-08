@@ -57,33 +57,8 @@ abstract class BeakRecordRule {
 
   /// Relationships needed to evaluate this rule on authoritative state.
   List<BeakRelationLoad> get relationLoads => [
-    for (final field in fields)
-      if (_load(field) case final BeakRelationLoad load) load,
+    for (final field in fields) ?field.relationLoad,
   ];
-
-  static BeakRelationLoad _collectionLoad(
-    BeakToManyField collection,
-    BeakFieldRef<Object> child,
-  ) {
-    BeakRelationLoad? load = _load(child);
-    for (final relation in [...collection.path, collection.relation].reversed) {
-      load = BeakRelationLoad(relation.key, nested: [?load]);
-    }
-    return load!;
-  }
-
-  static BeakRelationLoad? _load(BeakFieldRef<Object> field) {
-    final path = [
-      ...field.path,
-      if (field is BeakToManyField) field.relation,
-      if (field is BeakToOneField) field.relation,
-    ];
-    BeakRelationLoad? load;
-    for (final relation in path.reversed) {
-      load = BeakRelationLoad(relation.key, nested: [?load]);
-    }
-    return load;
-  }
 }
 
 /// Requires [field] whenever the shared [when] condition matches.
@@ -139,86 +114,87 @@ final class BeakSameAs<T extends Object> extends BeakRecordRule {
         };
 }
 
-/// Requires an ordered value to precede another value in the same model.
-final class BeakBeforeField<T extends Object> extends BeakRecordRule {
-  /// Creates a date, time, duration or numeric comparison; null values are left to presence rules.
-  const BeakBeforeField(
+/// Requires [field] to stand in an order against [other] in the same model.
+///
+/// Compares dates, times, durations and numbers; a `null` on either side is
+/// left to presence rules.
+abstract class _BeakFieldOrder<T extends Object> extends BeakRecordRule {
+  const _BeakFieldOrder(
     this.field,
     this.other, {
-    this.inclusive = false,
-    this.message,
+    required this.inclusive,
+    required this.message,
   });
 
-  /// Date receiving the error.
+  /// Value receiving the error.
   final BeakFieldRef<T> field;
 
-  /// Date used as the upper boundary.
+  /// Value used as the boundary.
   final BeakFieldRef<T> other;
 
-  /// Whether equal dates are accepted.
+  /// Whether equal values are accepted.
   final bool inclusive;
 
   /// Optional human-readable error.
   final String? message;
+
+  /// Whether a comparison of [field] against [other] is in order.
+  bool _isOrdered(int comparison);
+
+  /// The error when no [message] is given.
+  String get _defaultMessage;
+
   @override
   List<BeakFieldRef<Object>> get fields => [field, other];
+
   @override
   Map<String, List<String>> validate(BeakRecord record) {
     final value = field.readFrom(record);
     final bound = other.readFrom(record);
-    return value == null ||
-            bound == null ||
-            _compare(value, bound) < 0 ||
-            (inclusive && _compare(value, bound) == 0)
+    if (value == null || bound == null) return const {};
+    final int comparison = _compare(value, bound);
+    return _isOrdered(comparison) || (inclusive && comparison == 0)
         ? const {}
         : {
-            field.qualifiedKey: [
-              message ??
-                  'Must be ${inclusive ? 'on or ' : ''}before ${other.label}.',
-            ],
+            field.qualifiedKey: [message ?? _defaultMessage],
           };
   }
 }
 
-/// Requires an ordered value to follow another value in the same model.
-final class BeakAfterField<T extends Object> extends BeakRecordRule {
+/// Requires an ordered value to precede another value in the same model.
+final class BeakBeforeField<T extends Object> extends _BeakFieldOrder<T> {
   /// Creates a date, time, duration or numeric comparison; null values are left to presence rules.
-  const BeakAfterField(
-    this.field,
-    this.other, {
-    this.inclusive = false,
-    this.message,
+  const BeakBeforeField(
+    super.field,
+    super.other, {
+    super.inclusive = false,
+    super.message,
   });
 
-  /// Date receiving the error.
-  final BeakFieldRef<T> field;
-
-  /// Date used as the lower boundary.
-  final BeakFieldRef<T> other;
-
-  /// Whether equal dates are accepted.
-  final bool inclusive;
-
-  /// Optional human-readable error.
-  final String? message;
   @override
-  List<BeakFieldRef<Object>> get fields => [field, other];
+  bool _isOrdered(int comparison) => comparison < 0;
+
   @override
-  Map<String, List<String>> validate(BeakRecord record) {
-    final value = field.readFrom(record);
-    final bound = other.readFrom(record);
-    return value == null ||
-            bound == null ||
-            _compare(value, bound) > 0 ||
-            (inclusive && _compare(value, bound) == 0)
-        ? const {}
-        : {
-            field.qualifiedKey: [
-              message ??
-                  'Must be ${inclusive ? 'on or ' : ''}after ${other.label}.',
-            ],
-          };
-  }
+  String get _defaultMessage =>
+      'Must be ${inclusive ? 'on or ' : ''}before ${other.label}.';
+}
+
+/// Requires an ordered value to follow another value in the same model.
+final class BeakAfterField<T extends Object> extends _BeakFieldOrder<T> {
+  /// Creates a date, time, duration or numeric comparison; null values are left to presence rules.
+  const BeakAfterField(
+    super.field,
+    super.other, {
+    super.inclusive = false,
+    super.message,
+  });
+
+  @override
+  bool _isOrdered(int comparison) => comparison > 0;
+
+  @override
+  String get _defaultMessage =>
+      'Must be ${inclusive ? 'on or ' : ''}after ${other.label}.';
 }
 
 /// Bounds the number of values or related rows in a collection.
@@ -272,7 +248,7 @@ final class BeakDistinct<T extends Object> extends BeakRecordRule {
   List<BeakFieldRef<Object>> get fields => [collection];
   @override
   List<BeakRelationLoad> get relationLoads => [
-    BeakRecordRule._collectionLoad(collection, by),
+    collection.relationLoadWith([?by.relationLoad])!,
   ];
   @override
   Map<String, List<String>> validate(BeakRecord record) {
@@ -310,7 +286,7 @@ final class BeakSum<T extends Object> extends BeakRecordRule {
   List<BeakFieldRef<Object>> get fields => [collection];
   @override
   List<BeakRelationLoad> get relationLoads => [
-    BeakRecordRule._collectionLoad(collection, value),
+    collection.relationLoadWith([?value.relationLoad])!,
   ];
   @override
   Map<String, List<String>> validate(BeakRecord record) {

@@ -50,7 +50,7 @@ void main() {
 
   test('each exception carries its stable code and the given message', () {
     for (final (exception, message) in cases) {
-      expect(exception.code, expectedCodeOf(exception));
+      expect(exception.code.wireName, expectedCodeOf(exception));
       expect(exception.message, message);
     }
   });
@@ -58,7 +58,7 @@ void main() {
   test('toString() includes the code and the message', () {
     for (final (exception, message) in cases) {
       final rendered = exception.toString();
-      expect(rendered, contains('(${exception.code})'));
+      expect(rendered, contains('(${exception.code.wireName})'));
       expect(rendered, contains(message));
     }
   });
@@ -95,48 +95,24 @@ void main() {
     expect(exception.toString(), contains('Validation failed.'));
   });
 
-  // --8<-- [start:forCategoryTests]
-  group('forCategory', () {
-    test('maps each category to its exception type', () {
-      expect(
-        BeakException.forCategory(BeakErrorCategory.validation, 'Bad.'),
-        isA<BeakValidationException>(),
-      );
-      expect(
-        BeakException.forCategory(BeakErrorCategory.notFound, 'Gone.'),
-        isA<BeakNotFoundException>(),
-      );
-      expect(
-        BeakException.forCategory(BeakErrorCategory.unauthenticated, 'Who?'),
-        isA<BeakAuthenticationException>(),
-      );
-      expect(
-        BeakException.forCategory(BeakErrorCategory.forbidden, 'No.'),
-        isA<BeakAuthorizationException>(),
-      );
-      expect(
-        BeakException.forCategory(BeakErrorCategory.conflict, 'Taken.'),
-        isA<BeakConflictException>(),
-      );
-      expect(
-        BeakException.forCategory(BeakErrorCategory.unexpected, 'Oops.'),
-        isA<BeakInternalException>(),
-      );
-    });
-
-    test('covers every category and keeps the stable codes', () {
-      for (final category in BeakErrorCategory.values) {
-        final exception = BeakException.forCategory(category, 'Message.');
+  // --8<-- [start:fromCodeTests]
+  group('fromCode', () {
+    test('builds the exception each code names, keeping code and message', () {
+      for (final code in BeakErrorCode.values) {
+        final exception = BeakException.fromCode(code, 'Message.');
+        expect(exception.code, code);
         expect(exception.message, 'Message.');
-        expect(exception.code, expectedCodeOf(exception));
+        expect(exception.code.wireName, expectedCodeOf(exception));
       }
     });
 
-    test('a validation failure attaches the message to the given field', () {
-      final exception = BeakException.forCategory(
-        BeakErrorCategory.validation,
+    test('a validation failure carries the given field errors', () {
+      final exception = BeakException.fromCode(
+        BeakErrorCode.validation,
         'Already taken.',
-        field: 'sku',
+        fieldErrors: const {
+          'sku': ['Already taken.'],
+        },
       );
       expect(
         exception,
@@ -150,13 +126,9 @@ void main() {
       );
     });
 
-    test('a validation failure without a field has no field errors', () {
-      final exception = BeakException.forCategory(
-        BeakErrorCategory.validation,
-        'Bad.',
-      );
+    test('a validation failure without field errors has none', () {
       expect(
-        exception,
+        BeakException.fromCode(BeakErrorCode.validation, 'Bad.'),
         isA<BeakValidationException>().having(
           (error) => error.fieldErrors,
           'fieldErrors',
@@ -164,16 +136,16 @@ void main() {
         ),
       );
     });
+  });
 
-    test('a field on any other category is ignored', () {
-      final exception = BeakException.forCategory(
-        BeakErrorCategory.conflict,
-        'Taken.',
-        field: 'sku',
-      );
-      expect(exception, isA<BeakConflictException>());
-      expect(exception.message, 'Taken.');
+  group('BeakErrorCode', () {
+    test('reads every wire name back, and nothing else', () {
+      for (final code in BeakErrorCode.values) {
+        expect(BeakErrorCode.fromWireName(code.wireName), code);
+      }
+      expect(BeakErrorCode.fromWireName('unknown'), isNull);
+      expect(BeakErrorCode.fromWireName(null), isNull);
     });
   });
-  // --8<-- [end:forCategoryTests]
+  // --8<-- [end:fromCodeTests]
 }

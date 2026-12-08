@@ -116,6 +116,14 @@ void main() {
         const BeakRelativeDate.today(),
         isNot(const BeakRelativeDate.startOfWeek()),
       );
+      expect(
+        const BeakRelativeDate.startOfWeek(weeks: 1).hashCode,
+        const BeakRelativeDate.startOfWeek(weeks: 1).hashCode,
+      );
+      expect(
+        const BeakRelativeDate.startOfWeek(weeks: 1).toString(),
+        startsWith('BeakRelativeDate(week, 1'),
+      );
     });
   });
 

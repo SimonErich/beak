@@ -163,3 +163,84 @@ List<Map<String, Object?>> requireJsonMapList(
   }
   return maps;
 }
+
+/// Returns the string stored under [key] in [json], or `null` when the key is
+/// absent or holds `null`. Throws when it holds anything else.
+String? optionalJsonString(
+  Map<String, Object?> json,
+  String key,
+  String context,
+) => switch (json[key]) {
+  null => null,
+  final String value => value,
+  final Object other => throw BeakConfigurationException(
+    '$context JSON key "$key" must be a string or null, got $other.',
+  ),
+};
+
+/// Returns the list of strings stored under [key] in [json], throwing when
+/// the key is absent, not a list, or holds anything but strings.
+List<String> requireJsonStringList(
+  Map<String, Object?> json,
+  String key,
+  String context,
+) => _stringList(requireJsonKey(json, key, context), key, context);
+
+/// Returns the list of strings stored under [key] in [json], or `null` when
+/// the key is absent or holds `null`. Throws when it holds anything but a
+/// list of strings.
+List<String>? optionalJsonStringList(
+  Map<String, Object?> json,
+  String key,
+  String context,
+) => switch (json[key]) {
+  null => null,
+  final Object value => _stringList(value, key, context),
+};
+
+List<String> _stringList(Object? value, String key, String context) {
+  if (value is! List<Object?>) {
+    throw BeakConfigurationException(
+      '$context JSON key "$key" must be a list, got $value.',
+    );
+  }
+  return List.unmodifiable([
+    for (final element in value)
+      if (element is String)
+        element
+      else
+        throw BeakConfigurationException(
+          '$context JSON key "$key" must contain only strings, got $element.',
+        ),
+  ]);
+}
+
+/// Returns the field errors stored under [key] in [json]: a JSON object
+/// mapping each field key to its list of messages. Throws when the key is
+/// absent or the value has another shape.
+Map<String, List<String>> requireJsonFieldErrors(
+  Map<String, Object?> json,
+  String key,
+  String context,
+) => _fieldErrors(requireJsonMap(json, key, context), key, context);
+
+/// Returns the field errors stored under [key] in [json], or an empty map
+/// when the key is absent or holds `null`. Throws when the value has another
+/// shape than a JSON object of string lists.
+Map<String, List<String>> optionalJsonFieldErrors(
+  Map<String, Object?> json,
+  String key,
+  String context,
+) => switch (optionalJsonMap(json, key, context)) {
+  null => const {},
+  final Map<String, Object?> errors => _fieldErrors(errors, key, context),
+};
+
+Map<String, List<String>> _fieldErrors(
+  Map<String, Object?> errors,
+  String key,
+  String context,
+) => Map.unmodifiable({
+  for (final field in errors.keys)
+    field: requireJsonStringList(errors, field, '$context "$key"'),
+});

@@ -6,6 +6,7 @@ import '../query/beak_record.dart';
 import '../query/beak_value.dart';
 import '../rules/beak_rule.dart';
 import 'beak_column.dart';
+import 'beak_column_reader.dart';
 import 'beak_json.dart';
 import 'beak_semantic_values.dart';
 
@@ -81,8 +82,7 @@ enum BeakPrimitiveType {
 /// Reusable domain metadata and lossless codecs for a physical column.
 @immutable
 final class BeakSemantic {
-  /// Uses the physical column's default behavior.
-  const BeakSemantic({
+  const BeakSemantic._({
     this.kind = BeakSemanticKind.none,
     this.scale = 2,
     this.currency,
@@ -102,59 +102,67 @@ final class BeakSemantic {
        assert(minItems == null || maxItems == null || minItems <= maxItems),
        assert(currency == null || currencyColumn == null);
 
+  /// No semantic: the physical column's own type and behavior apply.
+  const BeakSemantic.none() : this._();
+
   /// Email address semantics.
-  const BeakSemantic.email() : this(kind: BeakSemanticKind.email);
+  const BeakSemantic.email() : this._(kind: BeakSemanticKind.email);
 
   /// Absolute HTTP(S) URL semantics.
-  const BeakSemantic.url() : this(kind: BeakSemanticKind.url);
+  const BeakSemantic.url() : this._(kind: BeakSemanticKind.url);
 
   /// Telephone number semantics.
-  const BeakSemantic.phone() : this(kind: BeakSemanticKind.phone);
+  const BeakSemantic.phone() : this._(kind: BeakSemanticKind.phone);
 
   /// Slug semantics.
-  const BeakSemantic.slug() : this(kind: BeakSemanticKind.slug);
+  const BeakSemantic.slug() : this._(kind: BeakSemanticKind.slug);
 
   /// UUID identifier semantics.
-  const BeakSemantic.uuid() : this(kind: BeakSemanticKind.uuid);
+  const BeakSemantic.uuid() : this._(kind: BeakSemanticKind.uuid);
 
   /// Obscured secret semantics; hashing belongs to an authentication service.
-  const BeakSemantic.password() : this(kind: BeakSemanticKind.password);
+  const BeakSemantic.password() : this._(kind: BeakSemanticKind.password);
 
   /// Timezone-free date semantics, backed by an ISO date string.
-  const BeakSemantic.calendarDate() : this(kind: BeakSemanticKind.calendarDate);
+  const BeakSemantic.calendarDate()
+    : this._(kind: BeakSemanticKind.calendarDate);
 
   /// Time-of-day semantics, backed by an ISO time string.
-  const BeakSemantic.time() : this(kind: BeakSemanticKind.time);
+  const BeakSemantic.time() : this._(kind: BeakSemanticKind.time);
 
   /// Duration semantics, backed by integral microseconds.
-  const BeakSemantic.duration() : this(kind: BeakSemanticKind.duration);
+  const BeakSemantic.duration() : this._(kind: BeakSemanticKind.duration);
 
   /// Exact fixed-scale decimal semantics, backed by integral units.
   const BeakSemantic.exactDecimal({int scale = 2})
-    : this(kind: BeakSemanticKind.exactDecimal, scale: scale);
+    : this._(kind: BeakSemanticKind.exactDecimal, scale: scale);
 
   /// Monetary semantics with a fixed or record-dependent currency.
   const BeakSemantic.money({
     int scale = 2,
     String? currency,
     BeakColumn? currencyColumn,
-  }) : this(
+  }) : this._(
          kind: BeakSemanticKind.money,
          scale: scale,
          currency: currency,
          currencyColumn: currencyColumn,
        );
 
-  /// Percentage semantics; [scale] is the stored value representing 100%.
-  const BeakSemantic.percentage({num scale = 100})
-    : this(kind: BeakSemanticKind.percentage, percentageScale: scale);
+  /// Percentage semantics; [percentageScale] is the stored value
+  /// representing 100%.
+  const BeakSemantic.percentage({num percentageScale = 100})
+    : this._(
+        kind: BeakSemanticKind.percentage,
+        percentageScale: percentageScale,
+      );
 
   /// A quantity carrying an optional display [unit].
   const BeakSemantic.quantity({String? unit})
-    : this(kind: BeakSemanticKind.quantity, unit: unit);
+    : this._(kind: BeakSemanticKind.quantity, unit: unit);
 
   /// Integral byte-count semantics.
-  const BeakSemantic.fileSize() : this(kind: BeakSemanticKind.fileSize);
+  const BeakSemantic.fileSize() : this._(kind: BeakSemanticKind.fileSize);
 
   /// A homogeneous primitive list stored as JSON.
   const BeakSemantic.list(
@@ -163,7 +171,7 @@ final class BeakSemantic {
     int? maxItems,
     bool distinctItems = false,
     List<BeakRule> itemRules = const [],
-  }) : this(
+  }) : this._(
          kind: BeakSemanticKind.primitiveList,
          listItemType: itemType,
          minItems: minItems,
@@ -174,7 +182,7 @@ final class BeakSemantic {
 
   /// A structured JSON object described by [schema].
   const BeakSemantic.object(BeakObjectSchema schema)
-    : this(kind: BeakSemanticKind.object, objectSchema: schema);
+    : this._(kind: BeakSemanticKind.object, objectSchema: schema);
 
   /// Semantic specialization used by renderers and validators.
   final BeakSemanticKind kind;
@@ -331,8 +339,9 @@ final class BeakSemantic {
   }
 
   Object _list(Object? raw) {
-    if (raw is! List<Object?>) return _invalid(raw);
-    return switch (listItemType) {
+    final BeakPrimitiveType? itemType = listItemType;
+    if (raw is! List<Object?> || itemType == null) return _invalid(raw);
+    return switch (itemType) {
       BeakPrimitiveType.string => List<String>.unmodifiable([
         for (final item in raw)
           if (item is String) item else _invalid(item),
@@ -349,7 +358,6 @@ final class BeakSemantic {
         for (final item in raw)
           if (item is bool) item else _invalid(item),
       ]),
-      null => _invalid(raw),
     };
   }
 
@@ -369,34 +377,11 @@ final class BeakObjectSchema {
   /// Whether undeclared properties may be persisted.
   final bool allowUnknown;
 
-  /// Reads a primitive child using its typed declaration.
-  T? read<T extends Object>(BeakTypedColumn<T> column, BeakJsonObject object) {
-    final value = object.entries[column.key];
-    return value == null
-        ? null
-        : column.readValue(BeakValue.fromJson(value.toEncodable()));
-  }
-
-  /// Reads a semantic child value such as a date, exact decimal, or typed list.
-  T? readValue<T extends Object>(BeakColumn column, BeakJsonObject object) {
-    final record = toRecord(object);
-    if (column.semantic.hasCodec) {
-      return switch (column.semantic.tryDecode(record[column.key])) {
-        final T value => value,
-        _ => null,
-      };
-    }
-    if (column case final BeakJsonColumn json when T != String) {
-      return switch (json.readDocument(record[column.key])) {
-        final T value => value,
-        _ => null,
-      };
-    }
-    return switch (column) {
-      final BeakTypedColumn<T> typed => typed.readFrom(record),
-      _ => null,
-    };
-  }
+  /// Reads the child [column] of [object] as a [T]: a primitive, or a
+  /// semantic value such as a date, exact decimal, or typed list. A child that
+  /// is absent, malformed or cannot hold a [T] reads as `null`.
+  T? readValue<T extends Object>(BeakColumn column, BeakJsonObject object) =>
+      readColumnValue<T>(column, toRecord(object), incompatible: () => null);
 
   /// Converts object properties to canonical field values for shared validation.
   BeakRecord toRecord(BeakJsonObject object) => BeakRecord(

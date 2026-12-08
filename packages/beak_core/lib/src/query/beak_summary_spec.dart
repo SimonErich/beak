@@ -1,6 +1,8 @@
 import '../columns/beak_semantic_values.dart';
 import '../common/beak_exception.dart';
 import '../common/json_support.dart';
+import '../common/list_equality.dart';
+import '../common/map_equality.dart';
 import '../model/beak_field_ref.dart';
 import 'beak_filter.dart';
 import 'beak_query_spec.dart';
@@ -95,6 +97,17 @@ final class BeakSummaryMeasure {
       filter: filter == null ? null : BeakFilter.fromJson(filter),
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      other is BeakSummaryMeasure &&
+      other.key == key &&
+      other.columnKey == columnKey &&
+      other.scale == scale &&
+      other.filter == filter;
+
+  @override
+  int get hashCode => Object.hash(key, columnKey, scale, filter);
 }
 
 /// A bounded grouped query over the entire matching population, never a page.
@@ -121,26 +134,46 @@ final class BeakSummarySpec {
     this.limit = 100,
     this.withTrashed = false,
   }) : measures = List.unmodifiable(measures) {
-    if (table.isEmpty || groupByKey == '' || limit < 1 || limit > 500) {
-      throw const BeakConfigurationException(
-        'Invalid summary table, group, or limit (1–500).',
-      );
+    String? problem() {
+      if (table.isEmpty) return 'A summary needs a table.';
+      if (groupByKey == '') return 'A summary group needs a field key.';
+      if (limit < 1 || limit > _maxGroups) {
+        return 'A summary returns between 1 and $_maxGroups groups.';
+      }
+      if (measures.isEmpty) return 'A summary needs at least one measure.';
+      if (measures.length > _maxMeasures) {
+        return 'A summary has at most $_maxMeasures measures.';
+      }
+      final keys = <String>{};
+      for (final measure in measures) {
+        if (measure.key.isEmpty) return 'A summary measure needs a key.';
+        if (measure.key.length > _maxMeasureKeyLength) {
+          return 'A summary measure key has at most $_maxMeasureKeyLength '
+              'characters.';
+        }
+        if (measure.columnKey == '') {
+          return 'Summary measure "${measure.key}" needs a field key.';
+        }
+        if (!keys.add(measure.key)) {
+          return 'Summary measure "${measure.key}" is named twice.';
+        }
+      }
+      return null;
     }
-    final keys = <String>{};
-    if (measures.isEmpty ||
-        measures.length > 8 ||
-        measures.any(
-          (measure) =>
-              measure.key.isEmpty ||
-              measure.key.length > 80 ||
-              measure.columnKey == '' ||
-              !keys.add(measure.key),
-        )) {
-      throw const BeakConfigurationException(
-        'A summary needs 1–8 uniquely named measures.',
-      );
+
+    if (problem() case final String message) {
+      throw BeakConfigurationException(message);
     }
   }
+
+  /// The most groups one summary may return.
+  static const int _maxGroups = 500;
+
+  /// The most measures one summary may compute.
+  static const int _maxMeasures = 8;
+
+  /// The longest measure key, in characters.
+  static const int _maxMeasureKeyLength = 80;
 
   /// Target model table.
   final String table;
@@ -180,6 +213,28 @@ final class BeakSummarySpec {
       withTrashed: query.withTrashed,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      other is BeakSummarySpec &&
+      other.table == table &&
+      other.groupByKey == groupByKey &&
+      listEquals(other.measures, measures) &&
+      other.filter == filter &&
+      other.search == search &&
+      other.limit == limit &&
+      other.withTrashed == withTrashed;
+
+  @override
+  int get hashCode => Object.hash(
+    table,
+    groupByKey,
+    Object.hashAll(measures),
+    filter,
+    search,
+    limit,
+    withTrashed,
+  );
 
   /// Encodes the data-source contract.
   Map<String, Object?> toJson() => {
@@ -266,6 +321,21 @@ final class BeakSummaryRow {
   /// Encodes this row.
   Map<String, Object?> toJson() => {'group': group.toJson(), 'values': values};
 
+  @override
+  bool operator ==(Object other) =>
+      other is BeakSummaryRow &&
+      other.group == group &&
+      mapEquals(other.values, values);
+
+  @override
+  int get hashCode => Object.hash(
+    group,
+    Object.hashAllUnordered([
+      for (final MapEntry(:key, :value) in values.entries)
+        Object.hash(key, value),
+    ]),
+  );
+
   /// Strictly decodes this row.
   factory BeakSummaryRow.fromJson(Map<String, Object?> json) {
     final raw = requireJsonMap(json, 'values', 'BeakSummaryRow');
@@ -317,10 +387,4 @@ final class BeakSummaryResult {
         ).map(BeakSummaryRow.fromJson).toList(),
         truncated: requireJsonBool(json, 'truncated', 'BeakSummaryResult'),
       );
-}
-
-/// Optional data-source capability for complete-population summaries.
-abstract interface class BeakSummaryDataSource {
-  /// Executes the summary; unsupported sources must report that explicitly.
-  Future<BeakSummaryResult> summary(BeakSummarySpec spec);
 }

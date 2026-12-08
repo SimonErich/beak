@@ -312,6 +312,131 @@ void main() {
       throwsA(isA<BeakConfigurationException>()),
     );
   });
+  test('specs, measures and rows compare by value', () {
+    expect(spec(), spec());
+    expect(spec().hashCode, spec().hashCode);
+    expect(BeakSummarySpec.fromJson(spec().toJson()), spec());
+    expect(spec(), isNot(orders.summary(measures: [paidCount, grossSum])));
+    expect(spec(), isNot(spec().withQuery(orders.query(withTrashed: true))));
+    expect(BeakSummaryMeasure.sum('gross', field: amountField), grossSum);
+    expect(
+      BeakSummaryMeasure.sum('gross', field: amountField).hashCode,
+      grossSum.hashCode,
+    );
+    expect(grossSum, isNot(const BeakSummaryMeasure.count('gross')));
+    final row = BeakSummaryRow(
+      group: const BeakStringValue('paid'),
+      values: {'count': 2, 'gross': 900},
+    );
+    final same = BeakSummaryRow(
+      group: const BeakStringValue('paid'),
+      values: {'gross': 900, 'count': 2},
+    );
+    expect(row, same);
+    expect(row.hashCode, same.hashCode);
+    expect(
+      row,
+      isNot(
+        BeakSummaryRow(
+          group: const BeakStringValue('open'),
+          values: {'count': 2, 'gross': 900},
+        ),
+      ),
+    );
+    expect(
+      row,
+      isNot(
+        BeakSummaryRow(
+          group: const BeakStringValue('paid'),
+          values: {'count': 3, 'gross': 900},
+        ),
+      ),
+    );
+  });
+
+  test('each invalid summary names its own problem', () {
+    for (final (problem, build) in <(String, BeakSummarySpec Function())>[
+      (
+        'needs a table',
+        () => BeakSummarySpec.forKeys(
+          table: '',
+          measures: [const BeakSummaryMeasure.count('n')],
+        ),
+      ),
+      (
+        'group needs a field key',
+        () => BeakSummarySpec.forKeys(
+          table: 'orders',
+          groupByKey: '',
+          measures: [const BeakSummaryMeasure.count('n')],
+        ),
+      ),
+      (
+        'between 1 and 500 groups',
+        () => BeakSummarySpec.forKeys(
+          table: 'orders',
+          limit: 501,
+          measures: [const BeakSummaryMeasure.count('n')],
+        ),
+      ),
+    ]) {
+      expect(
+        build,
+        throwsA(
+          isA<BeakConfigurationException>().having(
+            (error) => error.message,
+            'message',
+            contains(problem),
+          ),
+        ),
+        reason: problem,
+      );
+    }
+    final base = spec().toJson();
+    final cases = <String, Map<String, Object?>>{
+      'at least one measure': {'measures': <Object?>[]},
+      'at most 8 measures': {
+        'measures': [
+          for (var index = 0; index < 9; index++) {'key': 'm$index'},
+        ],
+      },
+      'measure needs a key': {
+        'measures': [
+          {'key': ''},
+        ],
+      },
+      'key has at most 80 characters': {
+        'measures': [
+          {'key': 'x' * 81},
+        ],
+      },
+      '"x" needs a field key': {
+        'measures': [
+          {'key': 'x', 'column': ''},
+        ],
+      },
+      '"x" is named twice': {
+        'measures': [
+          {'key': 'x'},
+          {'key': 'x'},
+        ],
+      },
+    };
+    for (final MapEntry(key: problem, value: patch) in cases.entries) {
+      expect(
+        () => BeakSummarySpec.fromJson({...base, ...patch}),
+        throwsA(
+          isA<BeakConfigurationException>().having(
+            (error) => error.message,
+            'message',
+            contains(problem),
+          ),
+        ),
+        reason: problem,
+      );
+    }
+  });
+
   test('malformed and unbounded requests fail at the wire boundary', () {
     final base = spec().toJson();
     for (final patch in <Map<String, Object?>>[

@@ -25,7 +25,7 @@ void main() {
       ]) {
         expect(
           () => BeakAccessCapabilities.fromJson({'readableFields': malformed}),
-          throwsFormatException,
+          throwsA(isA<BeakConfigurationException>()),
         );
       }
     },
@@ -57,7 +57,7 @@ void main() {
         () => BeakAccessCapabilities.fromJson({
           'executableActions': ['issue', 42],
         }),
-        throwsFormatException,
+        throwsA(isA<BeakConfigurationException>()),
       );
     },
   );
@@ -100,7 +100,7 @@ void main() {
     for (final key in ['canCreate', 'canDelete']) {
       expect(
         () => BeakAccessCapabilities.fromJson({key: 'no'}),
-        throwsFormatException,
+        throwsA(isA<BeakConfigurationException>()),
         reason: key,
       );
     }

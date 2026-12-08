@@ -13,6 +13,7 @@ final class BeakFtpConfig extends BeakStorageConfig {
     required this.password,
     required this.baseDir,
     required this.publicBaseUrl,
+    this.operationTimeout,
   });
   // --8<-- [end:BeakFtpConfig]
 
@@ -34,6 +35,10 @@ final class BeakFtpConfig extends BeakStorageConfig {
   /// Base URL stored files are publicly served from.
   final Uri publicBaseUrl;
 
+  /// How long the driver waits for any one server reply or transfer step;
+  /// `null` leaves the driver's own default (thirty seconds).
+  final Duration? operationTimeout;
+
   @override
   String get driverId => 'ftp';
 
@@ -41,5 +46,6 @@ final class BeakFtpConfig extends BeakStorageConfig {
   String toString() =>
       'BeakFtpConfig(host: $host, port: $port, user: $user, '
       'baseDir: $baseDir, publicBaseUrl: $publicBaseUrl, '
+      'operationTimeout: $operationTimeout, '
       'password: [redacted])';
 }

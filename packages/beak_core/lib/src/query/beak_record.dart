@@ -85,10 +85,20 @@ final class BeakRecord {
   Map<String, BeakValue> get values => UnmodifiableMapView(_values);
 
   /// The eager-loaded records by relation key, deeply unmodifiable.
-  Map<String, List<BeakRecord>> get relations => UnmodifiableMapView({
-    for (final MapEntry(:key, :value) in _relations.entries)
-      key: UnmodifiableListView(value),
-  });
+  ///
+  /// The view is built on the first read and reused, because a table reads
+  /// it once per cell.
+  Map<String, List<BeakRecord>> get relations =>
+      _relationViews[this] ??= UnmodifiableMapView({
+        for (final MapEntry(:key, :value) in _relations.entries)
+          key: UnmodifiableListView(value),
+      });
+
+  /// The [relations] view of each record that has been read. An [Expando]
+  /// rather than a field, so a record stays a `const` value.
+  static final Expando<Map<String, List<BeakRecord>>> _relationViews = Expando(
+    'BeakRecord.relations',
+  );
 
   /// The typed value stored under [key], or `null` when the record has no
   /// such column.

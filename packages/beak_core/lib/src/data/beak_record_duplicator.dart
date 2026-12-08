@@ -132,9 +132,7 @@ final class BeakRecordDuplicator {
             if (value.field.column.defaultValue != null) value.field.key,
         for (final field in spec.reset)
           if (field.model.table == model.table) field.key,
-        if (ownerRelation
-            case BeakHasMany(:final foreignKey) ||
-                BeakHasOne(:final foreignKey))
+        if (ownerRelation case BeakChildRelationship(:final foreignKey))
           foreignKey,
       };
       var draft = BeakRecord(
@@ -163,8 +161,7 @@ final class BeakRecordDuplicator {
           (spec.includeNestedOwned
               ? [
                   for (final relation in model.relationships)
-                    if (relation is BeakHasMany && relation.owned ||
-                        relation is BeakHasOne && relation.owned)
+                    if (relation case BeakChildRelationship(owned: true))
                       relation,
                 ]
               : <BeakRelationship>[]);

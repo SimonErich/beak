@@ -4,12 +4,14 @@ import '../columns/beak_render_config.dart';
 import '../localization/beak_labels.dart';
 import '../context/beak_context.dart';
 import '../context/beak_render_intent.dart';
+import '../model/beak_display_label.dart';
 import '../model/beak_translation_display.dart';
 import '../query/beak_record.dart';
 import 'beak_on_delete.dart';
 
 part 'beak_belongs_to.dart';
 part 'beak_belongs_to_many.dart';
+part 'beak_child_relationship.dart';
 part 'beak_has_many.dart';
 part 'beak_has_one.dart';
 
@@ -75,10 +77,11 @@ sealed class BeakRelationship {
 
   /// The display label of a related [record] (its display column's value,
   /// empty when absent).
-  String displayLabelOf(BeakRecord record) =>
-      displayTranslation?.labelOf(record) ??
-      record[displayColumnKey]?.raw?.toString() ??
-      '';
+  String displayLabelOf(BeakRecord record) => readDisplayLabel(
+    record,
+    displayColumnKey: displayColumnKey,
+    translation: displayTranslation,
+  );
 
   /// The per-context render configuration of this relationship.
   BeakRenderConfig get renderConfig;

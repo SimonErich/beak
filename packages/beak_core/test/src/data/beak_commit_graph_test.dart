@@ -231,7 +231,7 @@ void main() {
         identities: {},
       );
       expect(rejected.status, BeakWriteOutcome.unapplied);
-      expect(rejected.error?.code, 'validation');
+      expect(rejected.error?.code, BeakErrorCode.validation);
       expect(source.calls, hasLength(4));
     },
   );
@@ -395,4 +395,71 @@ void main() {
       expect(unapplied.rootRecord, isNull);
     },
   );
+
+  group('save errors', () {
+    test('keep the code of a Beak failure and rebuild its exception', () {
+      final failure = BeakSaveError.fromJson(
+        _wire(
+          BeakSaveError.fromException(
+            const BeakConflictException('Stale.'),
+          ).toJson(),
+        ),
+      );
+      expect(failure.code, BeakErrorCode.conflict);
+      expect(
+        failure.toException(),
+        isA<BeakConflictException>().having(
+          (error) => error.message,
+          'message',
+          'Stale.',
+        ),
+      );
+    });
+
+    test('carry no code for a failure that is not a Beak one', () {
+      final failure = BeakSaveError.fromException(StateError('secret'));
+      expect(failure.code, isNull);
+      expect(failure.toException(), isNull);
+      expect(failure.toJson().containsKey('code'), isFalse);
+      expect(BeakSaveError.fromJson(_wire(failure.toJson())).code, isNull);
+    });
+
+    test('read a code this version does not know as none', () {
+      expect(
+        BeakSaveError.fromJson(const {
+          'code': 'from_the_future',
+          'message': 'Later.',
+        }).code,
+        isNull,
+      );
+    });
+  });
+
+  group('operation reasons', () {
+    test('travel by name', () {
+      for (final reason in BeakOperationReason.values) {
+        final result = BeakOperationResult(
+          id: 'x',
+          status: BeakWriteOutcome.unapplied,
+          reason: reason,
+        );
+        expect(result.toJson()['reason'], reason.name);
+        expect(
+          BeakOperationResult.fromJson(_wire(result.toJson())).reason,
+          reason,
+        );
+      }
+    });
+
+    test('an unknown reason is refused', () {
+      expect(
+        () => BeakOperationResult.fromJson(const {
+          'id': 'x',
+          'status': 'unapplied',
+          'reason': 'becauseISaidSo',
+        }),
+        throwsA(isA<BeakConfigurationException>()),
+      );
+    });
+  });
 }

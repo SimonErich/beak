@@ -31,75 +31,103 @@ sealed class BeakException implements Exception {
   /// Creates an exception carrying a stable [code] and a [message].
   const BeakException({required this.code, required this.message});
 
-  /// The Beak exception for a failure of [category] described by [message].
+  /// The Beak exception of [code] described by [message].
   ///
-  /// The mapping seam for a host whose own exceptions carry a category: map
-  /// each to a [BeakErrorCategory] and let Beak pick the type. [field] attaches
-  /// a validation failure to one column key and is ignored for every other
-  /// category. The [message] reaches the caller, so keep internals out of it.
+  /// The one place a code becomes an exception: the client decodes error
+  /// bodies through it, and a host whose own exceptions carry a category maps
+  /// each to a [BeakErrorCode] and lets Beak pick the type. [fieldErrors]
+  /// travels with a [BeakErrorCode.validation] failure and is ignored for
+  /// every other code. The [message] reaches the caller, so keep internals
+  /// out of it.
   ///
   /// ```dart
-  /// throw BeakException.forCategory(BeakErrorCategory.conflict, 'Taken.');
+  /// throw BeakException.fromCode(BeakErrorCode.conflict, 'Taken.');
   /// ```
-  factory BeakException.forCategory(
-    BeakErrorCategory category,
+  factory BeakException.fromCode(
+    BeakErrorCode code,
     String message, {
-    String? field,
-  }) => switch (category) {
-    BeakErrorCategory.validation => BeakValidationException(
+    Map<String, List<String>> fieldErrors = const {},
+  }) => switch (code) {
+    BeakErrorCode.validation => BeakValidationException(
       message,
-      fieldErrors: field == null
-          ? const {}
-          : {
-              field: [message],
-            },
+      fieldErrors: fieldErrors,
     ),
-    BeakErrorCategory.notFound => BeakNotFoundException(message),
-    BeakErrorCategory.unauthenticated => BeakAuthenticationException(message),
-    BeakErrorCategory.forbidden => BeakAuthorizationException(message),
-    BeakErrorCategory.conflict => BeakConflictException(message),
-    BeakErrorCategory.unexpected => BeakInternalException(message),
+    BeakErrorCode.notFound => BeakNotFoundException(message),
+    BeakErrorCode.authentication => BeakAuthenticationException(message),
+    BeakErrorCode.authorization => BeakAuthorizationException(message),
+    BeakErrorCode.configuration => BeakConfigurationException(message),
+    BeakErrorCode.storage => BeakStorageException(message),
+    BeakErrorCode.conflict => BeakConflictException(message),
+    BeakErrorCode.internal => BeakInternalException(message),
+    BeakErrorCode.payloadTooLarge => BeakPayloadTooLargeException(message),
+    BeakErrorCode.transport => BeakTransportException(message),
   };
 
   /// Stable machine-readable identifier of the failure category.
-  final String code;
+  final BeakErrorCode code;
 
   /// Human-readable description of what went wrong.
   final String message;
 
   @override
-  String toString() => '$runtimeType($code): $message';
+  String toString() => '$runtimeType(${code.wireName}): $message';
 }
 // --8<-- [end:BeakException]
 
-/// The kinds of failure a host reports when it maps its own exceptions to
-/// Beak's, through [BeakException.forCategory].
+/// The stable, machine-readable category of a [BeakException]: the `code` of
+/// every error body the API answers with and of every failed save receipt.
 ///
-/// A deliberately small set: what a caller can act on, plus [unexpected] for
-/// everything else.
-// --8<-- [start:BeakErrorCategory]
-enum BeakErrorCategory {
-  /// The input is invalid; becomes a [BeakValidationException].
-  validation,
+/// Each value carries its [wireName], the string the wire format uses.
+// --8<-- [start:BeakErrorCode]
+enum BeakErrorCode {
+  /// The input is invalid; a [BeakValidationException].
+  validation('validation'),
 
-  /// The record or resource does not exist; becomes a
-  /// [BeakNotFoundException].
-  notFound,
+  /// The record or resource does not exist; a [BeakNotFoundException].
+  notFound('not_found'),
 
-  /// There is no valid identity; becomes a [BeakAuthenticationException].
-  unauthenticated,
+  /// There is no valid identity; a [BeakAuthenticationException].
+  authentication('authentication'),
 
-  /// The identity may not do this; becomes a [BeakAuthorizationException].
-  forbidden,
+  /// The identity may not do this; a [BeakAuthorizationException].
+  authorization('authorization'),
 
-  /// The request conflicts with existing state; becomes a
-  /// [BeakConflictException].
-  conflict,
+  /// Beak is set up incorrectly; a [BeakConfigurationException].
+  configuration('configuration'),
 
-  /// The failure is the server's own; becomes a [BeakInternalException].
-  unexpected,
+  /// A storage driver failed; a [BeakStorageException].
+  storage('storage'),
+
+  /// The request conflicts with existing state; a [BeakConflictException].
+  conflict('conflict'),
+
+  /// The failure is the server's own; a [BeakInternalException].
+  internal('internal'),
+
+  /// The request body is too large; a [BeakPayloadTooLargeException].
+  payloadTooLarge('payload_too_large'),
+
+  /// The response never reached Beak's error format; a
+  /// [BeakTransportException].
+  transport('transport');
+
+  const BeakErrorCode(this.wireName);
+
+  /// The code as the wire format spells it.
+  final String wireName;
+
+  /// The code spelled [wireName] on the wire, or `null` when [wireName] is
+  /// `null` or names no code this version knows (a newer server's, a proxy's).
+  static BeakErrorCode? fromWireName(String? wireName) {
+    for (final code in values) {
+      if (code.wireName == wireName) {
+        return code;
+      }
+    }
+    return null;
+  }
 }
-// --8<-- [end:BeakErrorCategory]
+// --8<-- [end:BeakErrorCode]
 
 // --8<-- [start:BeakValidationException]
 /// Raised when user-supplied data violates one or more column rules.
@@ -120,7 +148,7 @@ final class BeakValidationException extends BeakException {
   /// Creates a validation failure with an overall [message] and optional
   /// per-field [fieldErrors].
   const BeakValidationException(String message, {this.fieldErrors = const {}})
-    : super(code: 'validation', message: message);
+    : super(code: BeakErrorCode.validation, message: message);
 
   /// Validation messages aggregated per column key.
   final Map<String, List<String>> fieldErrors;
@@ -137,7 +165,7 @@ final class BeakValidationException extends BeakException {
 final class BeakNotFoundException extends BeakException {
   /// Creates a not-found failure described by [message].
   const BeakNotFoundException(String message)
-    : super(code: 'not_found', message: message);
+    : super(code: BeakErrorCode.notFound, message: message);
 }
 
 /// Raised when a request carries no valid identity (missing, invalid, or
@@ -145,14 +173,14 @@ final class BeakNotFoundException extends BeakException {
 final class BeakAuthenticationException extends BeakException {
   /// Creates an authentication failure described by [message].
   const BeakAuthenticationException(String message)
-    : super(code: 'authentication', message: message);
+    : super(code: BeakErrorCode.authentication, message: message);
 }
 
 /// Raised when the current user is not allowed to perform an operation.
 final class BeakAuthorizationException extends BeakException {
   /// Creates an authorization failure described by [message].
   const BeakAuthorizationException(String message)
-    : super(code: 'authorization', message: message);
+    : super(code: BeakErrorCode.authorization, message: message);
 }
 
 /// Raised when Beak itself is set up incorrectly (missing driver, duplicate
@@ -160,14 +188,14 @@ final class BeakAuthorizationException extends BeakException {
 final class BeakConfigurationException extends BeakException {
   /// Creates a configuration failure described by [message].
   const BeakConfigurationException(String message)
-    : super(code: 'configuration', message: message);
+    : super(code: BeakErrorCode.configuration, message: message);
 }
 
 /// Raised when a storage driver fails to store, read, or delete a file.
 final class BeakStorageException extends BeakException {
   /// Creates a storage failure described by [message].
   const BeakStorageException(String message)
-    : super(code: 'storage', message: message);
+    : super(code: BeakErrorCode.storage, message: message);
 }
 
 /// Raised when an operation conflicts with existing state (duplicate unique
@@ -175,7 +203,7 @@ final class BeakStorageException extends BeakException {
 final class BeakConflictException extends BeakException {
   /// Creates a conflict failure described by [message].
   const BeakConflictException(String message)
-    : super(code: 'conflict', message: message);
+    : super(code: BeakErrorCode.conflict, message: message);
 }
 
 /// Raised when the server failed in a way it does not describe: an unexpected
@@ -186,7 +214,7 @@ final class BeakConflictException extends BeakException {
 final class BeakInternalException extends BeakException {
   /// Creates an internal failure described by [message].
   const BeakInternalException(String message)
-    : super(code: 'internal', message: message);
+    : super(code: BeakErrorCode.internal, message: message);
 }
 
 /// Raised when a request body is larger than the server accepts (HTTP 413),
@@ -194,7 +222,7 @@ final class BeakInternalException extends BeakException {
 final class BeakPayloadTooLargeException extends BeakException {
   /// Creates a size-limit failure described by [message].
   const BeakPayloadTooLargeException(String message)
-    : super(code: 'payload_too_large', message: message);
+    : super(code: BeakErrorCode.payloadTooLarge, message: message);
 }
 
 /// Raised when a response never reached Beak's own error format and no more
@@ -203,7 +231,7 @@ final class BeakPayloadTooLargeException extends BeakException {
 final class BeakTransportException extends BeakException {
   /// Creates a transport failure described by [message].
   const BeakTransportException(String message)
-    : super(code: 'transport', message: message);
+    : super(code: BeakErrorCode.transport, message: message);
 }
 // --8<-- [end:BeakOtherExceptions]
 

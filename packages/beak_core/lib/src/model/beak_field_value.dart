@@ -1,8 +1,11 @@
 import 'package:meta/meta.dart';
 
+import '../common/beak_exception.dart';
 import '../data/beak_commit.dart';
 import '../query/beak_value.dart';
+import '../relations/beak_relationship.dart';
 import 'beak_field_ref.dart';
+import 'beak_model.dart';
 
 /// A typed root field paired with the value it should hold.
 ///
@@ -43,4 +46,20 @@ final class BeakFieldLink {
 
   /// The existing or draft record the field references.
   final BeakRecordRef target;
+
+  /// The foreign-key column of [model] this link writes.
+  ///
+  /// Throws a [BeakConfigurationException] unless [field] is a belongs-to
+  /// field of [model] itself, not one reached through a relationship.
+  String foreignKeyOn(BeakModel model) {
+    if (field.model.table == model.table && field.path.isEmpty) {
+      if (field.relation case BeakBelongsTo(:final foreignKey)) {
+        return foreignKey;
+      }
+    }
+    throw BeakConfigurationException(
+      'Field "${field.qualifiedKey}" is not a root belongs-to field of '
+      '${model.table}.',
+    );
+  }
 }

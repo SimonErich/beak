@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:meta/meta.dart';
 
+import '../common/list_equality.dart';
+import '../common/map_equality.dart';
+
 /// A typed, immutable JSON value tree.
 ///
 /// Beak never exposes `Map<String, dynamic>`. [BeakJsonColumn] stores its
@@ -95,17 +98,8 @@ final class BeakJsonObject extends BeakJson {
   };
 
   @override
-  bool operator ==(Object other) {
-    if (other is! BeakJsonObject || other.entries.length != entries.length) {
-      return false;
-    }
-    for (final entry in entries.entries) {
-      if (other.entries[entry.key] != entry.value) {
-        return false;
-      }
-    }
-    return true;
-  }
+  bool operator ==(Object other) =>
+      other is BeakJsonObject && mapEquals(entries, other.entries);
 
   @override
   int get hashCode => Object.hashAllUnordered([
@@ -128,17 +122,8 @@ final class BeakJsonArray extends BeakJson {
   Object? toEncodable() => [for (final item in items) item.toEncodable()];
 
   @override
-  bool operator ==(Object other) {
-    if (other is! BeakJsonArray || other.items.length != items.length) {
-      return false;
-    }
-    for (var i = 0; i < items.length; i += 1) {
-      if (other.items[i] != items[i]) {
-        return false;
-      }
-    }
-    return true;
-  }
+  bool operator ==(Object other) =>
+      other is BeakJsonArray && listEquals(items, other.items);
 
   @override
   int get hashCode => Object.hashAll(items);

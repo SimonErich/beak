@@ -11,8 +11,6 @@ void main() {
     pivotTable: 'product_tag',
     foreignPivotKey: 'product_id',
     relatedPivotKey: 'tag_id',
-    allowCreate: true,
-    maxAllowed: 5,
     onDelete: BeakOnDelete.restrict,
   );
 
@@ -25,12 +23,10 @@ void main() {
     expect(relation.pivotTable, 'product_tag');
     expect(relation.foreignPivotKey, 'product_id');
     expect(relation.relatedPivotKey, 'tag_id');
-    expect(relation.allowCreate, isTrue);
-    expect(relation.maxAllowed, 5);
     expect(relation.onDelete, BeakOnDelete.restrict);
   });
 
-  test('defaults: no inline create, no cap, pivot rows cascade', () {
+  test('defaults: no search columns, pivot rows cascade', () {
     const bare = BeakBelongsToMany(
       key: 'tags',
       label: 'Tags',
@@ -41,8 +37,6 @@ void main() {
       relatedPivotKey: 'tag_id',
     );
     expect(bare.searchColumnKeys, isEmpty);
-    expect(bare.allowCreate, isFalse);
-    expect(bare.maxAllowed, isNull);
     expect(bare.onDelete, BeakOnDelete.cascade);
   });
 

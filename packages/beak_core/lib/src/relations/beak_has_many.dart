@@ -16,7 +16,7 @@ part of 'beak_relationship.dart';
 ///   foreignKey: 'order_id',
 /// );
 /// ```
-final class BeakHasMany extends BeakRelationship {
+final class BeakHasMany extends BeakChildRelationship {
   /// Creates a has-many relationship resolved via [foreignKey].
   const BeakHasMany({
     required super.key,
@@ -24,19 +24,12 @@ final class BeakHasMany extends BeakRelationship {
     super.translations,
     required super.relatedTable,
     required super.displayColumnKey,
-    required this.foreignKey,
+    required super.foreignKey,
     super.searchColumnKeys,
     super.displayTranslation,
     this.onDelete = BeakOnDelete.restrict,
-    this.owned = false,
+    super.owned,
   });
-
-  /// The column on the related table pointing back at this model's id.
-  final String foreignKey;
-
-  /// Whether children belong exclusively to the parent and may be deleted by
-  /// an explicitly configured relationship editor.
-  final bool owned;
 
   /// What happens to the related rows when a record of this model is
   /// deleted. Defaults to [BeakOnDelete.restrict] — never orphan or drop

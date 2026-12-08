@@ -4,6 +4,8 @@ import '../columns/beak_column.dart';
 import '../columns/beak_json.dart';
 import '../columns/beak_semantic.dart';
 import '../columns/beak_semantic_values.dart';
+import '../common/beak_exception.dart';
+import '../common/json_support.dart';
 import '../query/beak_record.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -425,59 +427,75 @@ class BeakFormatPolicy {
     'emptyValue': emptyValue,
   };
 
-  /// Reads an explicitly supplied display policy; malformed fields are rejected.
+  /// Reads an explicitly supplied display policy.
+  ///
+  /// Throws a [BeakConfigurationException] for a malformed or out-of-range
+  /// option, an unsupported locale or a pattern intl cannot format.
   factory BeakFormatPolicy.fromJson(Map<String, Object?> json) {
-    T option<T extends Object>(String key, T fallback) => switch (json[key]) {
-      null => fallback,
-      final T value => value,
-      _ => throw FormatException('Invalid formatting option "$key".'),
-    };
+    const context = 'BeakFormatPolicy';
+    String text(String key, String fallback) =>
+        optionalJsonString(json, key, context) ?? fallback;
     int? optionalInt(String key) => switch (json[key]) {
       null => null,
       final int value => value,
-      _ => throw FormatException('Invalid formatting option "$key".'),
+      final Object other => throw BeakConfigurationException(
+        '$context JSON key "$key" must be an integer or null, got $other.',
+      ),
     };
-    final locale = option('locale', 'en_US');
+    final locale = text('locale', 'en_US');
     if (Intl.verifiedLocale(
           locale,
           NumberFormat.localeExists,
           onFailure: (_) => null,
         ) ==
         null) {
-      throw const FormatException('Unsupported formatting locale.');
+      throw const BeakConfigurationException('Unsupported formatting locale.');
     }
-    final precision = option('numberPrecision', 2);
+    final precision = optionalJsonInt(
+      json,
+      'numberPrecision',
+      context,
+      orElse: 2,
+    );
     final currencyPrecision = optionalInt('currencyPrecision');
     final offset = optionalInt('timeZoneOffsetMinutes');
     if (precision < 0 ||
-        precision > 12 ||
+        precision > _maxPrecision ||
         (currencyPrecision != null &&
-            (currencyPrecision < 0 || currencyPrecision > 12)) ||
-        (offset != null && offset.abs() > 1440)) {
-      throw const FormatException(
-        'Formatting precision or UTC offset is out of range.',
+            (currencyPrecision < 0 || currencyPrecision > _maxPrecision))) {
+      throw const BeakConfigurationException(
+        'Formatting precision must be between 0 and $_maxPrecision.',
       );
     }
+    if (offset != null && offset.abs() > _maxUtcOffsetInMinutes) {
+      throw const BeakConfigurationException(
+        'The UTC offset must be within $_maxUtcOffsetInMinutes minutes.',
+      );
+    }
+    final datePattern = text('datePattern', 'yyyy-MM-dd');
     final policy = BeakFormatPolicy(
       locale: locale,
-      currency: option('currency', 'USD'),
-      datePattern: option('datePattern', 'yyyy-MM-dd'),
-      dateInputPattern: option(
-        'dateInputPattern',
-        option('datePattern', 'yyyy-MM-dd'),
-      ),
-      dateTimePattern: option('dateTimePattern', 'yyyy-MM-dd HH:mm'),
-      timePattern: option('timePattern', 'HH:mm'),
+      currency: text('currency', 'USD'),
+      datePattern: datePattern,
+      dateInputPattern: text('dateInputPattern', datePattern),
+      dateTimePattern: text('dateTimePattern', 'yyyy-MM-dd HH:mm'),
+      timePattern: text('timePattern', 'HH:mm'),
       numberPrecision: precision,
       currencyPrecision: currencyPrecision,
-      useGrouping: option('useGrouping', true),
+      useGrouping: optionalJsonBool(json, 'useGrouping', context, orElse: true),
       useLocalTime: false,
       timeZoneOffsetMinutes: offset,
-      emptyValue: option('emptyValue', '—'),
+      emptyValue: text('emptyValue', '—'),
     );
     policy._requireFormattablePatterns();
     return policy;
   }
+
+  /// The most decimal places a portable policy formats a number with.
+  static const int _maxPrecision = 12;
+
+  /// The widest UTC offset a portable policy accepts: one day either way.
+  static const int _maxUtcOffsetInMinutes = 1440;
 
   /// The longest date or time pattern a portable policy accepts: real ones
   /// are a few letters, and a longer one only multiplies the size of every
@@ -497,7 +515,7 @@ class BeakFormatPolicy {
     if (patterns.any(
       (pattern) => pattern.length > _maxPatternLengthInCharacters,
     )) {
-      throw const FormatException(
+      throw const BeakConfigurationException(
         'A date or time pattern is longer than $_maxPatternLengthInCharacters characters.',
       );
     }
@@ -507,7 +525,9 @@ class BeakFormatPolicy {
         date(sample, pattern: pattern);
       }
     } on UnsupportedError catch (error) {
-      throw FormatException('Invalid date or time pattern: ${error.message}');
+      throw BeakConfigurationException(
+        'Invalid date or time pattern: ${error.message}',
+      );
     }
   }
 }

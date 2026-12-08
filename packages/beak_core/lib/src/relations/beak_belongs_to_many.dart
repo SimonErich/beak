@@ -33,8 +33,6 @@ final class BeakBelongsToMany extends BeakRelationship {
     required this.relatedPivotKey,
     super.searchColumnKeys,
     super.displayTranslation,
-    this.allowCreate = false,
-    this.maxAllowed,
     this.onDelete = BeakOnDelete.cascade,
   });
 
@@ -46,12 +44,6 @@ final class BeakBelongsToMany extends BeakRelationship {
 
   /// The pivot column pointing at the related record's id.
   final String relatedPivotKey;
-
-  /// Whether form pickers may create a new related record inline.
-  final bool allowCreate;
-
-  /// Maximum number of related records that may be attached, if capped.
-  final int? maxAllowed;
 
   /// What happens to the pivot rows when a record of this model is deleted.
   /// Defaults to [BeakOnDelete.cascade] — pivot rows are pure join data and

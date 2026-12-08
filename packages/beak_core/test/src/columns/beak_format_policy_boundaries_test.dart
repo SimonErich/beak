@@ -255,7 +255,10 @@ void main() {
       {'timePattern': 'EEEEEEE'},
       {'datePattern': 'y' * 65},
     ]) {
-      expect(() => BeakFormatPolicy.fromJson(malformed), throwsFormatException);
+      expect(
+        () => BeakFormatPolicy.fromJson(malformed),
+        throwsA(isA<BeakConfigurationException>()),
+      );
     }
   });
 }

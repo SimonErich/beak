@@ -81,6 +81,20 @@ void main() {
       expect(s3.publicBaseUrl, isNull);
     });
 
+    test('has no operation timeout unless one is given', () {
+      expect(s3.operationTimeout, isNull);
+      final withTimeout = BeakS3Config(
+        endpoint: s3.endpoint,
+        bucket: s3.bucket,
+        accessKey: s3.accessKey,
+        secretKey: s3.secretKey,
+        region: s3.region,
+        operationTimeout: const Duration(seconds: 5),
+      );
+      expect(withTimeout.operationTimeout, const Duration(seconds: 5));
+      expect(withTimeout.toString(), contains('operationTimeout: 0:00:05'));
+    });
+
     test('toString redacts the credentials', () {
       final printed = s3.toString();
       expect(printed, isNot(contains('sup3r-s3cret-key')));
@@ -99,6 +113,20 @@ void main() {
       expect(ftp.password, 'hunter2-password');
       expect(ftp.baseDir, '/var/uploads');
       expect(ftp.publicBaseUrl.host, 'files.example.com');
+    });
+
+    test('has no operation timeout unless one is given', () {
+      expect(ftp.operationTimeout, isNull);
+      final withTimeout = BeakFtpConfig(
+        host: ftp.host,
+        user: ftp.user,
+        password: ftp.password,
+        baseDir: ftp.baseDir,
+        publicBaseUrl: ftp.publicBaseUrl,
+        operationTimeout: const Duration(seconds: 7),
+      );
+      expect(withTimeout.operationTimeout, const Duration(seconds: 7));
+      expect(withTimeout.toString(), contains('operationTimeout: 0:00:07'));
     });
 
     test('toString redacts the password', () {

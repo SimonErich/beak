@@ -3,7 +3,6 @@ import 'package:meta/meta.dart';
 import '../columns/beak_column.dart';
 import '../common/beak_exception.dart';
 import '../common/list_equality.dart';
-import '../model/beak_model.dart' show beakValueForColumn;
 import 'beak_operator.dart';
 import 'beak_relative_date.dart';
 import 'beak_value.dart';

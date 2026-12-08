@@ -82,6 +82,65 @@ void main() {
     );
   });
 
+  group('relation paths', () {
+    const lines = BeakHasMany(
+      key: 'lines',
+      label: 'Lines',
+      relatedTable: 'lines',
+      displayColumnKey: 'name',
+      foreignKey: 'order_id',
+    );
+    const items = BeakToManyField(
+      model: _Model('orders'),
+      relation: lines,
+      target: _Model('lines'),
+      path: [_group],
+    );
+
+    test('a root scalar has none and loads nothing', () {
+      const field = BeakScalarField<String>(
+        model: _Model('orders'),
+        column: _name,
+      );
+      expect(field.relationPath, isEmpty);
+      expect(field.relationLoad, isNull);
+      expect(field.relationLoadWith(const [BeakRelationLoad('x')]), isNull);
+    });
+
+    test('a scalar reached through relationships loads its path', () {
+      const field = BeakScalarField<String>(
+        model: _Model('orders'),
+        column: _name,
+        path: [_group, _customer],
+      );
+      expect(field.relationPath, [_group, _customer]);
+      expect(
+        field.relationLoad,
+        const BeakRelationLoad('group', nested: [BeakRelationLoad('customer')]),
+      );
+    });
+
+    test('a collection ends with its own relationship', () {
+      expect(items.relationPath, [_group, lines]);
+      expect(
+        items.relationLoad,
+        const BeakRelationLoad('group', nested: [BeakRelationLoad('lines')]),
+      );
+    });
+
+    test('a collection carries a child load to the end of its path', () {
+      expect(
+        items.relationLoadWith(const [BeakRelationLoad('product')]),
+        const BeakRelationLoad(
+          'group',
+          nested: [
+            BeakRelationLoad('lines', nested: [BeakRelationLoad('product')]),
+          ],
+        ),
+      );
+    });
+  });
+
   test('typed enum predicates use wire names for equality and inequality', () {
     const field = BeakScalarField<_Status>(
       model: _Model('orders'),
@@ -126,6 +185,77 @@ void main() {
     expect(
       BeakFilter.fromJson(field.eq(_Status.confirmed).toJson()),
       field.eq(_Status.confirmed),
+    );
+  });
+
+  test('list, range and text predicates encode through the field', () {
+    const status = BeakScalarField<_Status>(
+      model: _Model('orders'),
+      column: BeakEnumColumn<_Status>(
+        key: 'status',
+        label: 'Status',
+        values: _Status.values,
+      ),
+    );
+    const id = BeakScalarField<int>(model: _Model('orders'), column: _id);
+    const name = BeakScalarField<String>(
+      model: _Model('orders'),
+      column: _name,
+    );
+    const placedAt = BeakScalarField<BeakDate>(
+      model: _Model('orders'),
+      column: BeakStringColumn(
+        key: 'placed_on',
+        label: 'Placed on',
+        semantic: BeakSemantic.calendarDate(),
+      ),
+    );
+    const both = BeakListValue([
+      BeakStringValue('draft'),
+      BeakStringValue('confirmed'),
+    ]);
+    expect(
+      status.isIn(_Status.values),
+      const BeakFieldFilter.forKey('status', BeakOperator.inList, both),
+    );
+    expect(
+      status.notIn(_Status.values),
+      const BeakFieldFilter.forKey('status', BeakOperator.notInList, both),
+    );
+    expect(
+      id.between(1, 9),
+      const BeakFieldFilter.forKey(
+        'id',
+        BeakOperator.between,
+        BeakListValue([BeakIntValue(1), BeakIntValue(9)]),
+      ),
+    );
+    expect(
+      placedAt.between(const BeakDate(2026, 1, 1), const BeakDate(2026, 1, 31)),
+      const BeakFieldFilter.forKey(
+        'placed_on',
+        BeakOperator.between,
+        BeakListValue([
+          BeakStringValue('2026-01-01'),
+          BeakStringValue('2026-01-31'),
+        ]),
+      ),
+    );
+    expect(
+      name.startsWith('Es'),
+      const BeakFieldFilter.forKey(
+        'name',
+        BeakOperator.startsWith,
+        BeakStringValue('Es'),
+      ),
+    );
+    expect(
+      name.endsWith('so'),
+      const BeakFieldFilter.forKey(
+        'name',
+        BeakOperator.endsWith,
+        BeakStringValue('so'),
+      ),
     );
   });
 

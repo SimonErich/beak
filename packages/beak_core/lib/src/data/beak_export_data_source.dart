@@ -1,4 +1,6 @@
 import '../columns/beak_column.dart';
+import '../common/beak_exception.dart';
+import '../common/json_support.dart';
 import '../formatting/beak_format_policy.dart';
 import '../query/beak_query_spec.dart';
 
@@ -43,20 +45,26 @@ final class BeakExportFormat {
     'scale': scale,
   };
 
-  /// Rejects unknown formats and malformed scale or storage options.
+  /// The largest [scale] an export override accepts, matching the widest
+  /// fixed-scale decimal a column can store.
+  static const int _maxScale = 12;
+
+  /// Decodes an override, throwing a [BeakConfigurationException] for an
+  /// unknown format or a malformed scale or storage option.
   factory BeakExportFormat.fromJson(Map<String, Object?> json) {
+    const context = 'BeakExportFormat';
     final format = BeakValueFormat.values
-        .where((value) => value.name == json['format'])
-        .firstOrNull;
-    final minorUnits = json['minorUnits'] ?? false;
-    final scale = json['scale'] ?? 2;
-    if (format == null ||
-        minorUnits is! bool ||
-        scale is! int ||
-        scale < 0 ||
-        scale > 12) {
-      throw const FormatException('Invalid export field formatting.');
+        .asNameMap()[requireJsonString(json, 'format', context)];
+    final scale = optionalJsonInt(json, 'scale', context, orElse: 2);
+    if (format == null || scale < 0 || scale > _maxScale) {
+      throw const BeakConfigurationException(
+        'Invalid export field formatting.',
+      );
     }
-    return BeakExportFormat(format, minorUnits: minorUnits, scale: scale);
+    return BeakExportFormat(
+      format,
+      minorUnits: optionalJsonBool(json, 'minorUnits', context, orElse: false),
+      scale: scale,
+    );
   }
 }

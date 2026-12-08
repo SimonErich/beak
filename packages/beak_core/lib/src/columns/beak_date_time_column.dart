@@ -58,23 +58,6 @@ final class BeakDateTimeColumn extends BeakColumn
   /// Display format used in tables and detail views.
   final BeakDateFormat format;
 
-  /// Returns a copy of this column displaying with [format] instead, keeping
-  /// every other property (key, label, visibility, rules) unchanged.
-  BeakDateTimeColumn withFormat(BeakDateFormat format) => BeakDateTimeColumn(
-    key: key,
-    label: label,
-    visibleOn: visibleOn,
-    sortable: sortable,
-    searchable: searchable,
-    filterable: filterable,
-    rules: rules,
-    indexed: indexed,
-    unique: unique,
-    semantic: semantic,
-    defaultValue: defaultValue,
-    format: format,
-  );
-
   BeakRenderIntent get _displayIntent => format == BeakDateFormat.relative
       ? BeakRenderIntent.relativeDate
       : BeakRenderIntent.date;

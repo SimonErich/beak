@@ -19,7 +19,7 @@ void main() {
     expect(decoded.toJson(), separate.toJson());
     expect(
       () => BeakFormatPolicy.fromJson({'dateInputPattern': 3}),
-      throwsFormatException,
+      throwsA(isA<BeakConfigurationException>()),
     );
   });
   // --8<-- [end:dateInputPolicyTest]
@@ -112,7 +112,7 @@ void main() {
     const percent = BeakDecimalColumn(
       key: 'rate',
       label: 'Rate',
-      semantic: BeakSemantic.percentage(scale: 100),
+      semantic: BeakSemantic.percentage(percentageScale: 100),
     );
     const secret = BeakStringColumn(
       key: 'secret',

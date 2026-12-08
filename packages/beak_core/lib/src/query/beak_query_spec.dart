@@ -16,7 +16,9 @@ import '../common/json_support.dart';
 /// Application code starts a spec from its model — `const PostModel().query()`
 /// — and refines it through the immutable copy-builders ([withFilter],
 /// [orderBy], [withRelation], [searching], [paginate]) with the model's
-/// generated field references, never key strings. The frontend ships it as
+/// generated field references, never key strings. Code that rewrites a spec
+/// field by field uses [copyWith], [replacingFilter] and [replacingSearch],
+/// so a field added to the spec is never dropped by a hand-written copy. The frontend ships it as
 /// JSON; the backend decodes it with [fromJson] and translates it to the
 /// ORM's query builder. The spec references column and relation *keys* only,
 /// keeping it ORM-neutral.
@@ -149,16 +151,15 @@ final class BeakQuerySpec {
   /// Returns a copy with [filter] AND-merged into the existing predicate:
   /// the first filter is taken as-is, later ones join an ever-growing
   /// conjunction.
-  BeakQuerySpec withFilter(BeakFilter filter) => _copy(
-    filter: switch (this.filter) {
-      null => filter,
-      final BeakAndFilter existing => BeakAndFilter([
-        ...existing.filters,
-        filter,
-      ]),
-      final BeakFilter existing => BeakAndFilter([existing, filter]),
-    },
-  );
+  BeakQuerySpec withFilter(BeakFilter filter) =>
+      replacingFilter(switch (this.filter) {
+        null => filter,
+        final BeakAndFilter existing => BeakAndFilter([
+          ...existing.filters,
+          filter,
+        ]),
+        final BeakFilter existing => BeakAndFilter([existing, filter]),
+      });
   // --8<-- [end:withFilter]
 
   /// Returns a copy additionally ordered by [field].
@@ -168,7 +169,7 @@ final class BeakQuerySpec {
   BeakQuerySpec orderBy(
     BeakScalarField<Object> field, {
     bool descending = false,
-  }) => _copy(
+  }) => copyWith(
     sorts: [...sorts, descending ? field.descending() : field.ascending()],
   );
 
@@ -177,7 +178,7 @@ final class BeakQuerySpec {
   BeakQuerySpec withRelation(
     BeakRelationship relation, {
     BeakFilter? constraint,
-  }) => _copy(
+  }) => copyWith(
     relationLoads: [
       ...relationLoads,
       BeakRelationLoad(relation.key, filter: constraint),
@@ -187,34 +188,60 @@ final class BeakQuerySpec {
   /// Returns a copy searching for [term] across [fields], which may reach
   /// through a relationship.
   BeakQuerySpec searching(String term, List<BeakScalarField<Object>> fields) =>
-      _copy(
-        search: BeakSearch(term, [
-          for (final field in fields) field.qualifiedKey,
-        ]),
+      replacingSearch(
+        BeakSearch(term, [for (final field in fields) field.qualifiedKey]),
       );
 
   /// Returns a copy with an updated paging window; either half keeps its
   /// current value when omitted.
-  BeakQuerySpec paginate({int? page, int? perPage}) => _copy(
+  BeakQuerySpec paginate({int? page, int? perPage}) => copyWith(
     pagination: BeakPagination(
       page: page ?? pagination.page,
       perPage: perPage ?? pagination.perPage,
     ),
   );
 
-  BeakQuerySpec _copy({
-    BeakFilter? filter,
+  /// Returns a copy with the given fields replaced; an omitted field keeps
+  /// its value.
+  ///
+  /// The predicate and the search can be cleared, so they have their own
+  /// copy-builders: [replacingFilter] and [replacingSearch].
+  BeakQuerySpec copyWith({
     List<BeakSort>? sorts,
-    BeakSearch? search,
     List<BeakRelationLoad>? relationLoads,
     BeakPagination? pagination,
+    bool? withTrashed,
   }) => BeakQuerySpec(
     table: table,
-    filter: filter ?? this.filter,
+    filter: filter,
     sorts: sorts ?? this.sorts,
-    search: search ?? this.search,
+    search: search,
     relationLoads: relationLoads ?? this.relationLoads,
     pagination: pagination ?? this.pagination,
+    withTrashed: withTrashed ?? this.withTrashed,
+  );
+
+  /// Returns a copy whose predicate is exactly [filter]; `null` removes it.
+  ///
+  /// Unlike [withFilter], the existing predicate is dropped, not extended.
+  BeakQuerySpec replacingFilter(BeakFilter? filter) => BeakQuerySpec(
+    table: table,
+    filter: filter,
+    sorts: sorts,
+    search: search,
+    relationLoads: relationLoads,
+    pagination: pagination,
+    withTrashed: withTrashed,
+  );
+
+  /// Returns a copy searching with exactly [search]; `null` removes it.
+  BeakQuerySpec replacingSearch(BeakSearch? search) => BeakQuerySpec(
+    table: table,
+    filter: filter,
+    sorts: sorts,
+    search: search,
+    relationLoads: relationLoads,
+    pagination: pagination,
     withTrashed: withTrashed,
   );
 
@@ -264,21 +291,7 @@ final class BeakSearch {
   ///
   /// Throws a [BeakConfigurationException] on malformed input.
   static BeakSearch fromJson(Map<String, Object?> json) {
-    final columnKeys = switch (requireJsonKey(json, 'columns', 'BeakSearch')) {
-      final List<Object?> values => [
-        for (final value in values)
-          if (value is String)
-            value
-          else
-            throw BeakConfigurationException(
-              'BeakSearch JSON key "columns" must contain only strings, '
-              'got $value.',
-            ),
-      ],
-      final Object? other => throw BeakConfigurationException(
-        'BeakSearch JSON key "columns" must be a list, got $other.',
-      ),
-    };
+    final columnKeys = requireJsonStringList(json, 'columns', 'BeakSearch');
     return BeakSearch(
       requireJsonString(json, 'term', 'BeakSearch'),
       columnKeys,

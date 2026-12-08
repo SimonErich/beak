@@ -200,6 +200,46 @@ void main() {
       );
     });
 
+    test('replacingFilter swaps the predicate, and null removes it', () {
+      final filtered = base.withFilter(active).withFilter(recent);
+      expect(filtered.replacingFilter(named).filter, named);
+      expect(filtered.replacingFilter(null).filter, isNull);
+    });
+
+    test('replacingSearch swaps the search, and null removes it', () {
+      const search = BeakSearch('ada', ['name']);
+      final searched = base.replacingSearch(search);
+      expect(searched.search, search);
+      expect(searched.replacingSearch(null).search, isNull);
+    });
+
+    test('copyWith keeps every field it is not given', () {
+      final full = BeakQuerySpec(
+        table: 'posts',
+        filter: active,
+        sorts: const [BeakSort('name')],
+        search: const BeakSearch('ada', ['name']),
+        relationLoads: const [BeakRelationLoad('author')],
+        pagination: const BeakPagination(page: 3, perPage: 10),
+        withTrashed: true,
+      );
+      expect(full.copyWith(), full);
+      expect(full.replacingFilter(active), full);
+      expect(full.replacingSearch(full.search), full);
+      final changed = full.copyWith(
+        sorts: const [BeakSort('email')],
+        relationLoads: const [],
+        pagination: const BeakPagination(perPage: 5),
+        withTrashed: false,
+      );
+      expect(changed.filter, active);
+      expect(changed.search, full.search);
+      expect(changed.sorts, const [BeakSort('email')]);
+      expect(changed.relationLoads, isEmpty);
+      expect(changed.pagination, const BeakPagination(perPage: 5));
+      expect(changed.withTrashed, isFalse);
+    });
+
     test('orderBy appends typed sorts in order', () {
       final sorted = base
           .orderBy(createdAtField, descending: true)

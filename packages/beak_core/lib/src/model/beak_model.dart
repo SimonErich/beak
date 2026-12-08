@@ -2,7 +2,6 @@ import '../behavior/beak_model_behavior.dart';
 import 'package:meta/meta.dart';
 
 import '../columns/beak_column.dart';
-import '../columns/beak_json.dart';
 import '../columns/beak_semantic_values.dart';
 import '../common/beak_exception.dart';
 import '../context/beak_context.dart';
@@ -17,9 +16,9 @@ import '../query/beak_relation_load.dart';
 import '../query/beak_sort.dart';
 import '../query/beak_summary_spec.dart';
 import '../query/beak_value.dart';
-import '../query/beak_table_ref.dart';
 import '../relations/beak_relationship.dart';
 import 'beak_admission.dart';
+import 'beak_display_label.dart';
 import 'beak_field_ref.dart';
 import 'beak_field_value.dart';
 import 'beak_permissions.dart';
@@ -72,10 +71,11 @@ abstract base class BeakModel {
   ///
   /// Reads [translationDisplay] when the model has one, otherwise the raw
   /// value of [displayColumnKey].
-  String displayValueOf(BeakRecord record) =>
-      translationDisplay?.labelOf(record) ??
-      record[displayColumnKey]?.raw?.toString() ??
-      '';
+  String displayValueOf(BeakRecord record) => readDisplayLabel(
+    record,
+    displayColumnKey: displayColumnKey,
+    translation: translationDisplay,
+  );
 
   /// The columns of this model, in display order.
   List<BeakColumn> get columns;
@@ -220,14 +220,6 @@ abstract base class BeakModel {
     }
     return column;
   }
-
-  /// A typed reference to this model's [table].
-  ///
-  /// The same stored name as [table], wrapped as a value for code that passes
-  /// a table around. An API that takes a table name reads [table] instead,
-  /// and [query] and [count] need neither, so the name is always derived from
-  /// the model and never retyped as a string.
-  BeakTableRef get ref => BeakTableRef.raw(table);
 
   /// A query over this model's table.
   ///
@@ -442,57 +434,4 @@ abstract base class BeakModel {
     }
     return null;
   }
-}
-
-/// [raw] as the [BeakValue] [column] describes.
-///
-/// A database says what it can: SQLite has no boolean, date or decimal type,
-/// so a row comes back with `1` where the model declares a flag and a string
-/// where it declares an instant. Typing values by their Dart runtime type
-/// alone therefore produces a record whose shape depends on the driver — the
-/// panel renders `1` instead of a badge, and a conditional update cannot find
-/// the timestamp it was asked to compare.
-///
-/// This is the one place that decides, so every data source agrees. A value
-/// the column cannot read keeps its literal form rather than being dropped.
-BeakValue beakValueForColumn(BeakColumn? column, Object? raw) {
-  if (column is BeakJsonColumn &&
-      !column.semantic.hasCodec &&
-      (raw is BeakJson ||
-          raw is Map<Object?, Object?> ||
-          raw is List<Object?>)) {
-    return BeakStringValue(
-      (raw is BeakJson ? raw : BeakJson.fromEncodable(raw)).encode(),
-    );
-  }
-  if (column != null && column.semantic.hasCodec) {
-    // Typed callers and drivers meet at the same canonical primitive shape.
-    // Preserve malformed driver data so boundary validation can report it.
-    try {
-      return column.semantic.encode(raw);
-    } on FormatException {
-      return BeakValue.of(raw);
-    }
-  }
-  final BeakValue value = BeakValue.of(raw is Enum ? raw.name : raw);
-  return switch (column) {
-        BeakBoolColumn() => switch (column.readValue(value)) {
-          final bool parsed => BeakBoolValue(parsed),
-          null => null,
-        },
-        BeakDateTimeColumn() => switch (column.readValue(value)) {
-          final DateTime parsed => BeakDateTimeValue(parsed),
-          null => null,
-        },
-        BeakDecimalColumn() => switch (column.readValue(value)) {
-          final double parsed => BeakDoubleValue(parsed),
-          null => null,
-        },
-        BeakIntColumn() => switch (column.readValue(value)) {
-          final int parsed => BeakIntValue(parsed),
-          null => null,
-        },
-        _ => null,
-      } ??
-      value;
 }

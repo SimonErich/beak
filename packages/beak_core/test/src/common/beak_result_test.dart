@@ -20,7 +20,7 @@ void main() {
     test('fold reduces via onOk', () {
       final folded = result.fold(
         onOk: (value) => 'ok:$value',
-        onErr: (error) => 'err:${error.code}',
+        onErr: (error) => 'err:${error.code.wireName}',
       );
       expect(folded, 'ok:2');
     });
@@ -55,7 +55,7 @@ void main() {
     test('fold reduces via onErr', () {
       final folded = result.fold(
         onOk: (value) => 'ok:$value',
-        onErr: (error) => 'err:${error.code}',
+        onErr: (error) => 'err:${error.code.wireName}',
       );
       expect(folded, 'err:not_found');
     });

@@ -22,8 +22,8 @@ import '../columns/beak_column.dart';
 /// );
 /// ```
 ///
-/// A model without an admission (`BeakModel.admission` is `null`) predates the
-/// review and is not served through the admitted policy.
+/// A model without an admission (`BeakModel.admission` is `null`) has not been
+/// reviewed and is not served through the admitted policy.
 @immutable
 final class BeakAdmission {
   /// Declares the admitted facts; everything omitted is closed.

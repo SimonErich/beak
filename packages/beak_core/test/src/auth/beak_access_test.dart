@@ -94,5 +94,27 @@ void main() {
         'roles': ['b', 'z'],
       });
     });
+
+    test('decodes what it encodes, and absent roles as none', () {
+      const principal = BeakPrincipal(id: 'a', roles: {'z', 'b'});
+      expect(BeakPrincipal.fromJson(principal.toJson()), principal);
+      expect(BeakPrincipal.fromJson(const {'id': 'b'}).roles, isEmpty);
+    });
+
+    test('refuses a missing id or a role that is not a string', () {
+      for (final json in <Map<String, Object?>>[
+        const {'roles': <Object?>[]},
+        const {
+          'id': 'a',
+          'roles': [1],
+        },
+        const {'id': 'a', 'roles': 'staff'},
+      ]) {
+        expect(
+          () => BeakPrincipal.fromJson(json),
+          throwsA(isA<BeakConfigurationException>()),
+        );
+      }
+    });
   });
 }

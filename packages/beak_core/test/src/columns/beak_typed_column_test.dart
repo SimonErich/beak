@@ -132,10 +132,16 @@ void main() {
     const intColumn = BeakIntColumn(key: 'field', label: 'F');
     const decimalColumn = BeakDecimalColumn(key: 'field', label: 'F');
 
-    test('int reads ints, wider numerics, and wire strings', () {
+    test('int reads ints, whole wider numerics, and wire strings', () {
       expect(intColumn.readFrom(_record(7)), 7);
-      expect(intColumn.readFrom(_record(7.9)), 7);
+      expect(intColumn.readFrom(_record(7.0)), 7);
       expect(intColumn.readFrom(_record('7')), 7);
+    });
+
+    test('int never truncates a fraction or reads a non-finite number', () {
+      expect(intColumn.readFrom(_record(7.9)), isNull);
+      expect(intColumn.readFrom(_record(double.nan)), isNull);
+      expect(intColumn.readFrom(_record(double.infinity)), isNull);
     });
 
     test('int reads null for unparseable or foreign shapes', () {

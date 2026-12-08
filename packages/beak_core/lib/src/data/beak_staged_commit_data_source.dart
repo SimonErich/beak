@@ -41,7 +41,7 @@ Future<BeakSaveResult> executeBeakSavePlan({
       op.id: BeakOperationResult(
         id: op.id,
         status: BeakWriteOutcome.unapplied,
-        reason: 'notStarted',
+        reason: BeakOperationReason.notStarted,
       ),
     for (final entry in previous?.outcomes ?? const <BeakOperationResult>[])
       entry.id: entry,
@@ -70,7 +70,7 @@ Future<BeakSaveResult> executeBeakSavePlan({
     results[op.id] = BeakOperationResult(
       id: op.id,
       status: BeakWriteOutcome.unknown,
-      reason: 'inFlight',
+      reason: BeakOperationReason.inFlight,
     );
     // Failure to write a pre-dispatch checkpoint must prevent the mutation.
     await checkpoint?.call(snapshot());
@@ -94,6 +94,12 @@ Future<BeakSaveResult> executeBeakSavePlan({
 ///
 /// Successful operations are never replayed. Errors after dispatch remain
 /// unknown: an arbitrary CRUD provider can throw after it has stored the data.
+///
+/// Receipts live in memory. A save with an unknown or partly applied outcome
+/// keeps its receipt for as long as this source lives, because recovering or
+/// resuming it needs the receipt. A settled save (fully applied, or with
+/// nothing applied) keeps its receipt only among the most recent settled
+/// saves, enough to answer a duplicate submit without replaying it.
 final class BeakStagedCommitDataSource implements BeakCommitDataSource {
   /// Wraps [source] without claiming transaction or durable receipt support.
   BeakStagedCommitDataSource({required this.source, required this.registry});
@@ -107,6 +113,12 @@ final class BeakStagedCommitDataSource implements BeakCommitDataSource {
   final Map<String, String> _plans = {};
   final Map<String, BeakSaveResult> _results = {};
   final Map<String, Future<BeakSaveResult>> _active = {};
+
+  /// Settled save identities whose receipts are still kept, oldest first.
+  final Set<String> _settled = {};
+
+  /// How many settled receipts are kept before the oldest is dropped.
+  static const int _maxSettledReceipts = 100;
 
   @override
   BeakCommitCapabilities get commitCapabilities =>
@@ -147,8 +159,8 @@ final class BeakStagedCommitDataSource implements BeakCommitDataSource {
             model.relationships.any(
               (relation) =>
                   affected.contains(relation.relatedTable) &&
-                  (relation is BeakHasMany && relation.owned ||
-                      relation is BeakHasOne && relation.owned),
+                  relation is BeakChildRelationship &&
+                  relation.owned,
             )) {
           if (affected.add(model.table)) expanded = true;
         }
@@ -158,22 +170,24 @@ final class BeakStagedCommitDataSource implements BeakCommitDataSource {
         registry.all.any(
           (model) => affected.contains(model.table) && !model.behavior.isEmpty,
         )) {
-      return _results[plan.saveId] = BeakSaveResult(
-        saveId: plan.saveId,
-        mode: BeakSaveMode.staged,
-        outcomes: [
-          for (final operation in plan.operations)
-            BeakOperationResult(
-              id: operation.id,
-              status: BeakWriteOutcome.unapplied,
-              reason: 'unsupportedBehavior',
-              error: BeakSaveError(
-                code: 'configuration',
-                message:
-                    'Model behaviors require an authoritative atomic graph provider.',
+      return _record(
+        BeakSaveResult(
+          saveId: plan.saveId,
+          mode: BeakSaveMode.staged,
+          outcomes: [
+            for (final operation in plan.operations)
+              BeakOperationResult(
+                id: operation.id,
+                status: BeakWriteOutcome.unapplied,
+                reason: BeakOperationReason.unsupportedBehavior,
+                error: BeakSaveError(
+                  code: BeakErrorCode.configuration,
+                  message:
+                      'Model behaviors require an authoritative atomic graph provider.',
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
     }
     if (_active[plan.saveId] case final Future<BeakSaveResult> running) {
@@ -193,10 +207,33 @@ final class BeakStagedCommitDataSource implements BeakCommitDataSource {
     );
     _active[plan.saveId] = future;
     try {
-      return _results[plan.saveId] = await future;
+      return _record(await future);
     } finally {
       unawaited(_active.remove(plan.saveId));
     }
+  }
+
+  /// Stores [result] as its save's receipt, and drops the oldest settled
+  /// receipts beyond [_maxSettledReceipts].
+  BeakSaveResult _record(BeakSaveResult result) {
+    final String saveId = result.saveId;
+    _results[saveId] = result;
+    _settled.remove(saveId);
+    final bool settled =
+        result.complete ||
+        result.outcomes.every(
+          (outcome) => outcome.status == BeakWriteOutcome.unapplied,
+        );
+    if (settled) {
+      _settled.add(saveId);
+      while (_settled.length > _maxSettledReceipts) {
+        final String oldest = _settled.first;
+        _settled.remove(oldest);
+        _plans.remove(oldest);
+        _results.remove(oldest);
+      }
+    }
+    return result;
   }
 
   @override
@@ -219,17 +256,13 @@ Future<BeakOperationResult> executeBeakSaveOperation(
     final relation = registry
         .byTableOrThrow(op.owner!.table)
         .relationshipByKey(op.relationKey!);
-    final owned = switch (relation) {
-      BeakHasMany(:final owned) || BeakHasOne(:final owned) => owned,
-      _ => false,
-    };
-    if (!owned) {
+    if (relation is! BeakChildRelationship || !relation.owned) {
       return BeakOperationResult(
         id: op.id,
         status: BeakWriteOutcome.unapplied,
-        reason: 'rejected',
+        reason: BeakOperationReason.rejected,
         error: BeakSaveError(
-          code: 'validation',
+          code: BeakErrorCode.validation,
           message: 'Only owned relationships may delete their rows.',
         ),
       );
@@ -239,9 +272,9 @@ Future<BeakOperationResult> executeBeakSaveOperation(
     return BeakOperationResult(
       id: op.id,
       status: BeakWriteOutcome.unapplied,
-      reason: 'rejected',
+      reason: BeakOperationReason.rejected,
       error: BeakSaveError(
-        code: 'configuration',
+        code: BeakErrorCode.configuration,
         message: 'This provider does not support conditional graph writes.',
       ),
     );

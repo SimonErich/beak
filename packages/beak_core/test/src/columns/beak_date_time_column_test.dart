@@ -29,7 +29,11 @@ void main() {
       BeakDateFormat.timeOnly,
       BeakDateFormat.iso,
     ]) {
-      final formatted = column.withFormat(format);
+      final formatted = BeakDateTimeColumn(
+        key: 'created_at',
+        label: 'Created',
+        format: format,
+      );
       for (final context in BeakContext.values) {
         expect(
           formatted.intentFor(context),
@@ -41,7 +45,11 @@ void main() {
   });
 
   test('renders relative timestamps in table and detail only', () {
-    final relative = column.withFormat(BeakDateFormat.relative);
+    const relative = BeakDateTimeColumn(
+      key: 'created_at',
+      label: 'Created',
+      format: BeakDateFormat.relative,
+    );
     expect(
       relative.intentFor(BeakContext.table),
       BeakRenderIntent.relativeDate,
@@ -52,28 +60,5 @@ void main() {
     );
     expect(relative.intentFor(BeakContext.form), BeakRenderIntent.date);
     expect(relative.intentFor(BeakContext.filter), BeakRenderIntent.date);
-  });
-
-  test('withFormat copies every field and leaves the original untouched', () {
-    const original = BeakDateTimeColumn(
-      key: 'shipped_at',
-      label: 'Shipped',
-      visibleOn: {BeakContext.table, BeakContext.detail},
-      sortable: true,
-      searchable: true,
-      filterable: true,
-      rules: [BeakRequired()],
-    );
-    final copy = original.withFormat(BeakDateFormat.relative);
-    expect(copy, isNot(same(original)));
-    expect(copy.format, BeakDateFormat.relative);
-    expect(copy.key, original.key);
-    expect(copy.label, original.label);
-    expect(copy.visibleOn, original.visibleOn);
-    expect(copy.sortable, original.sortable);
-    expect(copy.searchable, original.searchable);
-    expect(copy.filterable, original.filterable);
-    expect(copy.rules, original.rules);
-    expect(original.format, BeakDateFormat.standard);
   });
 }

@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import '../../common/beak_exception.dart';
 import '../beak_storage_config.dart';
 import '../beak_storage_driver.dart';
-import '../beak_storage_key.dart';
+import '../beak_storage_keys.dart';
 import '../beak_stored_file.dart';
 import '../beak_upload.dart';
 

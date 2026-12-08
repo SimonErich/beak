@@ -1,4 +1,5 @@
 import '../common/beak_exception.dart';
+import '../common/json_support.dart';
 import '../model/beak_model.dart';
 import '../query/beak_record.dart';
 
@@ -38,19 +39,18 @@ final class BeakValidationRequest {
   };
 
   /// Decodes the public validation request.
+  ///
+  /// Throws a [BeakConfigurationException] on malformed input.
   factory BeakValidationRequest.fromJson(Map<String, Object?> json) {
-    final table = json['table'];
-    final record = json['record'];
+    const context = 'BeakValidationRequest';
+    final table = requireJsonString(json, 'table', context);
     final id = json['recordId'];
-    if (table is! String ||
-        table.isEmpty ||
-        record is! Map<String, Object?> ||
-        (id != null && id is! String && id is! int)) {
+    if (table.isEmpty || (id != null && id is! String && id is! int)) {
       throw const BeakConfigurationException('Invalid validation request.');
     }
     return BeakValidationRequest(
       table: table,
-      record: BeakRecord.fromJson(record),
+      record: BeakRecord.fromJson(requireJsonMap(json, 'record', context)),
       recordId: id,
     );
   }
@@ -70,21 +70,14 @@ final class BeakValidationReport {
   /// Serializes the report for an optional remote validation transport.
   Map<String, Object?> toJson() => {'fieldErrors': fieldErrors};
 
-  /// Decodes a report, rejecting malformed field errors.
-  factory BeakValidationReport.fromJson(Map<String, Object?> json) {
-    final raw = json['fieldErrors'];
-    if (raw is! Map<String, Object?>) {
-      throw const BeakConfigurationException('Invalid validation report.');
-    }
-    final errors = <String, List<String>>{};
-    for (final entry in raw.entries) {
-      final messages = entry.value;
-      if (messages is! List<Object?> ||
-          messages.any((message) => message is! String)) {
-        throw const BeakConfigurationException('Invalid validation messages.');
-      }
-      errors[entry.key] = messages.whereType<String>().toList(growable: false);
-    }
-    return BeakValidationReport(fieldErrors: errors);
-  }
+  /// Decodes a report, rejecting malformed field errors with a
+  /// [BeakConfigurationException].
+  factory BeakValidationReport.fromJson(Map<String, Object?> json) =>
+      BeakValidationReport(
+        fieldErrors: requireJsonFieldErrors(
+          json,
+          'fieldErrors',
+          'BeakValidationReport',
+        ),
+      );
 }
