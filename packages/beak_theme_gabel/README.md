@@ -41,11 +41,14 @@ the app's licence page the first time a panel with it mounts.
 | Name | What it is |
 | --- | --- |
 | `GabelTheme` | A `BeakTheme` with the light and the dark Gabel theme preconfigured |
+| `GabelPalette` | The color groups behind one theme; build two and pass them to `GabelTheme.palettes` for full control |
+| `GabelRailMark` | One or two letters on a tile for the top of the dark rail; pass it as `BeakNavigation.leading` |
 | `GabelLight`, `GabelDark` | The semantic color tokens, named as in the design |
 | `gabelNumericBodyStyle`, `gabelNumericMediumStyle`, `gabelNumericCaptionStyle`, `gabelNumericMetricStyle`, `gabelNumericTotalStyle` | Text styles for amounts: tabular figures, so digits line up |
 | `gabelHeading2Style` | The wide heading role the total shares |
 | `gabelIconSources` | The icon table, as `OiIconThemeData.sources` |
 | `gabelSansFamily`, `gabelMonoFamily` and their fallbacks | The font family names, in the package form |
+| `loadGabelFonts` (from `package:beak_theme_gabel/testing.dart`) | Loads the bundled fonts in widget tests, so text measures as on screen |
 
 Part of [Beak](https://github.com/SimonErich/beak). Theming docs:
 [Built-in themes](https://simonerich.github.io/beak/theming/built-in-themes/).

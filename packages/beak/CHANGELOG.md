@@ -9,7 +9,7 @@ them.
 
 The umbrella: one dependency for the panel, the server, the schema annotations, the migration DSL, the testing toolkit and obers_ui.
 
-New in 0.9.0: six workflow skills for coding agents ship in `skills/`, and the library docs describe both panel bootstraps (generated and authored).
+New in 0.9.0: eight workflow skills for coding agents ship in `skills/`, and the library docs describe both panel bootstraps (generated and authored).
 
 Beak is pre-1.0: the API is not frozen, the wire format is. See
 [Upgrading](https://simonerich.github.io/beak/start-here/upgrading/) for how to

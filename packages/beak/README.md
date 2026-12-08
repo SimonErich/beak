@@ -25,15 +25,7 @@ dependencies:
 The `v0.9.0` tag does not exist yet. Until the release is cut, scaffold with
 `beak create my_admin --beak-path <repo root of a checkout>` (absolute) or
 `--beak-ref <branch>`, and in a hand-written pubspec use `path:` or another
-`ref:`. The panel also builds on the obers_ui commit that `beak` and
-`beak_frontend` pin. That commit is fetchable from GitHub but predates
-components `beak_frontend` uses (`OiFilterChip`, `OiPageLayout`,
-`OiFieldLabel` and more), and the obers_ui state that has them is not
-published, so a project resolved from the pin does not build. Until the pin
-moves, point the three obers_ui packages at a local checkout with
-`dependency_overrides` (the
-[root README](https://github.com/SimonErich/beak#getting-it-running-today) shows
-how), or work from a checkout of this repo and run `melos run link-obers-ui`.
+`ref:`.
 
 `beak` depends on the Flutter SDK, because `panel.dart` draws widgets. A pure
 Dart package that only declares schema classes, such as the shared models
@@ -72,9 +64,10 @@ part 'note.beak.dart';
 No code lives in this package beyond the library split. The implementations are
 in `beak_core`, `beak_backend`, `beak_frontend` and `beak_test`, and the
 umbrella pins their versions together. What it does add is
-`packages/beak/skills`, six workflows a coding agent can follow end to end:
+`packages/beak/skills`, eight workflows a coding agent can follow end to end:
 `beak-add-resource`, `beak-add-business-rule`, `beak-evolve-schema`,
-`beak-adopt-database`, `beak-secure-api` and `beak-upgrade`. `beak agents`
+`beak-adopt-database`, `beak-secure-api`, `beak-upgrade`,
+`beak-serverpod-add-model` and `beak-serverpod-bind-write`. `beak agents`
 installs them into a project together with the docs of the Beak version the
 project resolved, so an agent reads the right pages instead of its training
 data.
