@@ -23,6 +23,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'src/gated_dart_files.dart';
+
 /// Where the examples live, relative to the repository root.
 const String examplesDir = 'examples';
 
@@ -111,10 +113,6 @@ List<Directory> examplesIn(Directory root) {
   found.sort((a, b) => a.path.compareTo(b.path));
   return found;
 }
-
-/// Whether [pubspecSource] is a pub workspace root.
-bool isWorkspaceRoot(String pubspecSource) =>
-    RegExp(r'^workspace:', multiLine: true).hasMatch(pubspecSource);
 
 /// Runs `beak doctor --json` in [example] and reads its verdict.
 Future<ExampleHealth> healthOf(

@@ -18,16 +18,21 @@ body:
         - beak_backend
         - beak_cli
         - beak_test
+        - beak_test_flutter
         - beak_image
         - beak_storage_s3
         - beak_storage_ftp
         - beak_theme_gabel
         - beak_serverpod
+        - beak_serverpod_server
         - beak_serverpod_flutter
         - beak_serverpod_generator
+        - worm (vendored ORM and drivers)
         - examples/quickstart
         - examples/clean_beak_config
         - examples/foodio-adminpanel
+        - examples/showcase
+        - examples/serverpod
         - not sure / multiple
     validations:
       required: true

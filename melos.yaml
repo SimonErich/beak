@@ -81,7 +81,9 @@ scripts:
       matter, or uses a phrase the style guide bans.
   check-docs-release:
     # The completeness ratchet: an ordinary `check-docs` lets a page stay
-    # `status: draft`, this fails while any is. The release workflow runs it.
+    # `status: draft`, this fails while any is. The docs workflow
+    # (.github/workflows/docs.yml) runs the same check on release/** branches
+    # and v* tags.
     run: dart run tool/check_docs.dart --release
     description: >-
       FAIL while any docs page is still a draft (the release gate).
@@ -220,6 +222,6 @@ scripts:
     description: Stop Postgres + MinIO and drop their volumes.
   license-sync:
     run: >-
-      for pkg in packages/beak_*; do cp LICENSE "$pkg/LICENSE"; done &&
+      for pkg in packages/beak packages/beak_*; do cp LICENSE "$pkg/LICENSE"; done &&
       echo "Synced the Apache-2.0 LICENSE into every publishable package."
-    description: Copy the root LICENSE into each publishable beak_* package.
+    description: Copy the root LICENSE into beak and each publishable beak_* package.

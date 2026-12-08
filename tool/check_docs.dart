@@ -20,7 +20,8 @@
 /// headings its `type` promises.
 ///
 /// `--release` adds the completeness ratchet: it fails while any page is still
-/// `status: draft`. The release workflow runs it; day-to-day runs do not.
+/// `status: draft`. The docs workflow runs it on release branches and `v*`
+/// tags; day-to-day runs do not.
 ///
 /// Run from the repo root. Exits non-zero with one line per problem.
 library;

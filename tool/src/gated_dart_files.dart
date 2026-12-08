@@ -23,6 +23,33 @@ bool isWorkspaceRoot(String pubspecSource) =>
 bool dependsOnBeak(String pubspecSource) =>
     RegExp(r'^  beak[a-z_]*:', multiLine: true).hasMatch(pubspecSource);
 
+/// The gated package directories under [repoRoot]: every child of
+/// [packageRootDirs] that has a `pubspec.yaml`, except the vendored `worm*`
+/// packages, in path order.
+///
+/// A pub workspace root such as `examples/serverpod` is included as one
+/// directory; [gatedDartFiles] narrows it to its Beak members.
+List<Directory> gatedPackageDirs({String repoRoot = '.'}) {
+  final packages = <Directory>[];
+  for (final rootDir in packageRootDirs) {
+    final root = Directory(repoRoot == '.' ? rootDir : '$repoRoot/$rootDir');
+    if (!root.existsSync()) {
+      continue;
+    }
+    for (final entity in root.listSync(followLinks: false)) {
+      if (entity is Directory &&
+          !entity.uri.pathSegments
+              .lastWhere((s) => s.isNotEmpty)
+              .startsWith('worm') &&
+          File('${entity.path}/pubspec.yaml').existsSync()) {
+        packages.add(entity);
+      }
+    }
+  }
+  packages.sort((a, b) => a.path.compareTo(b.path));
+  return packages;
+}
+
 /// All Dart files of the gated packages under [repoRoot], skipping hidden
 /// directories (such as `.dart_tool`) and build output.
 ///
@@ -32,29 +59,12 @@ Iterable<File> gatedDartFiles({
   String repoRoot = '.',
   String? subdirectory,
 }) sync* {
-  String below(String path) => repoRoot == '.' ? path : '$repoRoot/$path';
-  for (final rootDir in packageRootDirs) {
-    final root = Directory(below(rootDir));
-    if (!root.existsSync()) {
-      continue;
-    }
-    for (final entity in root.listSync(followLinks: false)) {
-      if (entity is! Directory) {
-        continue;
-      }
-      final name = entity.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
-      if (name.startsWith('worm')) {
-        continue;
-      }
-      final pubspec = File('${entity.path}/pubspec.yaml');
-      if (!pubspec.existsSync()) {
-        continue;
-      }
-      if (isWorkspaceRoot(pubspec.readAsStringSync())) {
-        yield* _beakMemberDartFiles(entity, subdirectory);
-        continue;
-      }
-      yield* _dartFilesUnder(_within(entity, subdirectory));
+  for (final package in gatedPackageDirs(repoRoot: repoRoot)) {
+    final pubspec = File('${package.path}/pubspec.yaml');
+    if (isWorkspaceRoot(pubspec.readAsStringSync())) {
+      yield* _beakMemberDartFiles(package, subdirectory);
+    } else {
+      yield* _dartFilesUnder(_within(package, subdirectory));
     }
   }
 }

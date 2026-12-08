@@ -9,6 +9,8 @@ library;
 
 import 'dart:io';
 
+import 'src/gated_dart_files.dart';
+
 /// Default line-coverage threshold (in percent) for gated packages.
 const int defaultThresholdPct = 85;
 
@@ -29,9 +31,6 @@ const Map<String, int> thresholdOverridesPct = {
   // the scaffold it documents. Every other example gates at the default.
   'quickstart': 50,
 };
-
-/// Directories that hold gated packages, relative to the repo root.
-const List<String> packageRootDirs = ['packages', 'examples'];
 
 /// Line-coverage numbers extracted from an lcov report.
 final class LcovSummary {
@@ -96,7 +95,7 @@ bool meetsThreshold(LcovSummary summary, int thresholdPct) =>
 
 Future<void> main() async {
   final failures = <String>[];
-  for (final package in _gatedPackages()) {
+  for (final package in gatedPackageDirs()) {
     final name = package.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
     if (!Directory('${package.path}/test').existsSync()) {
       continue;
@@ -125,32 +124,6 @@ Future<void> main() async {
     return;
   }
   stdout.writeln('Coverage gate passed.');
-}
-
-/// Gated package directories: children of [packageRootDirs] that contain a
-/// `pubspec.yaml`, excluding the vendored `worm*` packages.
-List<Directory> _gatedPackages() {
-  final packages = <Directory>[];
-  for (final rootDir in packageRootDirs) {
-    final root = Directory(rootDir);
-    if (!root.existsSync()) {
-      continue;
-    }
-    for (final entity in root.listSync(followLinks: false)) {
-      if (entity is! Directory) {
-        continue;
-      }
-      final name = entity.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
-      if (name.startsWith('worm')) {
-        continue;
-      }
-      if (File('${entity.path}/pubspec.yaml').existsSync()) {
-        packages.add(entity);
-      }
-    }
-  }
-  packages.sort((a, b) => a.path.compareTo(b.path));
-  return packages;
 }
 
 /// Reads (or first produces) the lcov report of [package] and summarizes it.

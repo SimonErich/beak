@@ -1,0 +1,45 @@
+name: Set up Beak
+description: >-
+  Flutter on the stable channel and a cached pub cache, then melos 6.3.3 and a
+  bootstrapped workspace. Run actions/checkout first; obers_ui is pinned by git
+  commit in the pubspecs, so nothing has to be placed beside this repository.
+
+inputs:
+  bootstrap:
+    description: >-
+      Activate melos and bootstrap the workspace. Set to "false" for a job that
+      resolves something melos does not manage (the install smoke test, the
+      Serverpod workspace).
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        cache: true
+    - name: Cache pub-cache
+      uses: actions/cache@v6
+      with:
+        path: ~/.pub-cache
+        key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.yaml') }}
+        restore-keys: ${{ runner.os }}-pub-
+    - name: Activate melos
+      if: inputs.bootstrap == 'true'
+      shell: bash
+      run: dart pub global activate melos 6.3.3
+    # melos bootstraps in parallel, and on a cold pub cache two `pub get`s
+    # check out the same obers_ui commit at once and collide on git's
+    # index.lock. Resolving one Flutter package first puts the checkout in
+    # the cache; the parallel bootstrap then only reads it.
+    - name: Warm the pub git cache
+      if: inputs.bootstrap == 'true'
+      shell: bash
+      run: cd packages/beak_frontend && flutter pub get
+    - name: Bootstrap
+      if: inputs.bootstrap == 'true'
+      shell: bash
+      run: melos bootstrap

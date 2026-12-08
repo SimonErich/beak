@@ -7,11 +7,6 @@ build/
 coverage/
 pubspec_overrides.yaml
 
-# Build-loop artifacts
-/BUILD_COMPLETE
-NEEDS_HUMAN.md
-/build.log
-
 # CodeGraph index (local, per-machine knowledge graph — not for committing)
 .codegraph/
 
@@ -19,23 +14,15 @@ NEEDS_HUMAN.md
 .idea/
 *.iml
 
-# Preserved history of the vendored worm drop (was packages/.git; renamed so
-# the beak monorepo can track the package files — `mv` back to restore).
-/packages/.worm-repo.git/
+# Production secrets of the deploy/ setup.
 deploy/.env.prod
 
-# Local working notes and tooling config, not part of the published project.
-# Anchored to the root so an example may commit its own agent instructions.
+# A contributor's own agent instructions and tool settings. Anchored to the
+# root so an example may commit its own.
 /CLAUDE.md
-/PROMPT.md
-/PLAN/
-/run_beak_build.sh
 /.claude/
-.peakz/
-/.mcp.json
-/BEAK_MISSING_FEATURES.md
-/OBERS_MISSING_FEATURES.md
-/WORM_MISSING_FEATURES.md
+
+# Flutter tool state.
 .flutter-plugins-dependencies
 
 # MkDocs build output.

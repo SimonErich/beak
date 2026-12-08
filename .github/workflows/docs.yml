@@ -39,10 +39,10 @@ on:
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
+# The default for every job. Each job below names what it needs on top, and
+# only deploy can write to Pages.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # One group per ref. A single shared group would let any pull request's build
 # cancel the run that is deploying main, so only a superseded run of the same
@@ -60,6 +60,10 @@ jobs:
   build:
     name: Build documentation
     runs-on: ubuntu-latest
+    # configure-pages reads the repository's Pages settings on main.
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@v7
 
@@ -128,6 +132,9 @@ jobs:
     # Only main publishes; a pull request builds to prove it still builds.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

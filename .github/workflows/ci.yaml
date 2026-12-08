@@ -2,18 +2,13 @@ name: ci
 
 # Every job that resolves packages fetches obers_ui, obers_ui_autoforms and
 # obers_ui_charts from github.com/SimonErich/obers_ui at the commit pinned in
-# the pubspecs. That commit has to be pushed there, or `pub get` fails in every
-# job below. It also has to be new enough for beak_frontend to compile, and the
-# pinned one (c956d25) is not: these jobs fail on it until the obers_ui changes
-# are pushed and the SHA is bumped in every pubspec (`test/obers_ui_pin_test.dart`
-# keeps the copies identical):
-#   - static (`flutter analyze` of beak_frontend, showcase, foodio-adminpanel)
-#   - test (beak_frontend and every Flutter example compile against it)
-#   - web, showcase-web, foodio-web (they build the panel)
-#   - serverpod-admin (the admin app compiles the panel)
-# The jobs that need no panel (install-smoke, serverpod-example) do not depend on
-# it. Nothing here reads a sibling checkout, so `melos run link-obers-ui` is a
-# local-only tool.
+# the pubspecs (`test/obers_ui_pin_test.dart` keeps the copies identical), so
+# that commit has to be pushed there. Nothing here reads a sibling checkout:
+# `melos run link-obers-ui` is a local-only tool.
+#
+# Every job runs .github/actions/setup-beak after the checkout: Flutter and the
+# pub cache, then melos and `melos bootstrap` unless the job passes
+# `bootstrap: "false"`.
 
 permissions:
   contents: read
@@ -36,28 +31,8 @@ jobs:
     steps:
       # A single-repo checkout is the whole point: obers_ui is pinned by git
       # commit in the pubspecs, so nothing has to be placed beside this repo.
-      - uses: actions/checkout@v4
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Cache pub-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.yaml') }}
-          restore-keys: ${{ runner.os }}-pub-
-      - name: Activate melos
-        run: dart pub global activate melos 6.3.3
-      # melos bootstraps in parallel, and on a cold pub cache two `pub get`s
-      # check out the same obers_ui commit at once and collide on git's
-      # index.lock. Resolving one Flutter package first puts the checkout in
-      # the cache; the parallel bootstrap then only reads it.
-      - name: Warm the pub git cache
-        run: cd packages/beak_frontend && flutter pub get
-      - name: Bootstrap
-        run: melos bootstrap
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-beak
       # No separate workspace-tooling `pub get`: `melos run analyze-root`
       # resolves the root itself, so a fresh clone needs no extra step.
       # `analyze` also runs `beak doctor` over every example, which is what
@@ -71,43 +46,36 @@ jobs:
       - name: Format check
         run: melos run format-check
 
+  # The guard in `melos run analyze` is static; these builds are the empirical
+  # half. dart:io compiles on web and only fails at runtime, so a real build is
+  # what proves the panel graph stayed server-free. One job per entry, each
+  # with its own check name.
   web:
-    name: Web build
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    # Two maintained example release builds.
     timeout-minutes: 35
+    strategy:
+      # A failing build must not cancel the others.
+      fail-fast: false
+      matrix:
+        include:
+          # The two maintained example release builds.
+          - name: Web build
+            examples: examples/quickstart examples/clean_beak_config
+          - name: Web build (showcase)
+            examples: examples/showcase
+          - name: Web build (foodio)
+            examples: examples/foodio-adminpanel
     steps:
-      # The guard in `melos run analyze` is static; this job is the empirical
-      # half. dart:io compiles on web and only fails at runtime, so a real
-      # build is what proves the panel graph stayed server-free.
-      - uses: actions/checkout@v4
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Cache pub-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.yaml') }}
-          restore-keys: ${{ runner.os }}-pub-
-      - name: Activate melos
-        run: dart pub global activate melos 6.3.3
-      # melos bootstraps in parallel, and on a cold pub cache two `pub get`s
-      # check out the same obers_ui commit at once and collide on git's
-      # index.lock. Resolving one Flutter package first puts the checkout in
-      # the cache; the parallel bootstrap then only reads it.
-      - name: Warm the pub git cache
-        run: cd packages/beak_frontend && flutter pub get
-      - name: Bootstrap
-        run: melos bootstrap
-      - name: Build the quickstart panel for web
-        run: flutter build web --release
-        working-directory: examples/quickstart
-      - name: Build the declarative shop panel for web
-        run: flutter build web --release
-        working-directory: examples/clean_beak_config
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-beak
+      - name: Build the panel for web
+        env:
+          EXAMPLES: ${{ matrix.examples }}
+        run: |
+          for example in $EXAMPLES; do
+            (cd "$example" && flutter build web --release)
+          done
 
   test:
     name: Test & coverage
@@ -115,28 +83,8 @@ jobs:
     # The full gate plus the service-backed and vendored suites.
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Cache pub-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.yaml') }}
-          restore-keys: ${{ runner.os }}-pub-
-      - name: Activate melos
-        run: dart pub global activate melos 6.3.3
-      # melos bootstraps in parallel, and on a cold pub cache two `pub get`s
-      # check out the same obers_ui commit at once and collide on git's
-      # index.lock. Resolving one Flutter package first puts the checkout in
-      # the cache; the parallel bootstrap then only reads it.
-      - name: Warm the pub git cache
-        run: cd packages/beak_frontend && flutter pub get
-      - name: Bootstrap
-        run: melos bootstrap
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-beak
       - name: Test
         run: melos run test
       - name: Coverage gate
@@ -156,7 +104,7 @@ jobs:
         run: melos run test-worm
       - name: Upload coverage reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: |
@@ -169,25 +117,16 @@ jobs:
 
   # The path a newcomer takes, on a machine that has never bootstrapped this
   # repository: install the CLI from source, create a project against this
-  # checkout, generate its wiring. It does not compile the panel, so it does not
-  # need an obers_ui commit newer than the pin.
+  # checkout, generate its wiring. It does not compile the panel.
   install-smoke:
     name: Install smoke
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-beak
         with:
-          channel: stable
-          cache: true
-      - name: Cache pub-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.yaml') }}
-          restore-keys: ${{ runner.os }}-pub-
+          bootstrap: "false"
       - name: Install the CLI from source
         run: dart pub global activate --source path packages/beak_cli
       - name: Put pub's bin directory on the path
@@ -202,68 +141,6 @@ jobs:
       - name: Prepare the project
         run: beak prepare
         working-directory: ${{ runner.temp }}/smoke_app
-
-  showcase-web:
-    name: Web build (showcase)
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Cache pub-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.yaml') }}
-          restore-keys: ${{ runner.os }}-pub-
-      - name: Activate melos
-        run: dart pub global activate melos 6.3.3
-      # melos bootstraps in parallel, and on a cold pub cache two `pub get`s
-      # check out the same obers_ui commit at once and collide on git's
-      # index.lock. Resolving one Flutter package first puts the checkout in
-      # the cache; the parallel bootstrap then only reads it.
-      - name: Warm the pub git cache
-        run: cd packages/beak_frontend && flutter pub get
-      - name: Bootstrap
-        run: melos bootstrap
-      - name: Build the showcase panel for web
-        run: flutter build web --release
-        working-directory: examples/showcase
-
-  foodio-web:
-    name: Web build (foodio)
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Cache pub-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.yaml') }}
-          restore-keys: ${{ runner.os }}-pub-
-      - name: Activate melos
-        run: dart pub global activate melos 6.3.3
-      # melos bootstraps in parallel, and on a cold pub cache two `pub get`s
-      # check out the same obers_ui commit at once and collide on git's
-      # index.lock. Resolving one Flutter package first puts the checkout in
-      # the cache; the parallel bootstrap then only reads it.
-      - name: Warm the pub git cache
-        run: cd packages/beak_frontend && flutter pub get
-      - name: Bootstrap
-        run: melos bootstrap
-      - name: Build the foodio admin panel for web
-        run: flutter build web --release
-        working-directory: examples/foodio-adminpanel
 
   # examples/serverpod is a pub workspace of its own with Serverpod 4's exact
   # pins, so melos neither bootstraps nor gates it (see `ignore:` in
@@ -282,20 +159,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-beak
         with:
-          channel: stable
-          cache: true
-      - name: Cache pub-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.yaml') }}
-          restore-keys: ${{ runner.os }}-pub-
+          bootstrap: "false"
       - name: Cache the embedded Postgres binaries
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/serverpod/pg-binaries
           key: ${{ runner.os }}-serverpod-pg-${{ hashFiles('examples/serverpod/bookshop_server/pubspec.yaml') }}
@@ -326,25 +195,16 @@ jobs:
         run: dart test --tags integration
         working-directory: examples/serverpod/bookshop_server
 
-  # bookshop_admin's widget tests compile the panel, so this job fails with the
-  # other panel jobs until the obers_ui pin has the APIs beak_frontend calls.
+  # bookshop_admin's analysis and widget tests compile the panel.
   serverpod-admin:
     name: Serverpod admin app
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-beak
         with:
-          channel: stable
-          cache: true
-      - name: Cache pub-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.yaml') }}
-          restore-keys: ${{ runner.os }}-pub-
+          bootstrap: "false"
       - name: Resolve the workspace
         run: flutter pub get
         working-directory: examples/serverpod

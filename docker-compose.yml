@@ -1,6 +1,6 @@
-# Host ports are prefixed with 2 (25432, 29000, …) because this dev host
-# already binds the default ports (system postgres on 5432, other stacks on
-# 9000/9001/8081). Override via BEAK_*_PORT env vars if these ever collide.
+# Host ports are prefixed with 2 (25432, 29000, …) so they do not collide with
+# a Postgres, MinIO or other local install on the default ports (5432,
+# 9000/9001, 8081). Override via BEAK_*_PORT env vars if these ever collide.
 #
 # Every port is published on 127.0.0.1 only. The credentials below (beak/beak,
 # beak/beaksecret) are development throwaways, and a bare "25432:5432" would
