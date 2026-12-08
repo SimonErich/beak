@@ -227,7 +227,15 @@ void main() {
     final login = auth.login(email: 'person@example.com', password: 'password');
     await auth.logout();
     pending.complete(_success());
-    expect((await login).isOk, false);
+    expect(
+      await login,
+      isA<BeakErr<void>>().having(
+        (result) => result.error,
+        'error',
+        isA<BeakConflictException>(),
+      ),
+      reason: 'a superseded sign-in is a conflict, not a setup error',
+    );
     expect(authInfo.value, null);
     expect(auth.state.value, isA<BeakAuthGuest>());
   });
@@ -351,7 +359,15 @@ void main() {
       },
     );
     expect((await auth.initialize()).isOk, false);
-    expect(auth.state.value, isA<BeakAuthFailure>());
+    expect(
+      auth.state.value,
+      isA<BeakAuthFailure>().having(
+        (state) => state.error,
+        'error',
+        isA<BeakInternalException>(),
+      ),
+      reason: 'an unmapped failure is internal, not a setup error',
+    );
     fail = false;
     expect((await auth.refresh()).isOk, true);
     expect(auth.state.value, isA<BeakAuthGuest>());

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:beak_core/beak_core.dart';
 import 'package:beak_frontend/beak_frontend.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:serverpod_auth_core_flutter/serverpod_auth_core_flutter.dart';
@@ -83,20 +83,13 @@ Future<void> runServerpodBeakAdmin<C extends ServerpodClientShared>({
               const BeakInternalException('Authentication transport failed.'),
     resolveIdentity: roles == null && panelRole == null && account == null
         ? null
-        : (signedIn) async {
-            if (!signedIn) return null;
-            final granted = roles == null ? const <String>{} : await roles(api);
-            final allowed = panelRole == null || granted.contains(panelRole);
-            // The account is only named for someone who may enter the panel.
-            final named = allowed ? await account?.call(api) : null;
-            return BeakAuthIdentity(
-              id: session.authInfo?.authUserId ?? '',
-              displayName: named?.displayName,
-              email: named?.email,
-              roles: granted,
-              canAccessPanel: allowed,
-            );
-          },
+        : serverpodAdminIdentity(
+            client: api,
+            session: session,
+            roles: roles,
+            account: account,
+            panelRole: panelRole,
+          ),
   );
   await auth.initialize();
   runApp(
@@ -109,3 +102,33 @@ Future<void> runServerpodBeakAdmin<C extends ServerpodClientShared>({
     ),
   );
 }
+
+/// The identity [runServerpodBeakAdmin] resolves after each session change.
+///
+/// With no signed-in account it is `null`, which the auth adapter turns into
+/// a guest: there is no identity to name. Otherwise it carries the account's
+/// [roles], whether they include [panelRole], and the [account] name of
+/// someone who may enter the panel.
+@visibleForTesting
+ServerpodIdentityResolver
+serverpodAdminIdentity<C extends ServerpodClientShared>({
+  required C client,
+  required FlutterAuthSessionManager session,
+  Future<Set<String>> Function(C client)? roles,
+  Future<({String? displayName, String? email})> Function(C client)? account,
+  String? panelRole,
+}) => (signedIn) async {
+  final userId = session.authInfo?.authUserId;
+  if (!signedIn || userId == null) return null;
+  final granted = roles == null ? const <String>{} : await roles(client);
+  final allowed = panelRole == null || granted.contains(panelRole);
+  // The account is only named for someone who may enter the panel.
+  final named = allowed ? await account?.call(client) : null;
+  return BeakAuthIdentity(
+    id: userId,
+    displayName: named?.displayName,
+    email: named?.email,
+    roles: granted,
+    canAccessPanel: allowed,
+  );
+};

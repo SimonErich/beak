@@ -10,7 +10,7 @@ BeakClient _client(Future<String> Function(String) dispatch) => BeakClient(
 );
 
 Future<void> _query(BeakClient client) =>
-    client.query('book', const BeakQuerySpec(table: 'book'));
+    client.query(const BeakQuerySpec(table: 'book'));
 
 void main() {
   test('a reply envelope becomes the HTTP response BeakClient reads', () async {
@@ -23,7 +23,7 @@ void main() {
         body: '{"items":[],"total":0,"page":1,"perPage":25}',
       ).encode();
     });
-    final page = await client.query('book', const BeakQuerySpec(table: 'book'));
+    final page = await client.query(const BeakQuerySpec(table: 'book'));
     expect(page.total, 0);
     final wire = BeakWireRequest.decode(sent!);
     expect(wire.path, '/api/book/query');

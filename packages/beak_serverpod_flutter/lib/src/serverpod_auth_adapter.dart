@@ -225,7 +225,11 @@ class ServerpodAuthAdapter extends BeakAuthAdapter {
     _state.dispose();
   }
 
+  /// The outcome of an operation a later one, or disposal, overtook.
+  ///
+  /// A conflict: the request was fine, but a newer sign-in or sign-out
+  /// changed the session under it, so the form asks to try again.
   static const BeakResult<void> _cancelled = BeakErr(
-    BeakConfigurationException('Authentication operation superseded.'),
+    BeakConflictException('Authentication operation superseded.'),
   );
 }

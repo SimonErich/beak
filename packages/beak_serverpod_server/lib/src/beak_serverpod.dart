@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:serverpod/serverpod.dart' show Session, Transaction, UuidValue;
+import 'package:serverpod/serverpod.dart' show Session, Transaction;
 import 'package:worm/worm.dart' show DatabaseAdapter;
 
 import 'serverpod_session_adapter.dart';
@@ -12,9 +12,13 @@ import 'serverpod_session_adapter.dart';
 /// the request's [Session], so the engine puts it in the zone and
 /// [ServerpodSessionAdapter] reads it from there, once per statement.
 ///
+/// `BeakServerpodEngine.dispatch` enters the zone for every tunnel request.
+/// Code that calls a `WormDataSource` over a [ServerpodSessionAdapter]
+/// outside one, such as a scheduled job, enters it itself:
+///
 /// ```dart
-/// Future<String> dispatch(Session session, String request) =>
-///     BeakServerpod.runInSession(session, () => engine.handle(request));
+/// Future<BeakRecord?> bookOf(Session session, String id) =>
+///     BeakServerpod.runInSession(session, () => source.getOne('books', id));
 /// ```
 ///
 /// Inside a Beak transaction, [sessionOf] and [transactionOf] hand typed
@@ -43,16 +47,6 @@ abstract final class BeakServerpod {
   static R runInSession<R>(Session session, R Function() body) =>
       runZoned(body, zoneValues: {_sessionKey: session});
   // --8<-- [end:runInSession]
-
-  /// [id] as the text a Beak string primary key stores.
-  ///
-  /// A Serverpod `UuidValue` is written as its canonical lowercase text, so a
-  /// domain use case can return the `UuidValue` it persisted and
-  /// `BeakSaveOperationWrite.persisted` reads the row back with it.
-  static String uuidOf(Object id) => switch (id) {
-    final UuidValue value => value.uuid,
-    _ => id.toString(),
-  };
 
   /// The zone's session, or `null` outside [runInSession].
   static Session? get currentSessionOrNull =>

@@ -395,7 +395,10 @@ final class BeakServerpodEngine {
       BeakWireResponse(
         status: status,
         headers: const {'content-type': 'application/json; charset=utf-8'},
-        body: jsonEncode({'code': error.code, 'message': error.message}),
+        body: jsonEncode({
+          'code': error.code.wireName,
+          'message': error.message,
+        }),
       );
 
   static void _logRequest(BeakRequestLogEntry entry) =>

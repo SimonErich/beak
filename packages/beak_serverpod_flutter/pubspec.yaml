@@ -1,8 +1,7 @@
 name: beak_serverpod_flutter
 description: >-
-  The Flutter side of Beak on Serverpod 4: Beak's sign-in screens over
-  Serverpod's email login, and the client that carries the admin app's requests
-  through one Serverpod endpoint call.
+  Beak's sign-in screens over Serverpod email login, and the client that sends
+  the admin app's requests through one Serverpod endpoint call.
 version: 0.9.0
 publish_to: none
 repository: https://github.com/SimonErich/beak/tree/main/packages/beak_serverpod_flutter

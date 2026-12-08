@@ -55,6 +55,6 @@ class ServerpodAuthErrors {
     ),
     _ =>
       mapper?.call(error, stackTrace) ??
-          const BeakConfigurationException('Authentication transport failed.'),
+          const BeakInternalException('Authentication transport failed.'),
   };
 }
