@@ -8,11 +8,39 @@ import 'package:yaml/yaml.dart';
 /// Generates typed model companions and endpoint bindings; never migrations.
 Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
-    ..addOption('config', defaultsTo: 'beak_serverpod.yaml')
-    ..addOption('root')
-    ..addOption('client');
+    ..addFlag(
+      'help',
+      abbr: 'h',
+      negatable: false,
+      help: 'Print this usage information.',
+    )
+    ..addOption(
+      'config',
+      defaultsTo: 'beak_serverpod.yaml',
+      help: 'The config file: library, models or types, output, client.',
+    )
+    ..addOption(
+      'root',
+      help: 'The consumer package. Defaults to the config file\'s directory.',
+    )
+    ..addOption(
+      'client',
+      help: 'The client class, overriding `client:` from the config.',
+    );
   try {
     final options = parser.parse(arguments);
+    if (options.flag('help')) {
+      stdout
+        ..writeln(
+          'Writes typed Beak resources, field descriptors and codecs for '
+          'the models of an existing Serverpod client.',
+        )
+        ..writeln()
+        ..writeln('Usage: dart run beak_serverpod_generator:generate [options]')
+        ..writeln()
+        ..writeln(parser.usage);
+      return;
+    }
     final configPath = options.option('config')!;
     final file = File(configPath);
     final Object? document = loadYaml(file.readAsStringSync());
@@ -55,15 +83,27 @@ Future<void> main(List<String> arguments) async {
       client: client,
     );
     final target = File(p.join(root, output));
-    if (target.existsSync() && target.readAsStringSync() == contents) {
-      stdout.writeln('Up to date ${target.path}');
-    } else {
-      target.parent.createSync(recursive: true);
-      target.writeAsStringSync(contents);
-      stdout.writeln('Generated ${target.path}');
-    }
+    stdout.writeln(
+      _writeIfChanged(target, contents)
+          ? 'Generated ${target.path}'
+          : 'Up to date ${target.path}',
+    );
   } on Exception catch (error) {
     stderr.writeln('Companion generation failed: $error');
     exitCode = 1;
   }
+}
+
+/// Writes [contents] to [target] unless it already holds exactly that, and
+/// says whether it wrote.
+///
+/// An unchanged file keeps its timestamp, so a build that watches it does not
+/// rerun.
+bool _writeIfChanged(File target, String contents) {
+  if (target.existsSync() && target.readAsStringSync() == contents) {
+    return false;
+  }
+  target.parent.createSync(recursive: true);
+  target.writeAsStringSync(contents);
+  return true;
 }

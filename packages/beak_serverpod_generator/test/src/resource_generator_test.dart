@@ -170,7 +170,7 @@ Future<void> main() async {
   final source = model.dataSource;
   if ((await source.query(model.query())).total != 0) throw StateError('typed positional query');
   if (await source.getOne('entries', 'c4263bc1-cad9-453f-b4fa-e49891f8f824') != null) throw StateError('nullable read');
-  try { await source.create('entries', const BeakRecord(values: {})); throw StateError('unsupported create accepted'); } on BeakValidationException { }
+  try { await source.create('entries', const BeakRecord(values: {})); throw StateError('unsupported create accepted'); } on BeakConfigurationException { }
 }
 ''');
       final result = await Process.run(Platform.resolvedExecutable, [

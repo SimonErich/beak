@@ -309,20 +309,27 @@ final class _ResourceEmitter {
       for (final field in filterFields)
         "${field.name}: reader.equal('${field.name}', ${owner._scalar(field.type)})",
     ];
-    final createCodec = createInput == null
-        ? null
-        : '${createInput!.element.name}Codec';
-    final updateCodec = updateInput == null
-        ? null
-        : '${updateInput!.element.name}Codec';
-    String form(InterfaceType type, String labels) {
-      final fields = owner.fieldRefs[type.element.name]!;
-      return '''ServerpodModel(resource: resource, formSlots: ${type.element.name}FormSlot.values, primaryKey: model.primaryKey, displayColumn: model.primaryKey, columns: [${fields.map((field) => "serverpodFormColumn(${type.element.name}Fields.${field.name}, columns, label: $labels[${type.element.name}Fields.${field.name}])").join(', ')}])''';
-    }
-
-    final projectedInput = updateInput == null
-        ? ''
-        : '''(value) => const $updateCodec().decode(serverpodProjectInput(const ${read.name}Codec().encode(value), inputKeys: [${owner.fieldRefs[updateInput!.element.name]!.map((field) => "'${field.key}'").join(', ')}], primaryKey: primaryKey.key))''';
+    final readerArgs = <String>[
+      'spec: spec',
+      'model: model',
+      'fields: {$fieldMap}',
+      'filters: {${filterFields.map((field) => "'${field.name}'").join(', ')}}',
+      'supportsSearch: ${has('search')}',
+      'supportsSort: $hasSort',
+      'supportsArchived: ${has('includeArchived')}',
+    ];
+    bool pageHas(String name) =>
+        page.element.fields.any((field) => field.name == name);
+    final pageArgs = <String>[
+      'items: result.$pageItems',
+      'total: result.totalCount',
+      pageHas('page')
+          ? 'page: result.page - (firstPage ?? defaults.page) + 1'
+          : 'page: spec.pagination.page',
+      pageHas('pageSize')
+          ? 'perPage: result.pageSize'
+          : 'perPage: spec.pagination.perPage',
+    ];
     return '''
 /// Model-owned Serverpod CRUD generated from the existing ${read.name} endpoint.
 final class ${read.name}Resource extends ServerpodResource<$entity, $id, $createType, $updateType> {
@@ -341,31 +348,131 @@ final class ${read.name}Resource extends ServerpodResource<$entity, $id, $create
     Future<BeakPage<$entity>> Function(BeakQuerySpec)? query,
     Future<$entity?> Function($id)? get,
     Future<void> Function($id)? archive,
-    ${createInput == null ? '' : 'Future<$entity> Function($createType)? create, BeakModel? createModel, Map<ServerpodField<$createType, Object?>, String> createLabels = const {},'}
-    ${updateInput == null ? '' : 'Future<$entity> Function($id, $updateType)? update, $updateType Function($entity)? editValues, BeakModel? editModel, Map<ServerpodField<$updateType, Object?>, String> editLabels = const {},'}
+    ${_createParameters(entity, createType)}
+    ${_updateParameters(entity, id, updateType)}
   }) {
-    final model = ServerpodModel(resource: resource, formSlots: ${read.name}FormSlot.values, primaryKey: columns.where((column) => column.key == primaryKey.key).firstOrNull ?? primaryKey.column(primaryKey.key), displayColumn: displayColumn ?? columns.firstOrNull ?? primaryKey.column(primaryKey.key), columns: columns);
+    final model = ServerpodModel(${_readModelArguments()});
     Future<BeakPage<$entity>> load(BeakQuerySpec spec) async {
       final defaults = ${owner._name(query)}();
-      final reader = ServerpodQueryReader(spec: spec, model: model, fields: {$fieldMap}, filters: {${filterFields.map((field) => "'${field.name}'").join(', ')}}, supportsSearch: ${has('search')}, supportsSort: $hasSort, supportsArchived: ${has('includeArchived')});
+      final reader = ServerpodQueryReader(${readerArgs.join(', ')});
       final request = ${owner._name(query)}(${queryArgs.join(', ')});
       final result = await ${_call(list, queryValue: 'request')};
-      return BeakPage(items: result.$pageItems, total: result.totalCount, page: ${page.element.fields.any((field) => field.name == 'page') ? 'result.page - (firstPage ?? defaults.page) + 1' : 'spec.pagination.page'}, perPage: ${page.element.fields.any((field) => field.name == 'pageSize') ? 'result.pageSize' : 'spec.pagination.perPage'});
+      return BeakPage(${pageArgs.join(', ')});
     }
     final fetch = query ?? load;
     return ${read.name}Resource._(
       model: model, permissions: permissions, codec: const ${read.name}Codec(), idCodec: primaryKey.codec, identify: primaryKey.get,
       query: fetch, get: get ?? (id) => ${_call(get!, id: 'id')},
-      ${remove == null ? 'archive: archive,' : 'archive: archive ?? (id) => ${_call(remove!, id: 'id')},'}
-      ${batch == null ? '' : 'batchGet: (ids) => ${_call(batch!, ids: 'ids')},'}
+      ${_archiveArgument()}
+      ${_batchArgument()}
       aggregate: (spec) => serverpodCount(spec, fetch), onChanged: onChanged,
-      ${createInput == null ? '' : 'createCodec: const $createCodec(), create: create ?? (input) => ${_call(create!, input: 'input')}, createModel: createModel ?? ${form(createInput!, 'createLabels')},'}
-      ${updateInput == null ? '' : 'updateCodec: const $updateCodec(), update: update ?? (id, input) => ${_call(update!, id: 'id', input: 'input')}, editValues: editValues ?? $projectedInput, editModel: editModel ?? ${form(updateInput!, 'editLabels')},'}
+      ${_createArguments()}
+      ${_updateArguments()}
     );
   }
   ${_editInputMethod()}
-  ${read.name}Resource._({required super.model, required super.codec, required super.idCodec, required super.identify, required super.query, required super.get, super.permissions, super.archive, ${batch == null ? '' : 'super.batchGet,'} super.aggregate, super.onChanged, ${createInput == null ? '' : 'super.createCodec, super.create, super.createModel,'} ${updateInput == null ? '' : 'super.updateCodec, super.update, super.editValues, super.editModel,'}});
+  ${read.name}Resource._({${_privateParameters()}});
 }
 ''';
   }
+
+  /// The factory's create parameters, empty without a create command.
+  String _createParameters(String entity, String createType) =>
+      createInput == null
+      ? ''
+      : 'Future<$entity> Function($createType)? create, '
+            'BeakModel? createModel, '
+            'Map<ServerpodField<$createType, Object?>, String> createLabels = const {},';
+
+  /// The factory's update parameters, empty without an edit command.
+  String _updateParameters(String entity, String id, String updateType) =>
+      updateInput == null
+      ? ''
+      : 'Future<$entity> Function($id, $updateType)? update, '
+            '$updateType Function($entity)? editValues, '
+            'BeakModel? editModel, '
+            'Map<ServerpodField<$updateType, Object?>, String> editLabels = const {},';
+
+  /// The read model's `ServerpodModel` arguments: the given columns, the
+  /// primary key among them or derived from its field, and the display column.
+  String _readModelArguments() => [
+    'resource: resource',
+    'formSlots: ${read.name}FormSlot.values',
+    'primaryKey: columns.where((column) => column.key == primaryKey.key).firstOrNull ?? primaryKey.column(primaryKey.key)',
+    'displayColumn: displayColumn ?? columns.firstOrNull ?? primaryKey.column(primaryKey.key)',
+    'columns: columns',
+  ].join(', ');
+
+  /// The `archive` argument: the endpoint's delete or archive by default.
+  String _archiveArgument() {
+    final remove = this.remove;
+    return remove == null
+        ? 'archive: archive,'
+        : 'archive: archive ?? (id) => ${_call(remove, id: 'id')},';
+  }
+
+  /// The `batchGet` argument, empty without a `getMany` endpoint.
+  String _batchArgument() {
+    final batch = this.batch;
+    return batch == null
+        ? ''
+        : 'batchGet: (ids) => ${_call(batch, ids: 'ids')},';
+  }
+
+  /// The create arguments, empty without a create command.
+  String _createArguments() {
+    final input = createInput;
+    if (input == null) return '';
+    return 'createCodec: const ${input.element.name}Codec(), '
+        "create: create ?? (input) => ${_call(create!, input: 'input')}, "
+        "createModel: createModel ?? ${_commandModel(input, 'createLabels')},";
+  }
+
+  /// The update arguments, empty without an edit command.
+  String _updateArguments() {
+    final input = updateInput;
+    if (input == null) return '';
+    return 'updateCodec: const ${input.element.name}Codec(), '
+        "update: update ?? (id, input) => ${_call(update!, id: 'id', input: 'input')}, "
+        'editValues: editValues ?? ${_projectedEditValues(input)}, '
+        "editModel: editModel ?? ${_commandModel(input, 'editLabels')},";
+  }
+
+  /// The default `editValues`: the read record projected onto [input]'s keys.
+  String _projectedEditValues(InterfaceType input) {
+    final keys = [
+      for (final field in owner.fieldRefs[input.element.name]!)
+        "'${field.key}'",
+    ].join(', ');
+    return '(value) => const ${input.element.name}Codec().decode('
+        'serverpodProjectInput(const ${read.name}Codec().encode(value), '
+        'inputKeys: [$keys], primaryKey: primaryKey.key))';
+  }
+
+  /// The `ServerpodModel` of a create or edit command's form, each column
+  /// labelled from [labels] (`createLabels` or `editLabels`).
+  String _commandModel(InterfaceType type, String labels) {
+    final name = type.element.name;
+    final columns = [
+      for (final field in owner.fieldRefs[name]!)
+        'serverpodFormColumn(${name}Fields.${field.name}, columns, '
+            'label: $labels[${name}Fields.${field.name}])',
+    ].join(', ');
+    return 'ServerpodModel(resource: resource, '
+        'formSlots: ${name}FormSlot.values, primaryKey: model.primaryKey, '
+        'displayColumn: model.primaryKey, columns: [$columns])';
+  }
+
+  /// The private constructor's parameters: the operations the factory binds.
+  String _privateParameters() => [
+    'required super.model, required super.codec, required super.idCodec,',
+    'required super.identify, required super.query, required super.get,',
+    'super.permissions, super.archive,',
+    if (batch != null) 'super.batchGet,',
+    'super.aggregate, super.onChanged,',
+    if (createInput != null)
+      'super.createCodec, super.create, super.createModel,',
+    if (updateInput != null)
+      'super.updateCodec, super.update, super.editValues, super.editModel,',
+  ].join(' ');
 }

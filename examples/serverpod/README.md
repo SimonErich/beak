@@ -13,15 +13,7 @@ lists every gap.
 
 ## Run it
 
-You need Dart 3.12.2+ and Flutter 3.44.4+ (Serverpod 4.0.4's floor), and an
-`obers_ui` checkout next to this repository (`../obers_ui` from the repo root).
-Beak's panel builds on obers_ui, pinned by git commit. The pinned commit is
-older than the obers_ui APIs `beak_frontend` uses, so a plain `dart pub get`
-here resolves and the admin then fails to compile. Until the pin moves to a
-pushed commit that has them, run `melos run link-obers-ui` once at the repo
-root: it writes path overrides for this workspace into its git-ignored
-`pubspec_overrides.yaml`. Once the pin is current, the link is only for working
-on obers_ui and Beak together.
+You need Dart 3.12.2+ and Flutter 3.44.4+ (Serverpod 4.0.4's floor).
 
 ```console
 # 1. In examples/serverpod: resolve the whole workspace.

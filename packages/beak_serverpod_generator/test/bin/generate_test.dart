@@ -75,6 +75,27 @@ output: test/fixtures/generated_by_bin.g.dart
     expect(output.readAsStringSync(), contains('ReadClient'));
   }, timeout: const Timeout(Duration(minutes: 3)));
 
+  test('--help prints the usage and generates nothing', () async {
+    final result = await Process.run(Platform.resolvedExecutable, [
+      'run',
+      'bin/generate.dart',
+      '--help',
+    ]);
+
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(
+      result.stdout,
+      allOf(
+        contains('Usage: dart run beak_serverpod_generator:generate'),
+        contains('--config'),
+        contains('--root'),
+        contains('--client'),
+      ),
+    );
+    expect(result.stderr, isEmpty);
+    expect(output.existsSync(), isFalse);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   test('--client overrides the config', () async {
     config.writeAsStringSync('''
 library: ${library('read_resources.dart')}

@@ -68,6 +68,7 @@ are collected on their own, so do not list them again.
 | `--config` | `beak_serverpod.yaml` | The config file. |
 | `--root` | The directory of the config file | The consumer package, when you run from elsewhere. |
 | `--client` | `client:` from the config, else `Client` | The client class, overriding the config. |
+| `--help`, `-h` | | Prints the usage and exits. |
 
 Only the configured output is written, and an unchanged file is left untouched.
 Regenerate after every model or endpoint change, and never edit the file: it is a
@@ -183,10 +184,6 @@ lists every signature and every message.
 
 ## Limits
 
-- The client class must be named `Client`. The command line has no option for
-  another name (the function `generateServerpodCompanions` takes `client:`, the
-  command does not pass it).
-- The command prints `Generated <path>` on every run, changed or not.
 - It is structural generation. Table names, authorization, validation,
   transactions and cleanup stay in Serverpod, and the generated resource inherits
   the bridge's limits: an AND of equality filters, one sort, one search, no

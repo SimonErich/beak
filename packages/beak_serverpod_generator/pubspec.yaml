@@ -1,5 +1,5 @@
 name: beak_serverpod_generator
-description: Resolved Dart model companions for Serverpod-backed Beak resources.
+description: Generator that writes typed Beak resources, field descriptors and codecs from an existing Serverpod client's Dart classes.
 version: 0.9.0
 publish_to: none
 repository: https://github.com/SimonErich/beak/tree/main/packages/beak_serverpod_generator
@@ -9,6 +9,10 @@ topics: [admin-panel, serverpod, codegen]
 
 environment:
   sdk: ^3.11.0
+
+# `dart pub global activate` puts the command on PATH only when it is declared.
+executables:
+  beak_serverpod_generator: generate
 
 dependencies:
   analyzer: '>=13.1.0 <15.0.0'
