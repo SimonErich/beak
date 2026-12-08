@@ -181,7 +181,6 @@ void main() {
         _update(1, {'parent_id': 1}),
         source,
         registry,
-        null,
       ),
       throwsA(
         isA<BeakValidationException>().having(
@@ -208,7 +207,6 @@ void main() {
         _update(1, {'parent_id': 3}),
         source,
         registry,
-        null,
       ),
       throwsA(
         isA<BeakValidationException>().having(
@@ -229,7 +227,7 @@ void main() {
     );
 
     await expectLater(
-      applyBeakTreeRules([rule], _delete(1), source, registry, null),
+      applyBeakTreeRules([rule], _delete(1), source, registry),
       throwsA(isA<BeakConflictException>()),
     );
   });
@@ -246,7 +244,7 @@ void main() {
     );
 
     await expectLater(
-      applyBeakTreeRules([rule], _delete(1), source, registry, null),
+      applyBeakTreeRules([rule], _delete(1), source, registry),
       throwsA(isA<BeakConflictException>()),
     );
   });
@@ -267,7 +265,6 @@ void main() {
         _update(3, {'name': 'Taken'}),
         source,
         registry,
-        null,
       ),
       throwsA(
         isA<BeakValidationException>().having(
@@ -296,7 +293,6 @@ void main() {
         _update(3, {'parent_id': 2}),
         source,
         registry,
-        null,
       ),
       throwsA(isA<BeakValidationException>()),
     );
@@ -316,7 +312,6 @@ void main() {
       _update(2, {'parent_id': null}),
       source,
       registry,
-      null,
     );
   });
 }

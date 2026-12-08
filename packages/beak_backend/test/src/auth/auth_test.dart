@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:beak_backend/beak_backend.dart';
+import 'package:beak_backend/src/auth/password_hash.dart' show pbkdf2HmacSha256;
 import 'package:beak_core/beak_core.dart';
+import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 import 'package:worm/worm.dart';
 
@@ -241,12 +243,138 @@ void main() {
   });
 
   group('password hashing', () {
-    test('hashes are deterministic per secret and never the plaintext', () {
+    test('PBKDF2-HMAC-SHA256 matches the RFC 7914 vector', () {
+      final derived = pbkdf2HmacSha256(
+        utf8.encode('passwd'),
+        utf8.encode('salt'),
+        iterations: 1,
+        lengthInBytes: 64,
+      );
+      expect(
+        derived
+            .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+            .join()
+            .substring(0, 8),
+        '55ac046e',
+      );
+    });
+
+    test(
+      'hashes are salted, carry their parameters, and hide the password',
+      () {
+        final hash = hashBeakPassword(
+          'cat-tax',
+          secret: secret,
+          iterations: 10,
+        );
+        expect(hash, startsWith(r'pbkdf2-sha256$10$'));
+        expect(hash.split(r'$'), hasLength(4));
+        expect(hash, isNot(contains('cat-tax')));
+        expect(
+          hash,
+          isNot(hashBeakPassword('cat-tax', secret: secret, iterations: 10)),
+        );
+      },
+    );
+
+    test('a hash verifies only for its password and its secret', () async {
       final hash = hashBeakPassword('cat-tax', secret: secret);
-      expect(hash, hashBeakPassword('cat-tax', secret: secret));
-      expect(hash, isNot(contains('cat-tax')));
-      expect(hash, isNot(hashBeakPassword('cat-tax', secret: 'other')));
-      expect(hash, isNot(hashBeakPassword('dog-tax', secret: secret)));
+      expect(
+        await verifyBeakPassword('cat-tax', hash, secret: secret),
+        BeakPasswordVerdict.valid,
+      );
+      expect(
+        await verifyBeakPassword('dog-tax', hash, secret: secret),
+        BeakPasswordVerdict.invalid,
+      );
+      expect(
+        await verifyBeakPassword('cat-tax', hash, secret: 'other'),
+        BeakPasswordVerdict.invalid,
+      );
+    });
+
+    test('a hash made with fewer iterations asks to be re-hashed', () async {
+      final hash = hashBeakPassword('cat-tax', secret: secret, iterations: 10);
+      expect(
+        await verifyBeakPassword('cat-tax', hash, secret: secret),
+        BeakPasswordVerdict.validNeedsRehash,
+      );
+    });
+
+    test('a legacy unsalted HMAC hash still verifies and asks to be '
+        're-hashed', () async {
+      final legacy = Hmac(
+        sha256,
+        utf8.encode(secret),
+      ).convert(utf8.encode('cat-tax')).toString();
+      expect(
+        await verifyBeakPassword('cat-tax', legacy, secret: secret),
+        BeakPasswordVerdict.validNeedsRehash,
+      );
+      expect(
+        await verifyBeakPassword('dog-tax', legacy, secret: secret),
+        BeakPasswordVerdict.invalid,
+      );
+    });
+
+    test('a missing or malformed hash never verifies', () async {
+      for (final stored in <String?>[
+        null,
+        '',
+        'plain',
+        r'pbkdf2-sha256$0$AA==$AA==',
+        r'pbkdf2-sha256$x$AA==$AA==',
+        r'pbkdf2-sha256$10$!!$!!',
+      ]) {
+        expect(
+          await verifyBeakPassword('cat-tax', stored, secret: secret),
+          BeakPasswordVerdict.invalid,
+          reason: '$stored',
+        );
+      }
+    });
+
+    test('iterations below one are refused', () {
+      expect(
+        () => hashBeakPassword('x', secret: secret, iterations: 0),
+        throwsA(isA<BeakConfigurationException>()),
+      );
+    });
+
+    test('a legacy account logs in and is handed a fresh hash', () async {
+      final legacy = Hmac(
+        sha256,
+        utf8.encode(secret),
+      ).convert(utf8.encode('cat-tax')).toString();
+      final rehashed = <String, String>{};
+      final router = beakAuthRouter(
+        BeakAuthSessions(
+          store: store,
+          secret: secret,
+          users: [
+            BeakUserAccount(
+              username: 'old',
+              passwordHash: legacy,
+              principal: const BeakPrincipal(id: 'old'),
+            ),
+          ],
+          onPasswordRehash: (account, hash) async =>
+              rehashed[account.username] = hash,
+        ),
+      );
+      final response = await router(
+        Request(
+          'POST',
+          Uri.parse('http://localhost/login'),
+          body: jsonEncode({'username': 'old', 'password': 'cat-tax'}),
+        ),
+      );
+      expect(response.statusCode, 200);
+      expect(rehashed.keys, ['old']);
+      expect(
+        await verifyBeakPassword('cat-tax', rehashed['old'], secret: secret),
+        BeakPasswordVerdict.valid,
+      );
     });
 
     test('accounts store only the hash', () {

@@ -28,12 +28,12 @@ once per server.
 | `POST /validate` | Checks unique and existence constraints without writing. |
 | `GET /capabilities` | What the current principal may do with this model, or with one record given `?id=`. |
 | `POST /`, `GET /<id>`, `PATCH /<id>`, `DELETE /<id>`, `POST /<id>/restore` | Per-record reads and writes. Writes are closed for graph-only models and for models whose behavior or shared rules span a relationship. |
-| `POST /<id>/relations/<key>/attach`, `/detach` | Many-to-many links. |
+| `POST /<id>/relations/<key>/attach`, `/detach` | To-many links: pivot rows for a belongs-to-many relation, the child's foreign key for a has-many one. |
 | `POST /export` | CSV export of a query. |
 | `POST`, `GET`, `DELETE /<columnKey>/upload` | Validated uploads, when a storage driver is configured. Images run through `beak_image`. |
 | `POST /api/commits`, `GET /api/commits/<saveId>` | Graph commits: a form save as one transaction, with a receipt that makes a retry idempotent. |
 | `POST /api/auth/login`, `/logout`, `GET /me` | Token sessions, when `authSessions` is set. |
-| `GET /healthz`, `/readyz` | Liveness, and readiness with a generic detail. Outside `/api` and open to anonymous callers; a request that sends an invalid token still gets a `401`. |
+| `GET /healthz`, `/readyz` | Liveness, and readiness with a generic detail. Outside `/api` and open to anonymous callers: the auth guard never runs for them, so a request with an invalid token is answered like any other. |
 
 The middleware stack around the router is request log, CORS, JSON, error
 mapping, auth, then your own. The error mapping is the single catch boundary: it
@@ -182,7 +182,10 @@ still run through `BeakServeHost.runCli`, which the generated
 | `BeakServer` | The middleware stack around the API. `handler` is the Shelf handler, `start()` binds the socket. |
 | `beakApiRouter` | The generated API as one `Handler`, for a stack you assemble yourself. |
 | `WormDataSource` | The default `BeakDataSource`, executing every operation on a worm `DatabaseAdapter`. |
+| `BeakCommitOptions` | Everything that shapes graph commits as one value: hooks, `writes`, `trees`, `graphOnly`, the framework tables. Passed as `options:` to `defaults.build`, `BeakServer` and `beakApiRouter`. |
 | `BeakSavePlanPreparer`, `BeakSavePlanFinalizer` | The typedefs of the transactional hooks behind `/api/commits`. |
+| `BeakWriteBindings`, `BeakWriteHandler` | One handler per write binding a model names; `BeakCommitOptions.writes` runs every commit operation through it. |
+| `BeakTreeRule` | Parent-child invariants (cycles, depth, unique siblings, guarded deletes) checked inside every commit. |
 | `BeakOutbox`, `BeakOutboxSchedule`, `BeakOutboxWorker` | Effects enqueued inside a commit and delivered after it, with leases and bounded retries. |
 | `BeakPolicies`, `BeakModelRules`, `BeakAccess` | The typed, deny-by-default rule set. |
 | `BeakAuthGuard`, `BeakAuthSessions`, `TokenSessionAuthGuard` | Turning a request into a principal. |
@@ -206,10 +209,17 @@ still run through `BeakServeHost.runCli`, which the generated
 - **Upload links are signed for an hour.** `GET .../upload` asks the driver for
   a link that expires after `signedUrlLifetime`, so a private S3 bucket serves
   through it. Drivers with public links ignore the expiry.
+- **Login is not throttled.** `POST /api/auth/login` verifies a salted PBKDF2
+  hash (about a quarter of a second each), and nothing counts, delays or locks
+  out failed attempts. Rate-limit it in front of the server.
 - **Unexpected failures are opaque.** Anything that is not a `BeakException`
-  becomes a 500 with code `internal` and a fixed message. The raw error goes to
-  `onUnexpectedError`, not to the client, and `BeakClient` reads that code as a
-  `BeakInternalException`.
+  becomes a 500 with code `internal` and a fixed message. So do the typed
+  failures that describe the server rather than the request: a
+  `BeakStorageException` answers `File storage failed.`, a
+  `BeakConfigurationException` `Server configuration error.` and a
+  `BeakInternalException` `Internal server error.`, each keeping its code. The
+  raw error goes to `onUnexpectedError`, not to the client, and `BeakClient`
+  reads the `internal` code as a `BeakInternalException`.
 
 ## Continue reading
 

@@ -4,7 +4,7 @@ import 'package:beak_core/beak_core.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
-import '../server/middleware/error_mapping_middleware.dart';
+import '../common/beak_unexpected_error_listener.dart';
 
 /// The two probes every container platform asks for.
 ///

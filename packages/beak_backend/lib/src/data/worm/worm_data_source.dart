@@ -1,10 +1,12 @@
 import 'package:beak_core/beak_core.dart';
 import 'package:worm/worm.dart';
 
+import 'beak_adapter_errors.dart';
 import 'beak_record_keys.dart';
 import 'beak_soft_delete.dart';
 import 'column_type_mapper.dart';
 import 'query_translator.dart';
+import 'worm_conditional_writes.dart';
 import 'worm_record_model.dart';
 
 /// The default [BeakDataSource]: translates every operation to worm against
@@ -23,7 +25,11 @@ import 'worm_record_model.dart';
 ///
 /// final page = await dataSource.query(const ProductModel().query());
 /// ```
-final class WormDataSource implements BeakDataSource, BeakSummaryDataSource {
+final class WormDataSource
+    implements
+        BeakDataSource,
+        BeakSummaryDataSource,
+        BeakConditionalWriteDataSource {
   /// Creates a data source over [registry] executing on [adapter].
   ///
   /// [registry] resolves every table name to its [BeakModel] metadata, so one
@@ -251,6 +257,37 @@ final class WormDataSource implements BeakDataSource, BeakSummaryDataSource {
   }
 
   @override
+  Future<BeakRecord> updateIfUnchanged(
+    String table,
+    Object id,
+    BeakRecord values, {
+    required DateTime expectedUpdatedAt,
+  }) {
+    final model = registry.byTableOrThrow(table);
+    return _write(
+      model,
+      () => _conditionalWrites.update(model, id, values, expectedUpdatedAt),
+    );
+  }
+
+  @override
+  Future<void> deleteIfUnchanged(
+    String table,
+    Object id, {
+    required DateTime expectedUpdatedAt,
+  }) {
+    final model = registry.byTableOrThrow(table);
+    return _write(
+      model,
+      () => _conditionalWrites.delete(model, id, expectedUpdatedAt),
+      removing: true,
+    );
+  }
+
+  WormConditionalWrites get _conditionalWrites =>
+      WormConditionalWrites(adapter: _adapter, getOne: getOne, now: _now);
+
+  @override
   Future<List<BeakRecord>> batchGet(String table, List<Object> ids) =>
       _read(() async {
         if (ids.isEmpty) {
@@ -410,51 +447,16 @@ final class WormDataSource implements BeakDataSource, BeakSummaryDataSource {
   }) async {
     try {
       return await write();
-    } on UniqueConstraintException {
-      throw const BeakConflictException(
-        'A value that must be unique is already in use.',
-      );
-    } on ForeignKeyException catch (error) {
-      throw removing
-          ? BeakConflictException(
-              'This "${model.table}" record is still referenced by other '
-              'records.',
-            )
-          : _refusal(
-              model,
-              error.column,
-              'A record this one refers to does not exist.',
-              'This record does not exist.',
-            );
-    } on CheckConstraintException catch (error) {
-      throw _refusal(
+    } on WormException catch (error) {
+      final BeakException? refusal = beakRefusalOf(
+        error,
         model,
-        error.column,
-        'A value is missing or not allowed.',
-        'This value is missing or not allowed.',
+        removing: removing,
       );
-    } on DataException catch (error) {
-      throw _refusal(
-        model,
-        error.column,
-        'A value is too long or out of range for its column.',
-        'This value is too long or out of range.',
-      );
+      if (refusal == null) rethrow;
+      throw refusal;
     }
   }
-
-  BeakValidationException _refusal(
-    BeakModel model,
-    String? column,
-    String message,
-    String fieldMessage,
-  ) => BeakValidationException(
-    message,
-    fieldErrors: {
-      if (column != null && beakRecordKeys(model).contains(column))
-        column: [fieldMessage],
-    },
-  );
 
   Future<void> _attachThroughPivot(
     BeakBelongsToMany relation,
@@ -532,6 +534,14 @@ final class WormDataSource implements BeakDataSource, BeakSummaryDataSource {
     if (group is BeakJsonColumn || group is BeakCustomColumn) {
       throw const BeakValidationException(
         'Summary groups must be scalar columns.',
+      );
+    }
+    // A key or unique column has one group per row: the database would hand
+    // back the whole table, once per measure, before the limit applies.
+    if (group != null && (group.key == model.primaryKey.key || group.unique)) {
+      throw BeakValidationException(
+        'Summary group "${group.key}" holds a different value in every row; '
+        'group by a column that rows share.',
       );
     }
     for (final measure in spec.measures) {

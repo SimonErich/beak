@@ -7,7 +7,7 @@ import '../../support/api_models.dart';
 
 /// The receipt table a host such as Serverpod owns: a serial `id` the
 /// database fills, a unique `receiptKey`, camelCase columns, and a
-/// `createdAt` the service never writes.
+/// `createdAt` the service stamps.
 const BeakFrameworkTables _hostTables = BeakFrameworkTables(
   receipts: BeakCommitReceiptTable(
     table: 'beak_commit_receipt',
@@ -76,15 +76,17 @@ void main() {
       'request_hash',
       'request_json',
       'result_json',
+      'created_at',
     });
     expect(_hostTables.receipts.columns, {
       'receiptKey',
       'requestHash',
       'requestJson',
       'resultJson',
+      'createdAt',
     });
     expect(_hostTables.receipts.createdAtColumn, 'createdAt');
-    expect(BeakFrameworkTables.beak.receipts.createdAtColumn, isNull);
+    expect(BeakFrameworkTables.beak.receipts.createdAtColumn, 'created_at');
   });
 
   test('a commit stores its receipt in the host table', () async {
@@ -185,15 +187,21 @@ void main() {
       );
     });
 
-    test('Beak\'s own receipt table keeps no timestamp to prune by', () async {
-      await const BeakCommitReceiptsMigration().up(adapter);
-      final ownService = BeakGraphCommitService(
+    test('a receipt table that keeps no timestamp cannot be pruned', () async {
+      final untimed = BeakGraphCommitService(
         registry: createApiRegistry(),
         source: source,
+        receipts: const BeakCommitReceiptTable(
+          table: 'beak_commit_receipt',
+          keyColumn: 'receiptKey',
+          requestHashColumn: 'requestHash',
+          requestJsonColumn: 'requestJson',
+          resultJsonColumn: 'resultJson',
+        ),
       );
 
       await expectLater(
-        ownService.pruneReceipts(olderThan: const Duration(days: 30)),
+        untimed.pruneReceipts(olderThan: const Duration(days: 30)),
         throwsA(
           isA<BeakConfigurationException>().having(
             (error) => error.message,
@@ -202,6 +210,21 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('a commit stamps the host table\'s creation timestamp', () async {
+      final now = DateTime.utc(2026, 9, 28, 12);
+      await BeakGraphCommitService(
+        registry: createApiRegistry(),
+        source: source,
+        receipts: _hostTables.receipts,
+        now: () => now,
+      ).commit(_plan('stamped'));
+
+      final rows = await adapter.select(
+        const QueryDescriptor(table: 'beak_commit_receipt'),
+      );
+      expect(rows.single['createdAt'], now);
     });
 
     test('a negative age is rejected', () {

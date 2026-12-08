@@ -3,22 +3,21 @@ import 'dart:convert';
 import 'package:beak_core/beak_core.dart';
 import 'package:shelf/shelf.dart';
 
+import '../../common/beak_unexpected_error_listener.dart';
 import 'request_log_middleware.dart';
-
-/// Receives errors the error-mapping middleware could not type — the only
-/// place unexpected failures surface, since their responses are opaque.
-typedef BeakUnexpectedErrorListener =
-    void Function(Object error, StackTrace stackTrace);
 
 /// The catch boundary of the HTTP layer: maps every [BeakException] to its
 /// status code and JSON body, and everything else to an opaque 500 (reported
 /// to [onUnexpectedError]) so internals never leak to clients.
 ///
-/// A [BeakStorageException] and a [BeakInternalException] are the typed
-/// failures that are also opaque. A storage message quotes the system behind
-/// the driver, so the caller gets `File storage failed.`; an internal message
-/// describes a broken invariant, so the caller gets `Internal server error.`.
-/// Either way [onUnexpectedError] gets the exception with its detail.
+/// A [BeakStorageException], a [BeakConfigurationException] and a
+/// [BeakInternalException] are the typed failures that are also opaque. A
+/// storage message quotes the system behind the driver, so the caller gets
+/// `File storage failed.`; a configuration message describes how the server
+/// is wired, so the caller gets `Server configuration error.`; an internal
+/// message describes a broken invariant, so the caller gets
+/// `Internal server error.`. Each keeps its `code`, and [onUnexpectedError]
+/// gets the exception with its detail.
 // --8<-- [start:beakErrorMappingMiddleware]
 Middleware beakErrorMappingMiddleware({
   BeakUnexpectedErrorListener? onUnexpectedError,
@@ -27,26 +26,22 @@ Middleware beakErrorMappingMiddleware({
       try {
         return await inner(request);
       } on BeakException catch (exception, stackTrace) {
-        if (exception is BeakStorageException) {
-          // A driver's message quotes the failure of the system behind it
-          // (an endpoint, a bucket, a host). The operator gets all of it; the
-          // caller learns only that storage failed.
-          onUnexpectedError?.call(exception, stackTrace);
-          return _jsonResponse(500, {
-            'code': exception.code,
-            'message': 'File storage failed.',
-            ..._requestIdEntry(request),
-          });
+        if (!beakIsUnexpectedError(exception)) {
+          return _exceptionResponse(exception, request);
         }
-        if (exception is BeakInternalException) {
-          onUnexpectedError?.call(exception, stackTrace);
-          return _jsonResponse(500, {
-            'code': exception.code,
-            'message': 'Internal server error.',
-            ..._requestIdEntry(request),
-          });
-        }
-        return _exceptionResponse(exception, request);
+        // The message of these quotes the system behind a driver, names how
+        // the server is wired or describes a broken invariant: the operator
+        // gets all of it, the caller only its code and a generic line.
+        onUnexpectedError?.call(exception, stackTrace);
+        return _jsonResponse(500, {
+          'code': exception.code.wireName,
+          'message': switch (exception) {
+            BeakStorageException() => 'File storage failed.',
+            BeakConfigurationException() => 'Server configuration error.',
+            _ => 'Internal server error.',
+          },
+          ..._requestIdEntry(request),
+        });
       } catch (error, stackTrace) {
         onUnexpectedError?.call(error, stackTrace);
         return _jsonResponse(500, {
@@ -78,7 +73,7 @@ Response _exceptionResponse(BeakException exception, Request request) {
     _ => const {},
   };
   return _jsonResponse(statusCode, {
-    'code': exception.code,
+    'code': exception.code.wireName,
     'message': exception.message,
     if (fieldErrors.isNotEmpty) 'fieldErrors': fieldErrors,
     ..._requestIdEntry(request),

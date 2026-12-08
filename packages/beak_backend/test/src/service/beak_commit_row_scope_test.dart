@@ -147,7 +147,7 @@ void main() {
       );
 
       expect(result.complete, isFalse);
-      expect(result.outcomes.single.error?.code, 'authorization');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.authorization);
       expect(await authorOf('mine'), 'sam');
     });
 
@@ -184,7 +184,7 @@ void main() {
       );
 
       expect(result.complete, isFalse);
-      expect(result.outcomes.single.error?.code, 'authorization');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.authorization);
     });
 
     test('a scope no equality can state still lets an update leave its '
@@ -203,7 +203,7 @@ void main() {
       ).commit(_update('to-five', 'mine', row: {'rating': 5}), principal: sam);
 
       expect(result.complete, isFalse);
-      expect(result.outcomes.single.error?.code, 'authorization');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.authorization);
       expect((await source.getOne('notes', 'mine'))?['rating']?.raw, 3);
     });
 
@@ -229,7 +229,7 @@ void main() {
       );
 
       expect(result.complete, isFalse);
-      expect(result.outcomes.single.error?.code, 'authorization');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.authorization);
       expect(await authorOf('versioned'), 'sam');
     });
 
@@ -288,7 +288,7 @@ void main() {
       ).commit(_create('create-five', {'title': 'Five', 'rating': 5}));
 
       expect(result.complete, isFalse);
-      expect(result.outcomes.single.error?.code, 'authorization');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.authorization);
     });
   });
 
@@ -331,8 +331,8 @@ void main() {
       expect(result.mode, BeakSaveMode.staged);
       expect(result.hasUnknown, isFalse);
       expect(result.outcomes.single.status, BeakWriteOutcome.unapplied);
-      expect(result.outcomes.single.reason, 'rejected');
-      expect(result.outcomes.single.error?.code, 'authorization');
+      expect(result.outcomes.single.reason, BeakOperationReason.rejected);
+      expect(result.outcomes.single.error?.code, BeakErrorCode.authorization);
       expect(
         staged
             .rowsOf('notes')
@@ -378,7 +378,7 @@ void main() {
         result.outcomes.map((outcome) => outcome.status),
         everyElement(BeakWriteOutcome.unapplied),
       );
-      expect(result.outcomes.first.error?.code, 'not_found');
+      expect(result.outcomes.first.error?.code, BeakErrorCode.notFound);
       expect(staged.rowsOf('notes'), hasLength(2));
     });
   });

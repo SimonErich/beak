@@ -336,7 +336,7 @@ void main() {
       isTrue,
     );
     expect((await source.query(const BeakQuerySpec(table: 'notes'))).total, 0);
-    expect(result.outcomes.last.error?.code, 'validation');
+    expect(result.outcomes.last.error?.code, BeakErrorCode.validation);
   });
 
   test('nested permission denial leaves no parent behind', () async {
@@ -705,7 +705,7 @@ void main() {
         ),
       );
       expect(result.complete, isFalse);
-      expect(result.outcomes.single.error?.code, 'validation');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.validation);
       expect(
         (await source.getOne('comments', child.id!))?['note_id']?.raw,
         second.identities['note'],
@@ -778,7 +778,7 @@ void main() {
     );
     final stale = await service.commit(patch('stale-edit', 'Second'));
     expect(stale.complete, isFalse);
-    expect(stale.outcomes.single.error?.code, 'conflict');
+    expect(stale.outcomes.single.error?.code, BeakErrorCode.conflict);
     expect((await source.getOne('notes', root.id!))?['title']?.raw, 'First');
   });
 

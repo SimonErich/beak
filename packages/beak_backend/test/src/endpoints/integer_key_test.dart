@@ -35,6 +35,7 @@ void main() {
       ),
     );
     await const BeakCommitReceiptsMigration().up(sqlite);
+    await const BeakCommitReceiptsCreatedAtMigration().up(sqlite);
     final registry = createTestRegistry();
     handler = const Pipeline()
         .addMiddleware(beakJsonMiddleware())

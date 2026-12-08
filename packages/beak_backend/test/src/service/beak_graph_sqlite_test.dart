@@ -98,6 +98,7 @@ void main() {
             ),
           );
           await const BeakCommitReceiptsMigration().up(adapter);
+          await const BeakCommitReceiptsCreatedAtMigration().up(adapter);
           final registry = BeakModelRegistry()
             ..register(_VersionedNote(softDeletes: softDeletes));
           final changedAdapter = _ChangedRowsAdapter(adapter);
@@ -156,7 +157,7 @@ void main() {
             ),
           );
           expect(staleNoop.complete, isFalse);
-          expect(staleNoop.outcomes.single.error?.code, 'conflict');
+          expect(staleNoop.outcomes.single.error?.code, BeakErrorCode.conflict);
           if (changedRows) {
             changedAdapter.beforeNoop = () async {
               await adapter.update(
@@ -188,7 +189,10 @@ void main() {
               ),
             );
             expect(racingNoop.complete, isFalse);
-            expect(racingNoop.outcomes.single.error?.code, 'conflict');
+            expect(
+              racingNoop.outcomes.single.error?.code,
+              BeakErrorCode.conflict,
+            );
             expect(
               (await source.getOne('notes', 'versioned'))?['title']?.raw,
               'Keep until confirmed',
@@ -237,7 +241,7 @@ void main() {
           );
           expect(stale.complete, isFalse);
           expect(stale.hasUnknown, isFalse);
-          expect(stale.outcomes.single.error?.code, 'conflict');
+          expect(stale.outcomes.single.error?.code, BeakErrorCode.conflict);
           expect(await source.getOne('notes', 'versioned'), isNotNull);
           // Browsers preserve milliseconds, while the SQL predicate must still use
           // the exact stored microsecond timestamp to prevent racing mutations.
@@ -268,6 +272,7 @@ void main() {
       addTearDown(adapter.disconnect);
       await adapter.executeSchema(apiSchema[1]);
       await const BeakCommitReceiptsMigration().up(adapter);
+      await const BeakCommitReceiptsCreatedAtMigration().up(adapter);
       final registry = BeakModelRegistry()..register(const LabelModel());
       final source = WormDataSource(registry, adapter: adapter);
       final service = BeakGraphCommitService(

@@ -53,7 +53,7 @@ void main() {
     expect(result.complete, isFalse);
     expect(
       result.outcomes.map((outcome) => outcome.error?.code),
-      contains('authorization'),
+      contains(BeakErrorCode.authorization),
     );
     expect(prepared, 0);
   }

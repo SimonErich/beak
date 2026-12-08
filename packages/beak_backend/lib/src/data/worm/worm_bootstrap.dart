@@ -9,8 +9,9 @@ import '../../config/beak_backend_config.dart';
 /// Maps a `DATABASE_URL` onto worm's Postgres connection config.
 ///
 /// Accepts `postgres://` / `postgresql://` URLs with a host and database
-/// name; the port defaults to 5432 and `?sslmode=require` enables TLS.
-/// Throws a [BeakConfigurationException] for anything else.
+/// name; the port defaults to 5432 and `sslmode` selects TLS as
+/// [_tlsOf] describes. Throws a [BeakConfigurationException] for anything
+/// else.
 ///
 /// Internal to `beak_backend`, and kept out of its public library: a project
 /// names its database with [adapterFromUrl] or [initializeBeakDatabase].
@@ -46,6 +47,7 @@ ConnectionConfig postgresConnectionConfig(
         ? null
         : Uri.decodeComponent(userInfo.substring(separatorIndex + 1));
   }
+  final _Tls tls = _tlsOf(databaseUrl);
   return ConnectionConfig(
     driver: 'postgres',
     host: databaseUrl.host,
@@ -53,10 +55,43 @@ ConnectionConfig postgresConnectionConfig(
     database: database,
     username: username,
     password: password,
-    useSsl: databaseUrl.queryParameters['sslmode'] == 'require',
+    useSsl: tls != _Tls.off,
+    verifyCertificate: tls == _Tls.verified,
     poolSize: poolSize,
   );
 }
+
+/// How a connection uses TLS.
+enum _Tls {
+  /// Plain TCP.
+  off,
+
+  /// Encrypted, accepting any certificate.
+  encrypted,
+
+  /// Encrypted, with the certificate chain and host name verified.
+  verified,
+}
+
+/// The TLS a `DATABASE_URL`'s `sslmode` asks for, read the way libpq reads it
+/// as far as the driver can follow.
+///
+/// `disable`, `allow` and no `sslmode` connect without TLS. `prefer` and
+/// `require` encrypt; the driver cannot fall back to plain TCP, so `prefer`
+/// fails against a server without TLS instead of silently dropping it.
+/// `verify-ca` and `verify-full` also verify the certificate (the driver
+/// checks the host name too, so `verify-ca` is the stricter `verify-full`).
+/// Any other value is refused: a typo must not turn TLS off.
+_Tls _tlsOf(Uri databaseUrl) =>
+    switch (databaseUrl.queryParameters['sslmode']) {
+      null || 'disable' || 'allow' => _Tls.off,
+      'prefer' || 'require' => _Tls.encrypted,
+      'verify-ca' || 'verify-full' => _Tls.verified,
+      final String other => throw BeakConfigurationException(
+        'DATABASE_URL has sslmode=$other; use disable, require, verify-ca or '
+        'verify-full.',
+      ),
+    };
 
 /// Builds the adapter [databaseUrl] names: SQLite for a `sqlite:` URL,
 /// Postgres otherwise.
@@ -86,7 +121,8 @@ PostgresAdapter _postgresAdapterFromUrl(Uri databaseUrl, {int poolSize = 10}) =>
 /// pair with `Worm.reset()` on shutdown.
 ///
 /// Registers a single `'default'` adapter chosen by the URL scheme — SQLite
-/// for `sqlite:`, Postgres otherwise. Call once before serving requests;
+/// for `sqlite:`, Postgres otherwise, with a pool of
+/// [BeakBackendConfig.databasePoolSize] connections. Call once before serving requests;
 /// calling it twice without a [Worm.reset] in between throws.
 /// `BeakServeHost.serve` calls it for you.
 ///
@@ -103,7 +139,10 @@ Future<void> initializeBeakDatabase(BeakBackendConfig config) =>
     Worm.initialize(
       config: const WormConfig(),
       adapters: <String, DatabaseAdapter>{
-        'default': adapterFromUrl(config.databaseUrl),
+        'default': adapterFromUrl(
+          config.databaseUrl,
+          poolSize: config.databasePoolSize,
+        ),
       },
     );
 

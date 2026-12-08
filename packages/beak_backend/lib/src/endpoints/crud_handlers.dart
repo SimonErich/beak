@@ -4,6 +4,7 @@ import 'package:beak_core/beak_core.dart';
 import 'package:shelf/shelf.dart';
 
 import '../auth/beak_policy.dart';
+import '../common/path_segment.dart';
 import '../auth/beak_field_policy.dart';
 import '../auth/beak_query_authorizer.dart';
 import '../server/middleware/auth_middleware.dart';
@@ -342,7 +343,7 @@ final class BeakCrudHandlers {
       'update',
     );
     final ids = await _readIds(request);
-    await _requireRelated(request, relationKey, ids, toMany: true);
+    await _requireRelated(request, service.toManyRelation(relationKey), ids);
     await service.attach(recordId, relationKey, ids, scope: _scope(request));
     return Response(204);
   }
@@ -363,26 +364,20 @@ final class BeakCrudHandlers {
       'update',
     );
     final ids = await _readIds(request);
-    await _requireRelated(request, relationKey, ids, toMany: true);
+    await _requireRelated(request, service.toManyRelation(relationKey), ids);
     await service.detach(recordId, relationKey, ids, scope: _scope(request));
     return Response(204);
   }
 
+  /// Refuses the request unless the principal may use every record of
+  /// [relation] named by [ids]: it may view the related model, update each
+  /// related row of a has-many link (the attach rewrites the child's foreign
+  /// key), and each row exists inside its row scope.
   Future<void> _requireRelated(
     Request request,
-    String relationKey,
-    List<Object> ids, {
-    bool toMany = false,
-  }) async {
-    final relation = service.model.relationshipByKey(relationKey);
-    if (relation == null) {
-      throw BeakNotFoundException('Unknown relationship "$relationKey".');
-    }
-    if (toMany && relation is! BeakBelongsToMany && relation is! BeakHasMany) {
-      throw const BeakValidationException(
-        'Attach/detach need a to-many relation.',
-      );
-    }
+    BeakRelationship relation,
+    List<Object> ids,
+  ) async {
     final models = registry ?? service.registry;
     if (models == null) {
       throw const BeakConfigurationException(
@@ -397,11 +392,8 @@ final class BeakCrudHandlers {
       action: 'view',
       model: related,
     );
-    final relatedService = BeakResourceService(related, service.dataSource);
-    final scope = _authorizer(request).scopeFor(related);
-    // Check the entire selection before the data source writes any links.
-    for (final id in ids) {
-      if (relation is BeakHasMany) {
+    if (relation is BeakHasMany) {
+      for (final id in ids) {
         enforcePolicyDecision(
           allowed: policy.canUpdate(principal, related, id),
           principal: principal,
@@ -409,8 +401,13 @@ final class BeakCrudHandlers {
           model: related,
         );
       }
-      await relatedService.getOne(id, scope: scope);
     }
+    // Check the entire selection before the data source writes any links.
+    await service.requireReferences(
+      related,
+      ids,
+      scope: _authorizer(request).scopeFor(related),
+    );
   }
 
   Future<void> _requireForeignReferences(
@@ -420,7 +417,7 @@ final class BeakCrudHandlers {
     for (final relation
         in service.model.relationships.whereType<BeakBelongsTo>()) {
       if (record[relation.foreignKey]?.raw case final Object id) {
-        await _requireRelated(request, relation.key, [id]);
+        await _requireRelated(request, relation, [id]);
       }
     }
   }
@@ -488,15 +485,11 @@ final class BeakCrudHandlers {
   /// [segment] as the client wrote it. The router hands a path segment over
   /// still percent-encoded, and a key from an adopted database can hold a
   /// space, a slash or a `%`.
-  String _decodeSegment(String segment) {
-    try {
-      return Uri.decodeComponent(segment);
-    } on ArgumentError {
-      throw BeakNotFoundException(
+  String _decodeSegment(String segment) =>
+      decodePathSegment(segment) ??
+      (throw BeakNotFoundException(
         'No record of "${service.model.table}" with id "$segment".',
-      );
-    }
-  }
+      ));
 
   /// Coerces the path id segment to the model's primary-key type.
   Object _coerceId(String segment) => _coerceDecodedId(_decodeSegment(segment));

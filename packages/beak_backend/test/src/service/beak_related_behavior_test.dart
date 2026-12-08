@@ -298,7 +298,7 @@ void main() {
     final result = await cyclicService.commit(edit('cycle'));
     expect(result.complete, isFalse);
     expect(result.outcomes.single.status, BeakWriteOutcome.unapplied);
-    expect(result.outcomes.single.error?.code, 'configuration');
+    expect(result.outcomes.single.error?.code, BeakErrorCode.configuration);
     expect(result.outcomes.single.error?.message, contains('cycle crosses'));
     expect((await source.getOne('comments', 'c'))?['message']?.raw, '');
     expect((await source.getOne('notes', 'a'))?['rating']?.raw, 1);

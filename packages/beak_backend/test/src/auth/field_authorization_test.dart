@@ -184,6 +184,29 @@ void main() {
     },
   );
 
+  test('a search leaves out the columns the principal may not read', () async {
+    final response = await request(
+      'POST',
+      '/products/query',
+      const BeakQuerySpec(
+        table: 'products',
+        search: BeakSearch('Beans', ['name', 'reviews.body']),
+      ).toJson(),
+    );
+    expect(response.statusCode, 200);
+    expect(await response.readAsString(), contains('"total":1'));
+    final hidden = await request(
+      'POST',
+      '/products/query',
+      const BeakQuerySpec(
+        table: 'products',
+        search: BeakSearch('Secret', ['name', 'reviews.body']),
+      ).toJson(),
+    );
+    expect(hidden.statusCode, 200);
+    expect(await hidden.readAsString(), contains('"total":0'));
+  });
+
   test('summaries cannot infer hidden grouping or measure fields', () async {
     for (final spec in [
       const ProductModel().summary(

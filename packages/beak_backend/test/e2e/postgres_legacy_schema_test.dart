@@ -99,6 +99,7 @@ void main() {
       const [],
     );
     await const BeakCommitReceiptsMigration().up(connected);
+    await const BeakCommitReceiptsCreatedAtMigration().up(connected);
     final registry = BeakModelRegistry()..register(const _TicketModel());
     handler = const Pipeline()
         .addMiddleware(beakJsonMiddleware())

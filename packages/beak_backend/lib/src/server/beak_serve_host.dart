@@ -9,15 +9,16 @@ import 'package:worm/worm.dart';
 import '../auth/auth_router.dart';
 import '../auth/beak_auth_guard.dart';
 import '../auth/beak_policy.dart';
+import '../common/beak_unexpected_error_listener.dart';
 import '../config/beak_backend_config.dart';
 import '../config/env_loader.dart';
 import '../data/worm/worm_bootstrap.dart';
 import '../data/worm/worm_data_source.dart';
-import '../service/beak_graph_commit_service.dart';
+import '../service/commit/beak_graph_commit_service.dart';
 import '../service/beak_outbox.dart';
+import 'beak_commit_options.dart';
 import 'beak_server.dart';
 import 'beak_storage_settings.dart';
-import 'middleware/error_mapping_middleware.dart';
 import 'middleware/request_log_middleware.dart';
 import 'storage_wiring.dart';
 
@@ -80,9 +81,11 @@ final class BeakServerDefaults {
   /// Pass the arguments you want to change; everything else comes from the
   /// resolved defaults. Each one is documented on [BeakServer.new]:
   /// [middleware] and [routes] extend the generated API, [corsOrigin] names
-  /// the origin browsers may call from, [preparePlan] adds transactional
-  /// business rules and [graphOnly] closes the per-record routes that could
-  /// bypass them, [outbox] schedules effect delivery while the host serves,
+  /// the origin browsers may call from, [options] carries everything that
+  /// shapes graph commits (hooks, write bindings, tree rules, closed routes;
+  /// see [BeakCommitOptions]), [preparePlan] adds transactional business
+  /// rules and [graphOnly] closes the per-record routes that could bypass
+  /// them (both shorthands for fields of [options], and they win), [outbox] schedules effect delivery while the host serves,
   /// and [generateId] and [transformRunner] replace the id mint and the image
   /// pipeline.
   ///
@@ -109,6 +112,7 @@ final class BeakServerDefaults {
     BeakRequestLogger? onRequest,
     BeakUnexpectedErrorListener? onUnexpectedError,
     BeakBootWarningListener? onWarning,
+    BeakCommitOptions options = const BeakCommitOptions(),
     BeakSavePlanPreparer? preparePlan,
     BeakSavePlanFinalizer? finalizePlan,
     List<BeakModel> graphOnly = const [],
@@ -131,6 +135,7 @@ final class BeakServerDefaults {
     onRequest: onRequest,
     onUnexpectedError: onUnexpectedError,
     onWarning: onWarning,
+    options: options,
     preparePlan: preparePlan,
     finalizePlan: finalizePlan,
     graphOnly: graphOnly,
@@ -380,7 +385,10 @@ final class BeakServeHost {
       environment: Worm.environment,
       now: _now,
       adapterFactory: () async {
-        final adapter = adapterFromUrl(config.databaseUrl);
+        final adapter = adapterFromUrl(
+          config.databaseUrl,
+          poolSize: config.databasePoolSize,
+        );
         await adapter.connect();
         return adapter;
       },

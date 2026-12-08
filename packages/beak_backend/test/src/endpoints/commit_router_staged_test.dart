@@ -169,7 +169,7 @@ void main() {
       );
       expect(
         result.outcomes.map((outcome) => outcome.error?.code),
-        contains('authentication'),
+        contains(BeakErrorCode.authentication),
       );
       expect(source.rowsOf('notes'), isEmpty);
     },
@@ -192,7 +192,7 @@ void main() {
     expect(result.complete, isFalse);
     expect(result.outcomes.first.status, BeakWriteOutcome.applied);
     expect(result.outcomes.last.status, BeakWriteOutcome.unapplied);
-    expect(result.outcomes.last.error?.code, 'validation');
+    expect(result.outcomes.last.error?.code, BeakErrorCode.validation);
     expect(source.rowsOf('notes'), hasLength(1));
   });
 

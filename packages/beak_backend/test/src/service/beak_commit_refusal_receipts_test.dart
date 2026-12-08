@@ -148,8 +148,11 @@ void main() {
 
         expect(result.complete, isFalse);
         expect(result.hasUnknown, isFalse);
-        expect(result.outcomes.single.reason, 'rejected');
-        expect(result.outcomes.single.error?.code, 'authentication');
+        expect(result.outcomes.single.reason, BeakOperationReason.rejected);
+        expect(
+          result.outcomes.single.error?.code,
+          BeakErrorCode.authentication,
+        );
       }
 
       expect(await receiptCount(), 0);
@@ -160,7 +163,7 @@ void main() {
         const _DenyAll(),
       ).commit(_note('signed-in'), principal: const BeakPrincipal(id: 'sam'));
 
-      expect(result.outcomes.single.error?.code, 'authorization');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.authorization);
       expect(await receiptCount(), 0);
     });
 
@@ -187,7 +190,7 @@ void main() {
       final replay = await service.commit(invalid);
 
       expect(first.complete, isFalse);
-      expect(first.outcomes.single.error?.code, 'validation');
+      expect(first.outcomes.single.error?.code, BeakErrorCode.validation);
       expect(replay.toJson(), first.toJson());
       expect(await receiptCount(), 1);
     });
@@ -267,7 +270,7 @@ void main() {
 
       final result = await service.commit(_note('refused'));
 
-      expect(result.outcomes.single.error?.code, 'authentication');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.authentication);
       expect(
         () => service.recover('refused'),
         throwsA(isA<BeakNotFoundException>()),
@@ -295,7 +298,7 @@ void main() {
 
       expect(result.mode, BeakSaveMode.staged);
       expect(result.hasUnknown, isFalse);
-      expect(result.outcomes.single.error?.code, 'authentication');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.authentication);
       expect(
         await inner.count(
           const AggregateDescriptor.count(
@@ -345,9 +348,9 @@ void main() {
         final first = await service.commit(plan);
         final replay = await service.commit(plan);
 
-        expect(first.outcomes.single.error?.code, 'validation');
+        expect(first.outcomes.single.error?.code, BeakErrorCode.validation);
         expect(replay.outcomes.single.status, BeakWriteOutcome.unapplied);
-        expect(replay.outcomes.single.error?.code, 'validation');
+        expect(replay.outcomes.single.error?.code, BeakErrorCode.validation);
         expect(
           await inner.count(
             const AggregateDescriptor.count(

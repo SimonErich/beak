@@ -43,12 +43,18 @@ final class BeakQueryAuthorizer {
       BeakFieldAccess(registry: registry, policy: policy, principal: principal);
 
   /// Authorizes filters, search paths, and every eager-loaded relationship.
+  ///
+  /// A filter or sort on a field the principal may not read is refused. A
+  /// search is different: it names the columns a screen searches, so a
+  /// column the principal may not read is left out of it and the term is
+  /// matched against the rest. Only a search over nothing readable is
+  /// refused.
   BeakQuerySpec authorizeQuery(BeakQuerySpec spec) {
     final model = _rootModel(spec.table);
     for (final sort in spec.sorts) {
       _requireOwnColumn(model, sort.columnKey, 'Sort key');
     }
-    final search = spec.search;
+    final search = _readableSearch(model, spec.search);
     final predicates = <BeakFilter>[
       if (spec.filter != null) _filter(model, spec.filter!, const {}, 0),
       if (scopeFor(model) case final BeakFilter scope) scope,
@@ -56,16 +62,49 @@ final class BeakQueryAuthorizer {
           case final BeakFilter searchFilter)
         _filter(model, searchFilter, const {}, 0),
     ];
-    return BeakQuerySpec(
-      table: spec.table,
-      filter: BeakFilter.allOf(predicates),
-      sorts: spec.sorts,
-      relationLoads: [
-        for (final load in spec.relationLoads) _load(model, load, 0),
-      ],
-      pagination: _boundedPagination(spec.pagination),
-      withTrashed: spec.withTrashed,
-    );
+    return spec
+        .replacingSearch(null)
+        .replacingFilter(BeakFilter.allOf(predicates))
+        .copyWith(
+          relationLoads: [
+            for (final load in spec.relationLoads) _load(model, load, 0),
+          ],
+          pagination: _boundedPagination(spec.pagination),
+        );
+  }
+
+  /// [search] without the columns the principal may not read, or [search]
+  /// unchanged when none of them is readable, so that authorizing it refuses
+  /// the request instead of searching nothing.
+  BeakSearch? _readableSearch(BeakModel model, BeakSearch? search) {
+    if (search == null) return null;
+    final readable = [
+      for (final path in search.columnKeys)
+        if (_canSearch(model, path)) path,
+    ];
+    return readable.isEmpty ? search : BeakSearch(search.term, readable);
+  }
+
+  /// Whether the principal may read every step of [path] from [model]. A
+  /// step the model does not have counts as readable, so the search filter
+  /// reports it as the mistake it is.
+  bool _canSearch(BeakModel model, String path) {
+    final parts = path.split('.');
+    var owner = model;
+    for (final part in parts.take(parts.length - 1)) {
+      final relation = owner.relationshipByKey(part);
+      final related = relation == null
+          ? null
+          : registry.byTable(relation.relatedTable);
+      if (relation == null || related == null) return true;
+      if (!policy.canView(principal, related) ||
+          !_fields.canReadRelation(owner, relation)) {
+        return false;
+      }
+      owner = related;
+    }
+    final column = owner.columnByKey(parts.last);
+    return column == null || _fields.canReadColumn(owner, column);
   }
 
   /// Applies identical authorization to aggregate predicates.

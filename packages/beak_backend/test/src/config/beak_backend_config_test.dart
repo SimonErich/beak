@@ -29,6 +29,45 @@ void main() {
       expect(config.host, '0.0.0.0');
     });
 
+    test('reads DATABASE_POOL_SIZE, defaulting to ten connections', () {
+      expect(
+        BeakBackendConfig.fromEnv(
+          environment: {'DATABASE_URL': databaseUrl},
+        ).databasePoolSize,
+        10,
+      );
+      expect(
+        BeakBackendConfig.fromEnv(
+          environment: {
+            'DATABASE_URL': databaseUrl,
+            'DATABASE_POOL_SIZE': '25',
+          },
+        ).databasePoolSize,
+        25,
+      );
+    });
+
+    test('rejects a DATABASE_POOL_SIZE that is not a positive count', () {
+      for (final raw in ['0', '-1', 'ten', '1001']) {
+        expect(
+          () => BeakBackendConfig.fromEnv(
+            environment: {
+              'DATABASE_URL': databaseUrl,
+              'DATABASE_POOL_SIZE': raw,
+            },
+          ),
+          throwsA(
+            isA<BeakConfigurationException>().having(
+              (error) => error.message,
+              'message',
+              contains('DATABASE_POOL_SIZE'),
+            ),
+          ),
+          reason: raw,
+        );
+      }
+    });
+
     test('falls back to a SQLite file when DATABASE_URL is absent', () {
       // The first `beak dev` must need no Docker, no credentials and no .env:
       // requiring a database to see anything at all loses more first-time

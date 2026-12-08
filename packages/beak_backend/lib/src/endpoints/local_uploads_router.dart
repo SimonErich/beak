@@ -6,6 +6,8 @@ import 'package:mime/mime.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
+import '../common/path_segment.dart';
+
 /// Serves the files [driver] wrote, under the path of its public base URL.
 ///
 /// The local-disk driver hands out URLs like
@@ -48,17 +50,7 @@ Router beakLocalUploadsRouter(BeakLocalDiskStorageDriver driver) {
 Map<String, String> _containment(String mimeType) => {
   'x-content-type-options': 'nosniff',
   'content-security-policy': "default-src 'none'; sandbox",
-  if (_activeTypes.contains(mimeType)) 'content-disposition': 'attachment',
-};
-
-const Set<String> _activeTypes = {
-  'text/html',
-  'application/xhtml+xml',
-  'image/svg+xml',
-  'text/xml',
-  'application/xml',
-  'text/javascript',
-  'application/javascript',
+  if (BeakActiveContent.isActive(mimeType)) 'content-disposition': 'attachment',
 };
 
 /// The storage key a request path names, or null when it names none.
@@ -68,12 +60,13 @@ const Set<String> _activeTypes = {
 /// then held to the rules every key obeys (no `..`, no backslash, no control
 /// character: a NUL byte would end the file name at the operating system).
 String? _storedName(String key) {
+  final String? decoded = decodePathSegment(key);
+  if (decoded == null) {
+    return null;
+  }
   try {
-    final String decoded = Uri.decodeComponent(key);
     BeakStorageKeys.validate(decoded);
     return decoded;
-  } on FormatException {
-    return null;
   } on BeakStorageException {
     return null;
   }

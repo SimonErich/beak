@@ -57,6 +57,20 @@ final class _BlockedMedia extends _OwnedMedia implements BeakUploadReadPolicy {
   ) => false;
 }
 
+final class _UpdateOnlyMedia extends BeakAllowAllPolicy {
+  const _UpdateOnlyMedia();
+  @override
+  bool canCreate(BeakPrincipal? principal, BeakModel model) => false;
+}
+
+final class _ReadOnlyMedia extends BeakAllowAllPolicy {
+  const _ReadOnlyMedia();
+  @override
+  bool canCreate(BeakPrincipal? principal, BeakModel model) => false;
+  @override
+  bool canUpdate(BeakPrincipal? principal, BeakModel model, Object id) => false;
+}
+
 final class _TenantGuard implements BeakAuthGuard {
   const _TenantGuard();
   @override
@@ -301,7 +315,116 @@ void main() {
     });
   });
 
+  group('upload access', () {
+    Handler gated(BeakPolicy policy) => const Pipeline()
+        .addMiddleware(beakErrorMappingMiddleware())
+        .addHandler(
+          beakApiRouter(
+            registry: registry,
+            dataSource: dataSource,
+            storage: storage,
+            policy: policy,
+          ),
+        );
+
+    test('a principal who may only update a record may upload', () async {
+      final response = await gated(const _UpdateOnlyMedia())(
+        multipartRequest(
+          '/api/notes/avatar/upload',
+          bytes: pngBytes(width: 4, height: 4),
+        ),
+      );
+      expect(response.statusCode, 201);
+    });
+
+    test(
+      'an anonymous caller who may neither create nor update is refused',
+      () async {
+        final response = await gated(const _ReadOnlyMedia())(
+          multipartRequest(
+            '/api/notes/avatar/upload',
+            bytes: pngBytes(width: 4, height: 4),
+          ),
+        );
+        expect(response.statusCode, 401);
+      },
+    );
+  });
+
   group('DELETE /api/{table}/{columnKey}/upload', () {
+    test('a scoped principal may not remove a file a row outside its scope '
+        'references, trashed rows included', () async {
+      final files = <BeakStoredFile>[];
+      for (var i = 0; i < 4; i++) {
+        files.add(
+          await uploads.handle(
+            table: 'notes',
+            columnKey: 'avatar',
+            upload: BeakUpload(
+              filename: 'picture.png',
+              mimeType: 'image/png',
+              bytes: pngBytes(width: 4, height: 4),
+            ),
+          ),
+        );
+      }
+      await dataSource.create(
+        'notes',
+        BeakRecord.fromRow({
+          'id': 'mine',
+          'title': 'Mine',
+          'author_id': 'one',
+          'avatar': files[0].key,
+        }),
+      );
+      await dataSource.create(
+        'notes',
+        BeakRecord.fromRow({
+          'id': 'theirs',
+          'title': 'Theirs',
+          'author_id': 'two',
+          'avatar': files[1].key,
+        }),
+      );
+      await dataSource.create(
+        'notes',
+        BeakRecord.fromRow({
+          'id': 'gone',
+          'title': 'Gone',
+          'author_id': 'two',
+          'avatar': files[2].key,
+        }),
+      );
+      await dataSource.delete('notes', 'gone');
+      final scoped = const Pipeline()
+          .addMiddleware(beakErrorMappingMiddleware())
+          .addMiddleware(beakAuthMiddleware(guard: const _TenantGuard()))
+          .addHandler(
+            beakApiRouter(
+              registry: registry,
+              dataSource: dataSource,
+              storage: storage,
+              policy: const _OwnedMedia(),
+            ),
+          );
+      Future<int> remove(BeakStoredFile file) async => (await scoped(
+        Request(
+          'DELETE',
+          Uri.parse('http://localhost/api/notes/avatar/upload'),
+          headers: {'tenant': 'one'},
+          body: jsonEncode({'key': file.key}),
+        ),
+      )).statusCode;
+
+      expect(await remove(files[1]), 403);
+      expect(await remove(files[2]), 403);
+      expect(await storage.exists(files[1].key), isTrue);
+      expect(await storage.exists(files[2].key), isTrue);
+      expect(await remove(files[0]), 204);
+      expect(await remove(files[3]), 204);
+      expect(await storage.exists(files[3].key), isFalse);
+    });
+
     test('removes a stored key and 404s a second delete', () async {
       final uploaded = await handler(
         multipartRequest(

@@ -4,8 +4,9 @@ import 'dart:convert';
 import 'package:beak_core/beak_core.dart';
 import 'package:worm/worm.dart';
 
+import '../common/beak_canonical_json.dart';
+import '../common/beak_unexpected_error_listener.dart';
 import '../common/uuid_v4.dart';
-import '../server/middleware/error_mapping_middleware.dart';
 
 /// Durable effects committed with a graph and delivered after its transaction.
 final class BeakOutboxMigration extends Migration {
@@ -160,7 +161,7 @@ abstract final class BeakOutbox {
         'Outbox identity and kind are required.',
       );
     }
-    final json = jsonEncode(_canonical(payload.toJson()));
+    final json = beakCanonicalJson(payload.toJson());
     final existing = await transaction.selectOne(
       QueryDescriptor(
         table: table.table,
@@ -183,7 +184,7 @@ abstract final class BeakOutbox {
           table.idColumn: key,
           table.kindColumn: kind,
           table.payloadColumn: json,
-          table.statusColumn: 'pending',
+          table.statusColumn: _OutboxStatus.pending.name,
           table.attemptColumn: 0,
           table.availableAtColumn: 0,
           table.leaseColumn: '',
@@ -232,12 +233,13 @@ abstract final class BeakOutbox {
     final int cutoff =
         (now ?? DateTime.now)().millisecondsSinceEpoch -
         olderThan.inMilliseconds;
+    final status = StringField(table.statusColumn);
     final settled = includeFailed
-        ? StringField(table.statusColumn)
-              .eq('delivered')
-              .or(StringField(table.statusColumn).eq('failed'))
+        ? status
+              .eq(_OutboxStatus.delivered.name)
+              .or(status.eq(_OutboxStatus.failed.name))
               .group()
-        : StringField(table.statusColumn).eq('delivered');
+        : status.eq(_OutboxStatus.delivered.name);
     return adapter.delete(
       DeleteDescriptor(
         table: table.table,
@@ -247,14 +249,6 @@ abstract final class BeakOutbox {
       ),
     );
   }
-
-  static Object? _canonical(Object? value) => switch (value) {
-    final Map<String, Object?> map => {
-      for (final key in map.keys.toList()..sort()) key: _canonical(map[key]),
-    },
-    final List<Object?> list => list.map(_canonical).toList(),
-    _ => value,
-  };
 }
 
 /// Bounded, lease-protected delivery with persisted retries and terminal failure.
@@ -328,8 +322,10 @@ final class BeakOutboxWorker {
           // Grouped: SQL binds AND tighter than OR, so an ungrouped `OR`
           // would make every pending entry due on every scan.
           where: StringField(table.statusColumn)
-              .eq('pending')
-              .or(StringField(table.statusColumn).eq('running'))
+              .eq(_OutboxStatus.pending.name)
+              .or(
+                StringField(table.statusColumn).eq(_OutboxStatus.running.name),
+              )
               .group()
               .and(ComparableField<int>(table.availableAtColumn).lte(now)),
           limit: limit,
@@ -344,7 +340,8 @@ final class BeakOutboxWorker {
           await _setAside(row);
           continue;
         }
-        if (pending.status == 'running' && pending.attempt >= maxAttempts) {
+        if (pending.status == _OutboxStatus.running &&
+            pending.attempt >= maxAttempts) {
           // The last attempt was claimed and never reported: the process died
           // or hung inside it. Running it again would let a poison message
           // take the worker down for ever.
@@ -359,7 +356,7 @@ final class BeakOutboxWorker {
             table: table.table,
             where: StringField(table.idColumn)
                 .eq(pending.key)
-                .and(StringField(table.statusColumn).eq(pending.status))
+                .and(StringField(table.statusColumn).eq(pending.status.name))
                 .and(StringField(table.leaseColumn).eq(pending.lease))
                 .and(
                   ComparableField<int>(
@@ -367,7 +364,7 @@ final class BeakOutboxWorker {
                   ).eq(pending.availableAtInMilliseconds),
                 ),
             values: {
-              table.statusColumn: 'running',
+              table.statusColumn: _OutboxStatus.running.name,
               table.leaseColumn: lease,
               table.attemptColumn: attempt,
               table.availableAtColumn: now + leaseDuration.inMilliseconds,
@@ -402,7 +399,7 @@ final class BeakOutboxWorker {
               table: table.table,
               where: owned,
               values: {
-                table.statusColumn: 'delivered',
+                table.statusColumn: _OutboxStatus.delivered.name,
                 table.lastErrorColumn: '',
               },
             ),
@@ -416,15 +413,15 @@ final class BeakOutboxWorker {
               where: owned,
               values: {
                 table.statusColumn: attempt >= maxAttempts
-                    ? 'failed'
-                    : 'pending',
+                    ? _OutboxStatus.failed.name
+                    : _OutboxStatus.pending.name,
                 table.availableAtColumn:
                     _now().millisecondsSinceEpoch +
                     retryDelay.inMilliseconds * attempt,
                 table.lastErrorColumn: switch (error) {
-                  BeakException() => error.code,
-                  TimeoutException() => 'timeout',
-                  _ => 'providerFailure',
+                  BeakException() => error.code.wireName,
+                  TimeoutException() => _OutboxFailure.timeout.name,
+                  _ => _OutboxFailure.providerFailure.name,
                 },
               },
             ),
@@ -452,11 +449,11 @@ final class BeakOutboxWorker {
       table: table.table,
       where: StringField(table.idColumn)
           .eq(pending.key)
-          .and(StringField(table.statusColumn).eq('running'))
+          .and(StringField(table.statusColumn).eq(_OutboxStatus.running.name))
           .and(StringField(table.leaseColumn).eq(pending.lease)),
       values: {
-        table.statusColumn: 'failed',
-        table.lastErrorColumn: 'leaseExpired',
+        table.statusColumn: _OutboxStatus.failed.name,
+        table.lastErrorColumn: _OutboxFailure.leaseExpired.name,
       },
     ),
   );
@@ -470,8 +467,8 @@ final class BeakOutboxWorker {
           table: table.table,
           where: StringField(table.idColumn).eq(key),
           values: {
-            table.statusColumn: 'failed',
-            table.lastErrorColumn: 'malformedRow',
+            table.statusColumn: _OutboxStatus.failed.name,
+            table.lastErrorColumn: _OutboxFailure.malformedRow.name,
           },
         ),
       );
@@ -661,6 +658,38 @@ final class BeakOutboxLoop {
   }
 }
 
+/// Where an outbox row is in its delivery, stored as its [Enum.name].
+enum _OutboxStatus {
+  /// Waiting for its due time.
+  pending,
+
+  /// Claimed by a worker until its lease ends.
+  running,
+
+  /// Acknowledged by its provider.
+  delivered,
+
+  /// Out of attempts, or set aside; an operator's to-do.
+  failed,
+}
+
+/// The category an outbox row keeps as its last error, stored as its
+/// [Enum.name], for a failure that is not a [BeakException] (that stores its
+/// error code's wire name).
+enum _OutboxFailure {
+  /// The provider did not answer within the lease.
+  timeout,
+
+  /// The provider threw.
+  providerFailure,
+
+  /// The last attempt was claimed and never reported.
+  leaseExpired,
+
+  /// A claim column is missing or mistyped.
+  malformedRow,
+}
+
 /// One queued row, decoded from the columns a claim compares.
 final class _PendingEffect {
   const _PendingEffect({
@@ -682,7 +711,7 @@ final class _PendingEffect {
     row[table.idColumn],
     row[table.kindColumn],
     row[table.payloadColumn],
-    row[table.statusColumn],
+    _OutboxStatus.values.asNameMap()[row[table.statusColumn]],
     row[table.leaseColumn],
     row[table.attemptColumn],
     row[table.availableAtColumn],
@@ -691,7 +720,7 @@ final class _PendingEffect {
       final String key,
       final String kind,
       final String payload,
-      final String status,
+      final _OutboxStatus status,
       final String lease,
       final num attempt,
       final num availableAt,
@@ -711,7 +740,7 @@ final class _PendingEffect {
   final String key;
   final String kind;
   final String payload;
-  final String status;
+  final _OutboxStatus status;
   final String lease;
   final int attempt;
   final int availableAtInMilliseconds;

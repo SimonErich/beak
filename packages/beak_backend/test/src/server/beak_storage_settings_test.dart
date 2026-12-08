@@ -107,6 +107,75 @@ void main() {
       expect((config! as BeakFtpConfig).port, 2121);
     });
 
+    test('reads the operation timeouts of s3 and ftp in seconds', () {
+      final s3 = BeakStorageSettings.fromEnv(const {
+        'BEAK_STORAGE_DRIVER': 's3',
+        'BEAK_S3_ENDPOINT': 'http://localhost:29000',
+        'BEAK_S3_BUCKET': 'b',
+        'BEAK_S3_ACCESS_KEY': 'a',
+        'BEAK_S3_SECRET_KEY': 's',
+        'BEAK_S3_REGION': 'us-east-1',
+        'BEAK_S3_OPERATION_TIMEOUT_SECONDS': '45',
+      });
+      final ftp = BeakStorageSettings.fromEnv(const {
+        'BEAK_STORAGE_DRIVER': 'ftp',
+        'BEAK_FTP_HOST': 'ftp.example.com',
+        'BEAK_FTP_USER': 'beak',
+        'BEAK_FTP_PASSWORD': 'secret',
+        'BEAK_FTP_BASE_DIR': '/uploads',
+        'BEAK_FTP_PUBLIC_BASE_URL': 'https://cdn.example.com',
+        'BEAK_FTP_OPERATION_TIMEOUT_SECONDS': '12',
+      });
+      expect(
+        (s3! as BeakS3Config).operationTimeout,
+        const Duration(seconds: 45),
+      );
+      expect(
+        (ftp! as BeakFtpConfig).operationTimeout,
+        const Duration(seconds: 12),
+      );
+    });
+
+    test('leaves the operation timeout unset when the variable is empty', () {
+      final ftp = BeakStorageSettings.fromEnv(const {
+        'BEAK_STORAGE_DRIVER': 'ftp',
+        'BEAK_FTP_HOST': 'ftp.example.com',
+        'BEAK_FTP_USER': 'beak',
+        'BEAK_FTP_PASSWORD': 'secret',
+        'BEAK_FTP_BASE_DIR': '/uploads',
+        'BEAK_FTP_PUBLIC_BASE_URL': 'https://cdn.example.com',
+        'BEAK_FTP_OPERATION_TIMEOUT_SECONDS': '',
+      });
+      expect((ftp! as BeakFtpConfig).operationTimeout, isNull);
+    });
+
+    test(
+      'an operation timeout that is not a positive number stops the boot',
+      () {
+        for (final String value in ['abc', '0', '-3', '1.5']) {
+          expect(
+            () => BeakStorageSettings.fromEnv({
+              'BEAK_STORAGE_DRIVER': 's3',
+              'BEAK_S3_ENDPOINT': 'http://localhost:29000',
+              'BEAK_S3_BUCKET': 'b',
+              'BEAK_S3_ACCESS_KEY': 'a',
+              'BEAK_S3_SECRET_KEY': 's',
+              'BEAK_S3_REGION': 'us-east-1',
+              'BEAK_S3_OPERATION_TIMEOUT_SECONDS': value,
+            }),
+            throwsA(
+              isA<BeakConfigurationException>().having(
+                (e) => e.message,
+                'message',
+                contains('BEAK_S3_OPERATION_TIMEOUT_SECONDS'),
+              ),
+            ),
+            reason: value,
+          );
+        }
+      },
+    );
+
     test('builds a local-disk config', () {
       final config = BeakStorageSettings.fromEnv(const {
         'BEAK_STORAGE_DRIVER': 'local',

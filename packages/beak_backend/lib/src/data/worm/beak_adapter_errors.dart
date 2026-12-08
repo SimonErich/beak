@@ -1,7 +1,7 @@
 import 'package:beak_core/beak_core.dart';
 import 'package:worm/worm.dart';
 
-import '../data/worm/beak_record_keys.dart';
+import 'beak_record_keys.dart';
 
 /// The refusal a database's own refusal stands for, or `null` when [error] is
 /// something else.
@@ -9,9 +9,9 @@ import '../data/worm/beak_record_keys.dart';
 /// A constraint the database enforces (a unique index, a foreign key, a `NOT
 /// NULL` or `CHECK`, a value that does not fit its column) says no before it
 /// writes anything, so the write is a definite rejection the caller can act on
-/// and not an unknown outcome. [WormDataSource] does the same for the writes it
-/// makes; this is for the SQL a graph commit writes itself, a version
-/// precondition. [removing] tells a foreign key that still holds rows from one
+/// and not an unknown outcome. [WormDataSource] answers every write it makes
+/// through this, and a graph commit the failures that reach it from a write.
+/// [removing] tells a foreign key that still holds rows from one
 /// that points nowhere. The message never repeats the driver's, which names
 /// tables, columns and constraints, and a field is named only when it is one
 /// [model] carries.

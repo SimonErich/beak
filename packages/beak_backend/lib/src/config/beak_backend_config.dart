@@ -88,6 +88,7 @@ final class BeakBackendConfig {
     required this.databaseUrl,
     this.port = defaultPort,
     this.host = defaultHost,
+    this.databasePoolSize = defaultDatabasePoolSize,
   });
   // --8<-- [end:BeakBackendConfig]
 
@@ -102,7 +103,8 @@ final class BeakBackendConfig {
   /// [Platform.environment]).
   ///
   /// `DATABASE_URL` defaults to [defaultDatabaseUrl]; `PORT` (1–65535, default
-  /// [defaultPort]) and `HOST` (non-empty, default [defaultHost]) are
+  /// [defaultPort]), `HOST` (non-empty, default [defaultHost]) and
+  /// `DATABASE_POOL_SIZE` (1–1000, default [defaultDatabasePoolSize]) are
   /// optional. Throws a [BeakConfigurationException] on anything malformed.
   factory BeakBackendConfig.fromEnv({Map<String, String>? environment}) {
     final env = environment ?? Platform.environment;
@@ -128,7 +130,16 @@ final class BeakBackendConfig {
     if (host.isEmpty) {
       throw const BeakConfigurationException('HOST must not be empty.');
     }
-    return BeakBackendConfig(databaseUrl: databaseUrl, port: port, host: host);
+    final rawPoolSize = env['DATABASE_POOL_SIZE'];
+    final int databasePoolSize = rawPoolSize == null
+        ? defaultDatabasePoolSize
+        : _parsePoolSize(rawPoolSize);
+    return BeakBackendConfig(
+      databaseUrl: databaseUrl,
+      port: port,
+      host: host,
+      databasePoolSize: databasePoolSize,
+    );
   }
 
   /// The port the server listens on when `PORT` is unset.
@@ -136,6 +147,14 @@ final class BeakBackendConfig {
 
   /// The interface the server binds when `HOST` is unset.
   static const String defaultHost = '0.0.0.0';
+
+  /// The most database connections a Postgres pool opens when
+  /// `DATABASE_POOL_SIZE` is unset.
+  static const int defaultDatabasePoolSize = 10;
+
+  /// The most connections the Postgres pool opens. A SQLite database uses
+  /// one connection and ignores it.
+  final int databasePoolSize;
 
   /// The database connection URL (credentials included — see [toString]).
   final Uri databaseUrl;
@@ -174,8 +193,18 @@ final class BeakBackendConfig {
     return port;
   }
 
+  static int _parsePoolSize(String raw) {
+    final int? size = int.tryParse(raw);
+    if (size == null || size < 1 || size > 1000) {
+      throw BeakConfigurationException(
+        'DATABASE_POOL_SIZE must be an integer between 1 and 1000, got "$raw".',
+      );
+    }
+    return size;
+  }
+
   @override
   String toString() =>
       'BeakBackendConfig(databaseUrl: ${databaseUrl.replace(userInfo: '')}, '
-      'port: $port, host: $host)';
+      'port: $port, host: $host, databasePoolSize: $databasePoolSize)';
 }

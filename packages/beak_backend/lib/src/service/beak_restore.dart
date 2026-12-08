@@ -1,6 +1,6 @@
 import 'package:beak_core/beak_core.dart';
 
-import 'beak_revision_timestamp.dart';
+import '../common/beak_revision_timestamp.dart';
 
 /// Brings back the soft-deleted row that creating [prepared] would duplicate.
 ///

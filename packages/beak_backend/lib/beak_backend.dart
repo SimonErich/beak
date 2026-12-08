@@ -9,6 +9,13 @@
 library;
 
 export 'src/auth/auth_router.dart';
+export 'src/auth/password_hash.dart'
+    show
+        BeakPasswordVerdict,
+        defaultBeakPasswordIterations,
+        hashBeakPassword,
+        hashBeakPasswordInBackground,
+        verifyBeakPassword;
 export 'src/auth/beak_auth_guard.dart';
 export 'src/auth/beak_policies.dart';
 export 'src/auth/beak_policy.dart' hide beakRowScope;
@@ -16,8 +23,9 @@ export 'src/auth/beak_action_policy.dart';
 export 'src/auth/beak_field_policy.dart';
 export 'src/auth/beak_query_authorizer.dart';
 export 'src/auth/beak_row_scope.dart';
-export 'src/auth/beak_tree_rule.dart';
 export 'src/auth/token_session_store.dart';
+export 'src/common/beak_unexpected_error_listener.dart'
+    show BeakUnexpectedErrorListener;
 export 'src/config/beak_backend_config.dart';
 export 'src/config/env_loader.dart';
 export 'src/data/worm/beak_baseline_migration.dart';
@@ -26,6 +34,7 @@ export 'src/data/worm/worm_bootstrap.dart'
     show adapterFromUrl, initializeBeakDatabase;
 export 'src/data/worm/worm_data_source.dart';
 export 'src/endpoints/beak_resource_router.dart' show beakApiRouter;
+export 'src/server/beak_commit_options.dart';
 export 'src/server/beak_serve_host.dart';
 export 'src/server/beak_server.dart';
 export 'src/server/beak_storage_settings.dart';
@@ -35,12 +44,14 @@ export 'src/server/middleware/cors_middleware.dart';
 export 'src/server/middleware/error_mapping_middleware.dart';
 export 'src/server/middleware/json_middleware.dart';
 export 'src/server/middleware/request_log_middleware.dart';
-export 'src/service/beak_graph_commit_service.dart';
+export 'src/service/commit/beak_graph_commit_service.dart';
+export 'src/service/beak_commit_receipts_created_at_migration.dart';
 export 'src/service/beak_commit_receipts_migration.dart';
 export 'src/service/beak_framework_tables.dart';
 export 'src/service/beak_outbox.dart';
-export 'src/service/beak_revision_timestamp.dart' show beakRevisionTimestamp;
+export 'src/common/beak_revision_timestamp.dart' show beakRevisionTimestamp;
 export 'src/service/beak_restore.dart' show beakRestoreSoftDeleted;
+export 'src/service/commit/beak_tree_rule.dart';
 export 'src/writes/beak_write_bindings.dart';
 export 'src/writes/beak_write_handler.dart';
 

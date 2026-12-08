@@ -92,7 +92,7 @@ void main() {
     final result = await service.commit(_createMine(), principal: principal);
 
     expect(result.complete, isFalse);
-    expect(result.outcomes.first.error?.code, 'not_found');
+    expect(result.outcomes.first.error?.code, BeakErrorCode.notFound);
     expect(
       (await source.query(const BeakQuerySpec(table: 'notes'))).total,
       2,

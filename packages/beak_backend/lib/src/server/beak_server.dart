@@ -7,9 +7,11 @@ import 'package:shelf/shelf_io.dart' as shelf_io;
 import '../auth/auth_router.dart';
 import '../auth/beak_auth_guard.dart';
 import '../auth/beak_policy.dart';
+import '../common/beak_unexpected_error_listener.dart';
 import '../config/beak_backend_config.dart';
 import '../endpoints/beak_resource_router.dart';
-import '../service/beak_graph_commit_service.dart';
+import '../service/commit/beak_graph_commit_service.dart';
+import 'beak_commit_options.dart';
 import '../service/beak_outbox.dart';
 import 'middleware/auth_middleware.dart';
 import 'middleware/cors_middleware.dart';
@@ -77,8 +79,12 @@ final class BeakServer {
   /// [signedUrlLifetime] is how long the links the upload endpoint resolves
   /// stay valid on storage drivers that sign them (default: one hour).
   ///
+  /// [options] shapes graph commits as one value: hooks, write bindings, tree
+  /// rules, closed routes and framework tables (see [BeakCommitOptions]).
   /// [preparePlan] and [finalizePlan] add transactional business rules to
-  /// graph commits; [graphOnly] restricts those models to that write path.
+  /// graph commits and [graphOnly] restricts those models to that write path;
+  /// they are shorthands for the same fields of [options] and win when both
+  /// are given.
   /// [now] and [generateId] are the clock and the id mint behind every write
   /// (defaults: [DateTime.now] and a v4 uuid). [outbox] is the delivery
   /// schedule `BeakServeHost.serve` runs while this server listens.
@@ -106,6 +112,7 @@ final class BeakServer {
     BeakRequestLogger? onRequest,
     BeakUnexpectedErrorListener? onUnexpectedError,
     BeakBootWarningListener? onWarning,
+    BeakCommitOptions options = const BeakCommitOptions(),
     BeakSavePlanPreparer? preparePlan,
     BeakSavePlanFinalizer? finalizePlan,
     List<BeakModel> graphOnly = const [],
@@ -129,6 +136,7 @@ final class BeakServer {
                maxPerPage: maxPerPage,
                now: now,
                generateId: generateId,
+               options: options,
                preparePlan: preparePlan,
                finalizePlan: finalizePlan,
                graphOnly: graphOnly,

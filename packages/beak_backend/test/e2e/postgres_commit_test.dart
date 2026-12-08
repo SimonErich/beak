@@ -162,6 +162,7 @@ void main() {
       await first.executeSchema(descriptor);
     }
     await const BeakCommitReceiptsMigration().up(first);
+    await const BeakCommitReceiptsCreatedAtMigration().up(first);
     registry = createApiRegistry()..register(const _Tag());
     await first.insert(
       const InsertDescriptor(
@@ -245,7 +246,7 @@ void main() {
     ]);
 
     expect(results[0].complete, isFalse);
-    expect(results[0].outcomes.single.error?.code, 'validation');
+    expect(results[0].outcomes.single.error?.code, BeakErrorCode.validation);
     expect(results[1].toJson(), results[0].toJson());
     expect(await count('notes'), before);
   });
@@ -269,7 +270,7 @@ void main() {
     ).commit(_createNote('denied'));
 
     expect(result.complete, isFalse);
-    expect(result.outcomes.first.error?.code, 'authentication');
+    expect(result.outcomes.first.error?.code, BeakErrorCode.authentication);
     expect(await count(BeakCommitReceiptsMigration.table), before);
   });
 
@@ -295,7 +296,7 @@ void main() {
       final result = await serviceOn(first).commit(plan);
       final replay = await serviceOn(second).commit(plan);
 
-      expect(result.outcomes.single.error?.code, 'validation');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.validation);
       expect(replay.toJson(), result.toJson());
       expect(await count('notes'), notes);
       expect(await count(BeakCommitReceiptsMigration.table), receipts + 1);
@@ -329,7 +330,7 @@ void main() {
     );
 
     expect(result.complete, isFalse);
-    expect(result.outcomes.single.error?.code, 'authorization');
+    expect(result.outcomes.single.error?.code, BeakErrorCode.authorization);
     final row = await first.selectOne(
       QueryDescriptor(
         table: 'notes',
@@ -362,7 +363,7 @@ void main() {
       expect(result.complete, isFalse);
       expect(result.hasUnknown, isFalse);
       expect(result.outcomes.map((outcome) => outcome.error?.code).nonNulls, [
-        'conflict',
+        BeakErrorCode.conflict,
       ]);
       expect(await count('tags'), 0);
       expect((await serviceOn(second).commit(plan)).toJson(), result.toJson());

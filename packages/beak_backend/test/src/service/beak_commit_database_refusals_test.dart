@@ -125,8 +125,8 @@ void main() {
 
       final outcome = result.outcomes.single;
       expect(outcome.status, BeakWriteOutcome.unapplied);
-      expect(outcome.reason, 'rejected');
-      expect(outcome.error?.code, 'conflict');
+      expect(outcome.reason, BeakOperationReason.rejected);
+      expect(outcome.error?.code, BeakErrorCode.conflict);
       expect(outcome.error?.message, isNot(contains(secret)));
     });
 
@@ -138,7 +138,7 @@ void main() {
 
       final outcome = result.outcomes.single;
       expect(outcome.status, BeakWriteOutcome.unapplied);
-      expect(outcome.error?.code, 'validation');
+      expect(outcome.error?.code, BeakErrorCode.validation);
       expect(outcome.error?.fieldErrors.keys, ['title']);
       expect(outcome.error?.message, isNot(contains(secret)));
     });
@@ -153,8 +153,8 @@ void main() {
 
       final outcome = result.outcomes.single;
       expect(outcome.status, BeakWriteOutcome.unapplied);
-      expect(outcome.reason, 'rejected');
-      expect(outcome.error?.code, 'validation');
+      expect(outcome.reason, BeakOperationReason.rejected);
+      expect(outcome.error?.code, BeakErrorCode.validation);
       expect(outcome.error?.fieldErrors.keys, ['title']);
       expect(outcome.error?.message, isNot(contains(secret)));
     });
@@ -169,7 +169,7 @@ void main() {
         _plan(BeakSaveOperationKind.update, expectedUpdatedAt: _stamp),
       );
 
-      expect(result.outcomes.single.error?.code, 'validation');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.validation);
       expect(result.outcomes.single.error?.fieldErrors, isEmpty);
       expect(result.outcomes.single.error?.message, isNot(contains(secret)));
     });
@@ -186,7 +186,7 @@ void main() {
 
       final outcome = result.outcomes.single;
       expect(outcome.status, BeakWriteOutcome.unapplied);
-      expect(outcome.error?.code, 'validation');
+      expect(outcome.error?.code, BeakErrorCode.validation);
       expect(outcome.error?.fieldErrors.keys, ['author_id']);
       expect(outcome.error?.message, isNot(contains(secret)));
     });
@@ -203,7 +203,7 @@ void main() {
 
       final outcome = result.outcomes.single;
       expect(outcome.status, BeakWriteOutcome.unapplied);
-      expect(outcome.error?.code, 'conflict');
+      expect(outcome.error?.code, BeakErrorCode.conflict);
       expect(outcome.error?.message, isNot(contains(secret)));
     });
 
@@ -217,7 +217,7 @@ void main() {
         _plan(BeakSaveOperationKind.update, expectedUpdatedAt: _stamp),
       );
 
-      expect(result.outcomes.single.error?.code, 'conflict');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.conflict);
       expect(result.outcomes.single.error?.message, isNot(contains(secret)));
     });
   });
@@ -231,7 +231,7 @@ void main() {
       );
 
       final outcome = result.outcomes.single;
-      expect(outcome.error?.code, 'unknown');
+      expect(outcome.error?.code, isNull);
       expect(outcome.error?.message, isNot(contains(secret)));
     },
   );

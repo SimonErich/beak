@@ -29,7 +29,9 @@ abstract interface class TokenSessionStore {
 /// Sessions vanish on restart — fine for local development and tests, but a
 /// production deployment behind more than one instance wants a shared,
 /// persistent [TokenSessionStore]. `sessionFor` treats an expired session as
-/// unknown and evicts it lazily.
+/// unknown and evicts it, and every [createSession] sweeps the sessions that
+/// expired meanwhile, so tokens that are never presented again do not pile up
+/// for the life of the process.
 ///
 /// ```dart
 /// final store = InMemoryTokenSessionStore(sessionTtl: Duration(hours: 8));
@@ -63,13 +65,20 @@ final class InMemoryTokenSessionStore implements TokenSessionStore {
 
   @override
   Future<String> createSession(BeakPrincipal principal) async {
+    final DateTime now = _now();
+    _sessionsByToken.removeWhere(
+      (_, session) => !now.isBefore(session.expiresAt),
+    );
     final String token = _generateToken();
     _sessionsByToken[token] = _Session(
       principal: principal,
-      expiresAt: _now().add(sessionTtl),
+      expiresAt: now.add(sessionTtl),
     );
     return token;
   }
+
+  /// How many sessions the store holds, expired ones not yet swept included.
+  int get sessionCount => _sessionsByToken.length;
 
   @override
   Future<BeakPrincipal?> sessionFor(String token) async {

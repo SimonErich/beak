@@ -197,7 +197,7 @@ void main() {
           create('bad-$key', extra: {key: value}),
         );
         expect(rejected.complete, isFalse);
-        expect(rejected.outcomes.single.error?.code, 'validation');
+        expect(rejected.outcomes.single.error?.code, BeakErrorCode.validation);
       }
     },
   );

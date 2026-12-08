@@ -70,6 +70,7 @@ void main() {
       const [],
     );
     await const BeakCommitReceiptsMigration().up(sqlite);
+    await const BeakCommitReceiptsCreatedAtMigration().up(sqlite);
     final registry = BeakModelRegistry()
       ..register(const _ShelfModel())
       ..register(const _BookModel());

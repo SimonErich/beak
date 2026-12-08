@@ -6,17 +6,19 @@ import 'package:shelf_router/shelf_router.dart';
 
 import '../auth/auth_router.dart';
 import '../auth/beak_capability_policy.dart';
-import '../auth/beak_tree_rule.dart';
 import '../auth/beak_policy.dart';
+import '../common/beak_unexpected_error_listener.dart';
 import '../data/worm/worm_data_source.dart';
 import '../export/csv_export_service.dart';
 import '../export/export_router.dart';
-import '../server/middleware/error_mapping_middleware.dart';
+import '../server/beak_commit_options.dart';
 import '../service/beak_framework_tables.dart';
 import '../service/beak_resource_service.dart';
-import '../service/beak_graph_commit_service.dart';
+import '../service/commit/beak_graph_commit_service.dart';
+import '../service/commit/beak_tree_rule.dart';
 import '../uploads/upload_router.dart';
 import '../uploads/upload_service.dart';
+import '../writes/beak_write_bindings.dart';
 import 'crud_handlers.dart';
 import 'commit_router.dart';
 import 'health_router.dart';
@@ -105,6 +107,15 @@ Router beakResourceRouter(
 /// operations; every model it names must be registered, and it needs no
 /// [preparePlan] when the direct routes are all you want closed.
 ///
+/// [options] carries everything that shapes graph commits as one value (see
+/// [BeakCommitOptions]): the hooks, the write bindings, the tree rules, the
+/// closed routes and the framework tables. [preparePlan], [finalizePlan],
+/// [executeOperation], [trees], [mapException], [graphOnly], [commitReceipts]
+/// and [maxStagedReceipts] are shorthands for its fields and win when both
+/// are given. `options.writes` is validated against [registry] and persists
+/// each operation through the handler its model names; it excludes an
+/// [executeOperation].
+///
 /// [commitReceipts] maps the graph-commit receipts onto a table (default:
 /// Beak's own `_beak_commit_receipts`), for a host whose migrations Beak does
 /// not own.
@@ -115,7 +126,8 @@ Router beakResourceRouter(
 /// its receipts kept in memory ([maxStagedReceipts] of them, default 1024).
 ///
 /// [onUnexpectedError] receives the failures the readiness probe swallows, so
-/// `/readyz` can answer with a generic detail instead of the raw error.
+/// `/readyz` can answer with a generic detail instead of the raw error, and
+/// those a graph commit records in a receipt instead of throwing.
 ///
 /// `BeakServer` composes this with the full middleware stack, and a project
 /// normally reaches it through the generated host. Call it directly to embed
@@ -139,6 +151,7 @@ Router beakResourceRouter(
 Handler beakApiRouter({
   required BeakModelRegistry registry,
   required BeakDataSource dataSource,
+  BeakCommitOptions options = const BeakCommitOptions(),
   BeakPolicy policy = const BeakAllowAllPolicy(),
   BeakAuthSessions? auth,
   BeakStorageDriver? storage,
@@ -152,7 +165,7 @@ Handler beakApiRouter({
   List<BeakTreeRule> trees = const [],
   BeakException? Function(Object error, StackTrace stackTrace)? mapException,
   List<BeakModel> graphOnly = const [],
-  BeakCommitReceiptTable commitReceipts = BeakCommitReceiptTable.beak,
+  BeakCommitReceiptTable? commitReceipts,
   int? maxStagedReceipts,
   int maxPerPage = BeakPagination.maxPerPage,
   BeakUnexpectedErrorListener? onUnexpectedError,
@@ -160,13 +173,30 @@ Handler beakApiRouter({
   // Whatever [policy] says, an operation a model's capabilities leave out is
   // refused: every route below consults this one wrapper.
   final BeakPolicy enforced = BeakCapabilityPolicy.enforcing(policy);
+  final BeakCommitOptions commit = options.copyWith(
+    preparePlan: preparePlan,
+    finalizePlan: finalizePlan,
+    executeOperation: executeOperation,
+    trees: trees.isEmpty ? null : trees,
+    mapException: mapException,
+    graphOnly: graphOnly.isEmpty ? null : graphOnly,
+    tables: commitReceipts == null
+        ? null
+        : BeakFrameworkTables(
+            receipts: commitReceipts,
+            outbox: options.tables.outbox,
+          ),
+    maxStagedReceipts: maxStagedReceipts,
+  );
+  final BeakSaveOperationExecutor? execute = _executorOf(commit, registry);
   // --8<-- [start:graphOnlyGuards]
   final graphOnlyTables = {
-    for (final model in graphOnly) registry.byTableOrThrow(model.table).table,
+    for (final model in commit.graphOnly)
+      registry.byTableOrThrow(model.table).table,
   };
-  if ((preparePlan != null ||
-          finalizePlan != null ||
-          executeOperation != null) &&
+  if ((commit.preparePlan != null ||
+          commit.finalizePlan != null ||
+          execute != null) &&
       dataSource is! WormDataSource) {
     throw const BeakConfigurationException(
       'Graph preparation requires a Worm data source.',
@@ -183,8 +213,7 @@ Handler beakApiRouter({
     if (!protectedOwners.add(model.table)) return;
     constrainedTables.add(model.table);
     for (final relation in model.relationships) {
-      if (relation is BeakHasMany && relation.owned ||
-          relation is BeakHasOne && relation.owned) {
+      if (relation case BeakChildRelationship(owned: true)) {
         protectOwned(registry.byTableOrThrow(relation.relatedTable));
       }
     }
@@ -196,9 +225,13 @@ Handler beakApiRouter({
   void protect(BeakModel model, List<BeakRelationLoad> loads) {
     constrainedTables.add(model.table);
     for (final load in loads) {
-      final relation = model.relationships
-          .where((item) => item.key == load.relationKey)
-          .first;
+      final relation = model.relationshipByKey(load.relationKey);
+      if (relation == null) {
+        throw BeakConfigurationException(
+          'Model "${model.table}" loads the relationship '
+          '"${load.relationKey}", which it does not declare.',
+        );
+      }
       protect(registry.byTableOrThrow(relation.relatedTable), load.nested);
     }
   }
@@ -248,14 +281,16 @@ Handler beakApiRouter({
       registry: registry,
       source: dataSource,
       policy: enforced,
-      preparePlan: preparePlan,
-      finalizePlan: finalizePlan,
-      executeOperation: executeOperation,
-      trees: trees,
-      mapException: mapException,
-      receipts: commitReceipts,
+      preparePlan: commit.preparePlan,
+      finalizePlan: commit.finalizePlan,
+      executeOperation: execute,
+      trees: commit.trees,
+      mapException: commit.mapException,
+      onUnexpectedError: onUnexpectedError,
+      receipts: commit.tables.receipts,
       maxStagedReceipts:
-          maxStagedReceipts ?? BeakGraphCommitService.defaultMaxStagedReceipts,
+          commit.maxStagedReceipts ??
+          BeakGraphCommitService.defaultMaxStagedReceipts,
       now: now,
       generateId: generateId,
     ),
@@ -304,4 +339,26 @@ Handler beakApiRouter({
     router.mount('/api/${model.table}', resourceRouter.call);
   }
   return router.call;
+}
+
+/// The executor [options] asks for: its own, or one that runs each operation
+/// through the handler `options.writes` binds to the operation's model.
+///
+/// Throws a [BeakConfigurationException] when both are set, or when the
+/// bindings cannot serve [registry].
+BeakSaveOperationExecutor? _executorOf(
+  BeakCommitOptions options,
+  BeakModelRegistry registry,
+) {
+  final BeakWriteBindings<Enum>? writes = options.writes;
+  if (writes == null) return options.executeOperation;
+  if (options.executeOperation != null) {
+    throw const BeakConfigurationException(
+      'Pass either writes or executeOperation, not both: writes already '
+      'builds the executor.',
+    );
+  }
+  writes.validate(registry);
+  return (BeakSaveOperationContext context) =>
+      writes.handlerForModel(context.model).run(context);
 }

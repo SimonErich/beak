@@ -164,7 +164,7 @@ void main() {
     ).commit(_renameAuthor('rename-back', 'ada', 'Ada'), principal: sam);
 
     expect(result.complete, isFalse);
-    expect(result.outcomes.single.error?.code, 'validation');
+    expect(result.outcomes.single.error?.code, BeakErrorCode.validation);
     expect((await source.getOne('authors', 'ada'))?['name']?.raw, 'Zed');
   });
 }

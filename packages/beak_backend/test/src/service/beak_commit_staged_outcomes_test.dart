@@ -64,8 +64,8 @@ void main() {
       expect(result.mode, BeakSaveMode.staged);
       expect(result.hasUnknown, isFalse);
       expect(result.outcomes.single.status, BeakWriteOutcome.unapplied);
-      expect(result.outcomes.single.reason, 'rejected');
-      expect(result.outcomes.single.error?.code, 'validation');
+      expect(result.outcomes.single.reason, BeakOperationReason.rejected);
+      expect(result.outcomes.single.error?.code, BeakErrorCode.validation);
       expect(result.outcomes.single.error?.fieldErrors['name'], [
         'This value is already in use.',
       ]);
@@ -132,7 +132,7 @@ void main() {
       result.outcomes.map((outcome) => outcome.status),
       everyElement(BeakWriteOutcome.unapplied),
     );
-    expect(result.outcomes.first.error?.code, 'configuration');
+    expect(result.outcomes.first.error?.code, BeakErrorCode.configuration);
     expect(source.rowsOf('tags'), isEmpty);
   });
 }

@@ -280,7 +280,10 @@ void main() {
         );
         expect(result.complete, isFalse);
         expect(result.outcomes.single.status, BeakWriteOutcome.unapplied);
-        expect(result.outcomes.single.error?.code, 'authentication');
+        expect(
+          result.outcomes.single.error?.code,
+          BeakErrorCode.authentication,
+        );
       }
     },
   );

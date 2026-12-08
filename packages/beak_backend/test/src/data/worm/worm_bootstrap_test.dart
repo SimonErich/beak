@@ -33,6 +33,33 @@ void main() {
         Uri.parse('postgres://u:p@h/db?sslmode=require'),
       );
       expect(config.useSsl, isTrue);
+      expect(config.verifyCertificate, isFalse);
+    });
+
+    test('reads every libpq sslmode, verifying the certificate when asked', () {
+      ConnectionConfig of(String mode) => postgresConnectionConfig(
+        Uri.parse('postgres://u:p@h/db?sslmode=$mode'),
+      );
+      for (final mode in ['disable', 'allow']) {
+        expect(of(mode).useSsl, isFalse, reason: mode);
+      }
+      for (final mode in ['prefer', 'require']) {
+        expect(of(mode).useSsl, isTrue, reason: mode);
+        expect(of(mode).verifyCertificate, isFalse, reason: mode);
+      }
+      for (final mode in ['verify-ca', 'verify-full']) {
+        expect(of(mode).useSsl, isTrue, reason: mode);
+        expect(of(mode).verifyCertificate, isTrue, reason: mode);
+      }
+    });
+
+    test('refuses an unknown sslmode instead of dropping TLS', () {
+      expect(
+        () => postgresConnectionConfig(
+          Uri.parse('postgres://u:p@h/db?sslmode=verifyfull'),
+        ),
+        throwsA(isA<BeakConfigurationException>()),
+      );
     });
 
     test('applies the pool size', () {

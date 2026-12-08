@@ -408,16 +408,16 @@ void main() {
         (BeakNotFoundException('missing'), 404),
         (BeakAuthorizationException('forbidden'), 403),
         (BeakConflictException('duplicate'), 409),
-        (BeakConfigurationException('broken setup'), 500),
         (BeakPayloadTooLargeException('too big'), 413),
         (BeakTransportException('bad gateway'), 502),
       ];
       for (final (exception, expectedStatus) in cases) {
         final response = await throwing(exception)(_get('products'));
-        expect(response.statusCode, expectedStatus, reason: exception.code);
+        final String code = exception.code.wireName;
+        expect(response.statusCode, expectedStatus, reason: code);
         final body = _bodyJson(await response.readAsString());
-        expect(body['code'], exception.code, reason: exception.code);
-        expect(body['message'], exception.message, reason: exception.code);
+        expect(body['code'], code, reason: code);
+        expect(body['message'], exception.message, reason: code);
         expect(body.containsKey('fieldErrors'), isFalse);
       }
     });
@@ -444,6 +444,30 @@ void main() {
       expect(body['code'], 'internal');
       expect(body['message'], 'Internal server error.');
       expect(reported.single, isA<BeakInternalException>());
+    });
+
+    test('answers a configuration failure with a generic message and '
+        'reports its detail', () async {
+      final reported = <Object>[];
+      final handler = const Pipeline()
+          .addMiddleware(
+            beakErrorMappingMiddleware(
+              onUnexpectedError: (error, stackTrace) => reported.add(error),
+            ),
+          )
+          .addHandler(
+            (request) => throw const BeakConfigurationException(
+              'Scoped upload reads require a data source.',
+            ),
+          );
+
+      final response = await handler(_get('products'));
+
+      expect(response.statusCode, 500);
+      final body = _bodyJson(await response.readAsString());
+      expect(body['code'], 'configuration');
+      expect(body['message'], 'Server configuration error.');
+      expect(reported.single, isA<BeakConfigurationException>());
     });
 
     test('includes the request id in error bodies when present', () async {

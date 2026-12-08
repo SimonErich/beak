@@ -55,13 +55,14 @@ final class BeakUploadHandlers {
   static const String fileFieldName = 'file';
 
   /// `POST /<columnKey>/upload` — stores a validated upload (allowed for
-  /// principals that may create records of this model).
+  /// principals that may create or update records of this model: replacing a
+  /// file is an update).
   // --8<-- [start:upload]
   Future<Response> upload(Request request, String columnKey) async {
     final column = _uploadColumn(columnKey);
     _fields(request).requireWrite(model, [column.key]);
     enforcePolicyDecision(
-      allowed: policy.canCreate(beakPrincipal(request), model),
+      allowed: _mayWriteFiles(beakPrincipal(request)),
       principal: beakPrincipal(request),
       action: 'upload to',
       model: model,
@@ -106,18 +107,9 @@ final class BeakUploadHandlers {
         model: model,
       );
     }
-    final authorizer = BeakQueryAuthorizer(
-      registry: service.registry,
-      policy: policy,
-      principal: beakPrincipal(request),
-    );
+    final authorizer = _authorizerFor(request);
     if (authorizer.scopeFor(model) != null) {
-      final source = dataSource;
-      if (source == null) {
-        throw const BeakConfigurationException(
-          'Scoped upload reads require a data source.',
-        );
-      }
+      final source = _scopedSource('reads');
       final rows = await source.query(
         authorizer.authorizeQuery(
           model.query(
@@ -164,8 +156,67 @@ final class BeakUploadHandlers {
       action: 'delete uploads of',
       model: model,
     );
+    await _requireNoRowOutsideScope(request, column, key);
     await service.remove(model.table, column.key, key);
     return Response(204);
+  }
+
+  /// Whether [principal] may create records of the model or update them: an
+  /// update replaces a file as much as a create stores one. A policy that
+  /// decides per record is asked about the id no record has, as the
+  /// capability checks do, so it answers for the model.
+  bool _mayWriteFiles(BeakPrincipal? principal) =>
+      policy.canCreate(principal, model) ||
+      policy.canUpdate(
+        principal,
+        model,
+        model.primaryKey is BeakIntColumn ? 0 : '',
+      );
+
+  BeakQueryAuthorizer _authorizerFor(Request request) => BeakQueryAuthorizer(
+    registry: service.registry,
+    policy: policy,
+    principal: beakPrincipal(request),
+  );
+
+  BeakDataSource _scopedSource(String what) =>
+      dataSource ??
+      (throw BeakConfigurationException(
+        'Scoped upload $what require a data source.',
+      ));
+
+  /// Refuses removal of [key] when a row outside the principal's row scope
+  /// references it, trashed rows included. A key no row references (a fresh
+  /// upload being discarded) or one only in-scope rows reference passes.
+  Future<void> _requireNoRowOutsideScope(
+    Request request,
+    BeakUploadColumn column,
+    String key,
+  ) async {
+    final authorizer = _authorizerFor(request);
+    if (authorizer.scopeFor(model) == null) {
+      return;
+    }
+    final source = _scopedSource('removals');
+    final referencing = BeakAggregateSpec.count(
+      table: model.table,
+      filter: BeakFieldFilter(
+        column: column,
+        operator: BeakOperator.eq,
+        value: BeakStringValue(key),
+      ),
+      withTrashed: true,
+    );
+    final num all = await source.aggregate(referencing);
+    final num visible = await source.aggregate(
+      authorizer.authorizeAggregate(referencing),
+    );
+    if (all > visible) {
+      throw BeakAuthorizationException(
+        'Principal "${beakPrincipal(request)?.id}" may not delete an upload '
+        'a record outside its scope references.',
+      );
+    }
   }
 
   BeakFieldAccess _fields(Request request) => BeakFieldAccess(

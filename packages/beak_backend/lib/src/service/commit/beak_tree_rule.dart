@@ -1,6 +1,6 @@
 import 'package:beak_core/beak_core.dart';
 
-import '../data/worm/worm_data_source.dart';
+import '../../data/worm/worm_data_source.dart';
 
 /// One small tree a save must keep a tree: a parent link, its children, and
 /// the structural rules the graph has to satisfy.
@@ -49,8 +49,7 @@ final class BeakTreeRule {
         'A tree rule needs a belongs-to parent field (got "${parent.key}").',
       );
     }
-    final relationship = children.relation;
-    if (relationship is! BeakHasMany && relationship is! BeakHasOne) {
+    if (children.relation is! BeakChildRelationship) {
       throw BeakConfigurationException(
         'A tree rule needs a has-many or has-one children field (got '
         '"${children.key}").',
@@ -117,31 +116,16 @@ final class BeakTreeRule {
     };
   });
 
-  /// Validates [plan] against this tree, locking its rows first when it
-  /// changes the structure.
+  /// Validates [plan] against this tree, without taking row locks.
   ///
-  /// Throws a [BeakConflictException] for a delete blocked by children or
-  /// references, and a [BeakValidationException] on the parent or sibling
-  /// field for a cycle, an over-deep move or a repeated sibling value.
-  Future<void> apply(
-    BeakSavePlan plan,
-    WormDataSource source,
-    BeakModelRegistry registry,
-    BeakPrincipal? principal,
-  ) async {
-    if (lockRows) await source.lockRows(model);
-    await validate(plan, source, registry, principal);
-  }
-
-  /// Validates [plan] without taking the row locks first.
-  ///
-  /// [applyBeakTreeRules] uses this after locking every changing tree in table
-  /// order.
+  /// [applyBeakTreeRules] locks every changing tree in table order first and
+  /// then calls this. Throws a [BeakConflictException] for a delete blocked by
+  /// children or references, and a [BeakValidationException] on the parent or
+  /// sibling field for a cycle, an over-deep move or a repeated sibling value.
   Future<void> validate(
     BeakSavePlan plan,
     WormDataSource source,
     BeakModelRegistry registry,
-    BeakPrincipal? principal,
   ) async {
     final graph = await BeakCandidateGraph.open(
       plan: plan,
@@ -281,7 +265,6 @@ Future<BeakSavePlan> applyBeakTreeRules(
   BeakSavePlan plan,
   WormDataSource source,
   BeakModelRegistry registry,
-  BeakPrincipal? principal,
 ) async {
   if (rules.isEmpty) return plan;
   final touching = [
@@ -296,7 +279,7 @@ Future<BeakSavePlan> applyBeakTreeRules(
     if (rule.lockRows) await source.lockRows(rule.model);
   }
   for (final rule in touching) {
-    await rule.validate(plan, source, registry, principal);
+    await rule.validate(plan, source, registry);
   }
   return plan;
 }

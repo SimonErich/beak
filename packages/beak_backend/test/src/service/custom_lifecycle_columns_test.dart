@@ -388,6 +388,6 @@ void main() {
       ),
     );
     expect(stale.complete, isFalse);
-    expect(stale.outcomes.single.error?.code, 'conflict');
+    expect(stale.outcomes.single.error?.code, BeakErrorCode.conflict);
   });
 }

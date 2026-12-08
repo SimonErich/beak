@@ -4,7 +4,7 @@ import 'package:beak_core/beak_core.dart';
 
 import '../common/uuid_v4.dart';
 import 'beak_restore.dart';
-import 'beak_revision_timestamp.dart';
+import '../common/beak_revision_timestamp.dart';
 import 'beak_scope_match.dart';
 import 'validation_service.dart';
 
@@ -161,15 +161,7 @@ final class BeakResourceService {
   static BeakQuerySpec _scopedQuery(BeakQuerySpec spec, BeakFilter? scope) =>
       scope == null
       ? spec
-      : BeakQuerySpec(
-          table: spec.table,
-          filter: _intersect(spec.filter, scope),
-          sorts: spec.sorts,
-          search: spec.search,
-          relationLoads: spec.relationLoads,
-          pagination: spec.pagination,
-          withTrashed: spec.withTrashed,
-        );
+      : spec.replacingFilter(_intersect(spec.filter, scope));
 
   /// [left] and [right] as one filter, dropping either when it is absent.
   ///
@@ -210,10 +202,18 @@ final class BeakResourceService {
       ));
 
   /// The record with primary key [id] if [scope] admits it, else `null`.
-  Future<BeakRecord?> _findInScope(Object id, BeakFilter? scope) async {
-    if (scope == null) {
-      return dataSource.getOne(model.table, id);
-    }
+  Future<BeakRecord?> _findInScope(Object id, BeakFilter? scope) async =>
+      scope == null
+      ? dataSource.getOne(model.table, id)
+      : _scopedLookup(id, scope);
+
+  /// The record with primary key [id] that [scope] admits, read through the
+  /// trash when [withTrashed], or `null`.
+  Future<BeakRecord?> _scopedLookup(
+    Object id,
+    BeakFilter scope, {
+    bool withTrashed = false,
+  }) async {
     final page = await dataSource.query(
       BeakQuerySpec(
         table: model.table,
@@ -226,9 +226,10 @@ final class BeakResourceService {
           scope,
         ),
         pagination: const BeakPagination(perPage: 1),
+        withTrashed: withTrashed,
       ),
     );
-    return page.items.isEmpty ? null : page.items.first;
+    return page.items.firstOrNull;
   }
 
   /// Validates and stores [input], minting a uuid primary key (for
@@ -430,27 +431,10 @@ final class BeakResourceService {
     if (scope == null) {
       return null;
     }
-    final page = await dataSource.query(
-      BeakQuerySpec(
-        table: model.table,
-        filter: _intersect(
-          BeakFieldFilter.forKey(
-            model.primaryKey.key,
-            BeakOperator.eq,
-            BeakValue.of(id),
-          ),
-          scope,
-        ),
-        pagination: const BeakPagination(perPage: 1),
-        withTrashed: withTrashed,
-      ),
-    );
-    if (page.items.isEmpty) {
-      throw BeakNotFoundException(
-        'No record of "${model.table}" with id "$id".',
-      );
-    }
-    return page.items.first;
+    return await _scopedLookup(id, scope, withTrashed: withTrashed) ??
+        (throw BeakNotFoundException(
+          'No record of "${model.table}" with id "$id".',
+        ));
   }
 
   /// The records whose primary keys appear in [ids], in one query, narrowed
@@ -487,7 +471,7 @@ final class BeakResourceService {
     List<Object> relatedIds, {
     BeakFilter? scope,
   }) async {
-    _attachableRelation(relationKey);
+    toManyRelation(relationKey);
     await _requireInScope(id, scope);
     return dataSource.attach(model.table, id, relationKey, relatedIds);
   }
@@ -500,12 +484,17 @@ final class BeakResourceService {
     List<Object> relatedIds, {
     BeakFilter? scope,
   }) async {
-    _attachableRelation(relationKey);
+    toManyRelation(relationKey);
     await _requireInScope(id, scope);
     return dataSource.detach(model.table, id, relationKey, relatedIds);
   }
 
-  BeakRelationship _attachableRelation(String relationKey) {
+  /// The to-many relationship [relationKey] of the model: the kind attach and
+  /// detach work on.
+  ///
+  /// Throws a [BeakNotFoundException] for an unknown key and a
+  /// [BeakValidationException] for a relationship that is not to-many.
+  BeakRelationship toManyRelation(String relationKey) {
     final relationship = model.relationshipByKey(relationKey);
     if (relationship == null) {
       throw BeakNotFoundException(
@@ -519,6 +508,33 @@ final class BeakResourceService {
       );
     }
     return relationship;
+  }
+
+  /// Fails unless every id in [ids] names a record of [related] that [scope]
+  /// admits, checking the whole selection in one query so a request naming
+  /// many ids costs one read. Throws a [BeakNotFoundException] naming the
+  /// first id that is missing or outside [scope].
+  Future<void> requireReferences(
+    BeakModel related,
+    List<Object> ids, {
+    BeakFilter? scope,
+  }) async {
+    if (ids.isEmpty) return;
+    final found = await BeakResourceService(
+      related,
+      dataSource,
+    ).batchGet(ids, scope: scope);
+    final present = {
+      for (final record in found)
+        record[related.primaryKey.key]?.raw.toString(),
+    };
+    for (final id in ids) {
+      if (!present.contains(id.toString())) {
+        throw BeakNotFoundException(
+          'No record of "${related.table}" with id "$id".',
+        );
+      }
+    }
   }
 
   /// Applies declared enum defaults, generated identities and timestamps once.

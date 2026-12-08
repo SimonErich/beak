@@ -1,32 +1,13 @@
 import 'dart:convert';
 
 import 'package:beak_core/beak_core.dart';
-import 'package:crypto/crypto.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import '../server/middleware/auth_middleware.dart';
 import '../server/middleware/json_middleware.dart';
+import 'password_hash.dart';
 import 'token_session_store.dart';
-
-/// Hashes [password] with HMAC-SHA256 under [secret] — what
-/// [BeakUserAccount]s store instead of plaintext.
-///
-/// The same [secret] must be supplied to [BeakAuthSessions] so login can
-/// recompute and compare the hash. Keep it out of source (load it from the
-/// environment):
-///
-/// ```dart
-/// final account = BeakUserAccount(
-///   username: 'admin',
-///   passwordHash: hashBeakPassword('s3cret', secret: authSecret),
-///   principal: const BeakPrincipal(id: 'admin', roles: {'admin'}),
-/// );
-/// ```
-// --8<-- [start:hashBeakPassword]
-String hashBeakPassword(String password, {required String secret}) =>
-    Hmac(sha256, utf8.encode(secret)).convert(utf8.encode(password)).toString();
-// --8<-- [end:hashBeakPassword]
 
 /// One login-capable account: a username, the hash of its password, and the
 /// principal a successful login mints sessions for.
@@ -41,7 +22,7 @@ final class BeakUserAccount {
   /// The username presented at login.
   final String username;
 
-  /// HMAC-SHA256 hash of the password — never the plaintext.
+  /// Salted PBKDF2 hash of the password — never the plaintext.
   final String passwordHash;
 
   /// The identity sessions carry after a successful login.
@@ -75,6 +56,7 @@ final class BeakAuthSessions {
     required this.store,
     required this.users,
     required this.secret,
+    this.onPasswordRehash,
   });
 
   /// Where sessions live.
@@ -85,6 +67,16 @@ final class BeakAuthSessions {
 
   /// The secret behind [hashBeakPassword].
   final String secret;
+
+  /// Called after a successful login whose stored hash is a legacy unsalted
+  /// one, or older than the current iteration default, with a fresh hash of
+  /// the password the user just presented. Persist it where the account's
+  /// hash lives; the sign-in does not wait on a failure here being fixed, but
+  /// it does fail with it. Accounts are configuration, so a host that keeps
+  /// them in code gets the call and may ignore it, and the old hash keeps
+  /// working.
+  final Future<void> Function(BeakUserAccount account, String passwordHash)?
+  onPasswordRehash;
 }
 // --8<-- [end:BeakAuthSessions]
 
@@ -133,34 +125,27 @@ final class BeakAuthHandlers {
     final String username = _requireString(body, 'username');
     final String password = _requireString(body, 'password');
     final account = _accountsByUsername[username];
-    // The hash is computed and compared in constant time whether or not the
-    // username exists, so neither the time a login takes nor where the
-    // comparison stops tells a caller which usernames are real.
-    final String presented = hashBeakPassword(
+    // A derivation is paid whether or not the username exists, and the
+    // comparison runs in constant time, so neither the time a login takes nor
+    // where the comparison stops tells a caller which usernames are real.
+    final BeakPasswordVerdict verdict = await verifyBeakPassword(
       password,
+      account?.passwordHash,
       secret: sessions.secret,
     );
-    final bool matches = _sameText(account?.passwordHash ?? '', presented);
-    if (account == null || !matches) {
+    if (account == null || verdict == BeakPasswordVerdict.invalid) {
       throw const BeakAuthenticationException('Invalid username or password.');
+    }
+    if (verdict == BeakPasswordVerdict.validNeedsRehash) {
+      await sessions.onPasswordRehash?.call(
+        account,
+        await hashBeakPasswordInBackground(password, secret: sessions.secret),
+      );
     }
     final String token = await sessions.store.createSession(account.principal);
     return Response.ok(
       jsonEncode({'token': token, 'principal': account.principal.toJson()}),
     );
-  }
-
-  /// Whether [a] and [b] are equal, in time that depends on the longer length
-  /// only.
-  static bool _sameText(String a, String b) {
-    int difference = a.length ^ b.length;
-    final int length = a.length > b.length ? a.length : b.length;
-    for (var i = 0; i < length; i += 1) {
-      final int left = i < a.length ? a.codeUnitAt(i) : 0;
-      final int right = i < b.length ? b.codeUnitAt(i) : 0;
-      difference |= left ^ right;
-    }
-    return difference == 0;
   }
 
   /// `POST /logout` — revokes the presented Bearer token.

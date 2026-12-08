@@ -84,22 +84,28 @@ final class CsvExportService {
         'Export formatting must target selected fields with a valid scale.',
       );
     }
+    // Read access is per column, not per row: decide it once, here.
+    final Set<String>? readable = canRead == null
+        ? null
+        : {
+            for (final column in model.columns)
+              if (canRead(column)) column.key,
+          };
     final visibleColumns = selected
-        .where((column) => canRead?.call(column) ?? true)
+        .where((column) => readable?.contains(column.key) ?? true)
         .toList();
     final BeakQuerySpec ordered = _orderedByKey(spec, model);
     final firstPage = await dataSource.query(
       ordered.paginate(page: 1, perPage: pageSizeInRows),
     );
     return _stream(
-      model,
       ordered,
       firstPage,
       columns: visibleColumns,
       formats: formats,
       formatting: formatting,
       raw: raw,
-      canRead: canRead,
+      readable: readable,
     );
   }
 
@@ -115,26 +121,17 @@ final class CsvExportService {
     if (spec.sorts.any((BeakSort sort) => sort.columnKey == key)) {
       return spec;
     }
-    return BeakQuerySpec(
-      table: spec.table,
-      filter: spec.filter,
-      sorts: [...spec.sorts, BeakSort(key)],
-      search: spec.search,
-      relationLoads: spec.relationLoads,
-      pagination: spec.pagination,
-      withTrashed: spec.withTrashed,
-    );
+    return spec.copyWith(sorts: [...spec.sorts, BeakSort(key)]);
   }
 
   Stream<List<int>> _stream(
-    BeakModel model,
     BeakQuerySpec spec,
     BeakPage<BeakRecord> firstPage, {
     required List<BeakColumn> columns,
     required Map<String, BeakExportFormat> formats,
     BeakFormatPolicy? formatting,
     required bool raw,
-    bool Function(BeakColumn column)? canRead,
+    required Set<String>? readable,
   }) async* {
     yield utf8.encode(_csvRow([for (final column in columns) column.label]));
 
@@ -142,14 +139,12 @@ final class CsvExportService {
     var result = firstPage;
     while (true) {
       for (final record in result.items) {
-        final visible = canRead == null
+        final visible = readable == null
             ? record
             : BeakRecord(
                 values: {
-                  for (final column in model.columns)
-                    if (canRead(column) &&
-                        record.values.containsKey(column.key))
-                      column.key: record.values[column.key]!,
+                  for (final MapEntry(:key, :value) in record.values.entries)
+                    if (readable.contains(key)) key: value,
                 },
               );
         yield utf8.encode(

@@ -43,6 +43,7 @@ void main() {
     await Directory('${sandbox.path}/root/photos').create(recursive: true);
     await File('${sandbox.path}/root/photos/a.png').writeAsString('png-bytes');
     await File('${sandbox.path}/root/photos/page.html').writeAsString('<b>x');
+    await File('${sandbox.path}/root/photos/run.ecma').writeAsString('1;');
     await File('${sandbox.path}/secret.txt').writeAsString('top-secret');
     await File(
       '${sandbox.path}/root-sibling.txt',
@@ -82,6 +83,11 @@ void main() {
 
   test('a missing file is a 404', () async {
     expect((await rawGet(server, '/uploads/photos/none.png')).status, 404);
+  });
+
+  test('a key whose escapes are not UTF-8 is refused, not a 500', () async {
+    // The HTTP server refuses the request line before the router runs.
+    expect((await rawGet(server, '/uploads/photos/%FF.png')).status, 400);
   });
 
   for (final String hostile in [
@@ -129,6 +135,12 @@ void main() {
       expect(answer.headers['content-disposition'], startsWith('attachment'));
     },
   );
+
+  test('an ECMAScript upload is downloaded, not run', () async {
+    final answer = await rawGet(server, '/uploads/photos/run.ecma');
+    expect(answer.headers['content-type'], 'application/ecmascript');
+    expect(answer.headers['content-disposition'], startsWith('attachment'));
+  });
 
   test('every served file is marked nosniff', () async {
     final answer = await rawGet(server, '/uploads/photos/a.png');

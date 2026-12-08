@@ -108,6 +108,25 @@ void main() {
   );
 
   test(
+    'read access is asked once per column, however many rows stream',
+    () async {
+      var asked = 0;
+      final csv = await CsvExportService(registry, dataSource).exportCsv(
+        'notes',
+        const BeakQuerySpec(table: 'notes'),
+        canRead: (column) {
+          asked++;
+          return true;
+        },
+      );
+      final rows = parseCsv(await utf8.decoder.bind(csv).join());
+
+      expect(rows.length, greaterThan(2));
+      expect(asked, registry.byTableOrThrow('notes').columns.length);
+    },
+  );
+
+  test(
     'export route validates and preserves the explicit scalar projection',
     () async {
       for (final columns in <Object>[
@@ -483,6 +502,24 @@ void main() {
       ),
     );
     expect(response.statusCode, 422);
+  });
+
+  test('export columns holding a non-name are a 422 naming them', () async {
+    final response = await handler(
+      Request(
+        'POST',
+        Uri.parse('http://localhost/api/notes/export'),
+        body: jsonEncode({
+          ...const BeakQuerySpec(table: 'notes').toJson(),
+          'columns': ['title', 7],
+        }),
+      ),
+    );
+    expect(response.statusCode, 422);
+    expect(
+      await response.readAsString(),
+      contains('Export columns must be a list of field names.'),
+    );
   });
 
   test('a first-page query failure maps through the error boundary', () async {

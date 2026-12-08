@@ -76,6 +76,20 @@ abstract final class BeakStorageSettings {
       return parsed;
     }
 
+    Duration? timeoutInSeconds(String key) {
+      final String? value = environment[key];
+      if (value == null || value.isEmpty) {
+        return null;
+      }
+      final int? parsed = int.tryParse(value);
+      if (parsed == null || parsed < 1) {
+        throw BeakConfigurationException(
+          '$key must be a whole number of seconds, 1 or more, got "$value".',
+        );
+      }
+      return Duration(seconds: parsed);
+    }
+
     switch (environment[driverKey]) {
       case 's3':
         return BeakS3Config(
@@ -89,6 +103,9 @@ abstract final class BeakStorageSettings {
             null || '' => null,
             _ => requireUri('BEAK_S3_PUBLIC_BASE_URL'),
           },
+          operationTimeout: timeoutInSeconds(
+            'BEAK_S3_OPERATION_TIMEOUT_SECONDS',
+          ),
         );
       case 'ftp':
         return BeakFtpConfig(
@@ -98,6 +115,9 @@ abstract final class BeakStorageSettings {
           baseDir: require('BEAK_FTP_BASE_DIR'),
           publicBaseUrl: requireUri('BEAK_FTP_PUBLIC_BASE_URL'),
           port: port('BEAK_FTP_PORT', fallback: 21),
+          operationTimeout: timeoutInSeconds(
+            'BEAK_FTP_OPERATION_TIMEOUT_SECONDS',
+          ),
         );
       case 'local':
         return BeakLocalDiskStorageConfig(

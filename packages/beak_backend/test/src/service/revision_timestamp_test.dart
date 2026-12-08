@@ -62,6 +62,7 @@ void main() {
       ),
     );
     await const BeakCommitReceiptsMigration().up(adapter);
+    await const BeakCommitReceiptsCreatedAtMigration().up(adapter);
     source = WormDataSource(registry, adapter: adapter);
     graph = BeakGraphCommitService(
       registry: registry,

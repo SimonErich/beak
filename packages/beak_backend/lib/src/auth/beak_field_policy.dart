@@ -185,8 +185,11 @@ final class BeakFieldAccess {
             foreignKey,
             _canRead,
           ),
-          BeakHasMany(:final foreignKey) || BeakHasOne(:final foreignKey) =>
-            _columnPasses(related, foreignKey, _canRead),
+          BeakChildRelationship(:final foreignKey) => _columnPasses(
+            related,
+            foreignKey,
+            _canRead,
+          ),
           _ => true,
         };
   }
@@ -351,8 +354,11 @@ final class BeakFieldAccess {
           foreignKey,
           test,
         ),
-        BeakHasMany(:final foreignKey) || BeakHasOne(:final foreignKey) =>
-          _columnInputPasses(_relatedModel(relation), foreignKey, test),
+        BeakChildRelationship(:final foreignKey) => _columnInputPasses(
+          _relatedModel(relation),
+          foreignKey,
+          test,
+        ),
         _ => true,
       };
 }

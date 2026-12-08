@@ -125,7 +125,7 @@ void main() {
 
     expect(result.complete, isFalse);
     expect(result.outcomes.single.status, BeakWriteOutcome.unapplied);
-    expect(result.outcomes.single.error?.code, 'validation');
+    expect(result.outcomes.single.error?.code, BeakErrorCode.validation);
     expect(result.outcomes.single.error?.fieldErrors.keys, ['name']);
     expect(await nameOf('blue'), 'blue');
   });

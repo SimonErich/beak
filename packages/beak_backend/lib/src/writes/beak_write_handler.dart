@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:beak_core/beak_core.dart';
 
-import '../service/beak_graph_commit_service.dart';
+import '../service/commit/beak_graph_commit_service.dart';
 
 /// Computes trusted scalar values a server stamps on a record it saves, or
 /// `null` for none.

@@ -989,7 +989,7 @@ void main() {
       );
       final result = BeakSaveResult.fromJson(await objectOf(response));
       expect(result.complete, isFalse);
-      expect(result.outcomes.single.error?.code, 'validation');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.validation);
       expect(result.outcomes.single.error?.fieldErrors.keys, ['rating']);
     });
 
@@ -1086,13 +1086,13 @@ void main() {
     test('an anonymous commit is refused as unauthenticated', () async {
       final result = await commit(create('anon'));
       expect(result.complete, isFalse);
-      expect(result.outcomes.single.error?.code, 'authentication');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.authentication);
     });
 
     test('a reader commit is refused as unauthorized', () async {
       final result = await commit(create('reader'), token: readerToken);
       expect(result.complete, isFalse);
-      expect(result.outcomes.single.error?.code, 'authorization');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.authorization);
     });
 
     test('an editor commits a row in their own scope', () async {
@@ -1106,7 +1106,7 @@ void main() {
         token: editorToken,
       );
       expect(result.complete, isFalse);
-      expect(result.outcomes.single.error?.code, 'authorization');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.authorization);
     });
 
     test('an update of a foreign row reports it missing', () async {
@@ -1115,7 +1115,7 @@ void main() {
         token: editorToken,
       );
       expect(result.complete, isFalse);
-      expect(result.outcomes.single.error?.code, 'not_found');
+      expect(result.outcomes.single.error?.code, BeakErrorCode.notFound);
     });
 
     test('a delete needs the delete access', () async {
@@ -1123,7 +1123,7 @@ void main() {
         change('editor-delete', BeakSaveOperationKind.delete, 'n1'),
         token: editorToken,
       );
-      expect(refused.outcomes.single.error?.code, 'authorization');
+      expect(refused.outcomes.single.error?.code, BeakErrorCode.authorization);
       final allowed = await commit(
         change('manager-delete', BeakSaveOperationKind.delete, 'n1'),
         token: managerToken,
@@ -1170,7 +1170,7 @@ void main() {
         );
         final result = await commit(plan, token: editorToken);
         expect(result.complete, isFalse);
-        expect(result.outcomes.single.error?.code, 'not_found');
+        expect(result.outcomes.single.error?.code, BeakErrorCode.notFound);
       },
     );
   });
@@ -1317,9 +1317,12 @@ void main() {
 
     test('a listed action is refused to anyone else', () async {
       final anonymous = await run('archive-anon', 'archive');
-      expect(anonymous.outcomes.single.error?.code, 'authentication');
+      expect(
+        anonymous.outcomes.single.error?.code,
+        BeakErrorCode.authentication,
+      );
       final reader = await run('archive-reader', 'archive', token: readerToken);
-      expect(reader.outcomes.single.error?.code, 'authorization');
+      expect(reader.outcomes.single.error?.code, BeakErrorCode.authorization);
     });
 
     test(
@@ -1327,7 +1330,7 @@ void main() {
       () async {
         final result = await run('restore', 'restore', token: managerToken);
         expect(result.complete, isFalse);
-        expect(result.outcomes.single.error?.code, 'authorization');
+        expect(result.outcomes.single.error?.code, BeakErrorCode.authorization);
       },
     );
 

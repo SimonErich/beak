@@ -13,12 +13,10 @@ import 'worm_record_model.dart';
 /// the registry alone, so a single code path serves every registered model.
 /// Filters become predicate trees, searches become case-insensitive OR
 /// groups, relation loads become batched eager-load paths, and soft-deleting
-/// models are scoped with worm's [SoftDeleteScope] (lifted by
-/// `withTrashed`).
+/// models are scoped with [BeakSoftDeleteScope] (lifted by `withTrashed`).
 ///
-/// It is the engine behind [WormDataSource]; you rarely construct it
-/// directly, but it is exported for tools that need to inspect the worm
-/// query a spec produces.
+/// It is the engine behind [WormDataSource] and internal to `beak_backend`:
+/// the package does not export it.
 ///
 /// ```dart
 /// final translator = WormQueryTranslator(registry);
@@ -375,8 +373,12 @@ final class WormQueryTranslator {
         foreignKey,
         ownerAlias,
       ),
-      BeakHasMany(:final foreignKey) || BeakHasOne(:final foreignKey) =>
-        correlate(foreignKey, alias, owner.primaryKey.key, ownerAlias),
+      BeakChildRelationship(:final foreignKey) => correlate(
+        foreignKey,
+        alias,
+        owner.primaryKey.key,
+        ownerAlias,
+      ),
       BeakBelongsToMany() => throw StateError(
         'Pivot relation already handled.',
       ),
@@ -568,8 +570,9 @@ final class WormQueryTranslator {
     return (row) => WormRecordModel.fromRow(table, primaryKeyColumn, row);
   }
 
-  /// The primary-key column of [table], `'id'` for unregistered tables —
-  /// the single pk-name lookup both the translator and the data source use.
+  /// The primary-key column of [table], the single pk-name lookup both the
+  /// translator and the data source use. A table the registry does not hold
+  /// is keyed by `id`.
   String primaryKeyKeyOf(String table) =>
       registry.byTable(table)?.primaryKey.key ?? 'id';
 }

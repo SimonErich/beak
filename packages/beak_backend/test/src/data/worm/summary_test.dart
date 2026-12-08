@@ -124,6 +124,19 @@ void main() {
     },
   );
 
+  test('refuses to group by the primary key, one group per row', () async {
+    await expectLater(
+      source.summary(summary(groupKey: 'id')),
+      throwsA(
+        isA<BeakValidationException>().having(
+          (error) => error.message,
+          'message',
+          contains('"id"'),
+        ),
+      ),
+    );
+  });
+
   test(
     'invalid fields and cross-resource requests cannot fall back to a page',
     () async {

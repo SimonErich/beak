@@ -117,7 +117,7 @@ void main() {
     final result = await service.commit(_plan());
     expect(result.complete, isFalse);
     expect(result.hasUnknown, isFalse);
-    expect(result.outcomes.single.error?.code, 'validation');
+    expect(result.outcomes.single.error?.code, BeakErrorCode.validation);
     expect((await service.recover('prepared-note')).toJson(), result.toJson());
     expect((await source.query(const BeakQuerySpec(table: 'notes'))).total, 0);
   });
