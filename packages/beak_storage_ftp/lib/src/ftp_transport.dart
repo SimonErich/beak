@@ -70,18 +70,34 @@ abstract interface class FtpTransport {
 /// [FtpStorageDriver] builds one of these from its config; application code
 /// rarely instantiates it directly.
 ///
+/// No wait is open-ended: connecting gives up after ten seconds, and every
+/// reply, and every step of a data transfer, after [operationTimeout]. A
+/// stalled server then fails the call with a [TimeoutException] instead of
+/// holding the upload request open.
+///
 /// ```dart
 /// final transport = SocketFtpTransport(config);
 /// await transport.store('products/42/photo.jpg', bytes);
 /// final exists = await transport.exists('products/42/photo.jpg');
 /// ```
 final class SocketFtpTransport implements FtpTransport {
-  /// Creates a transport connecting per [config].
-  SocketFtpTransport(BeakFtpConfig config)
-    : _config = config,
-      _baseDir = config.baseDir.replaceAll(RegExp(r'/+$'), '');
+  /// Creates a transport connecting per [config], waiting at most
+  /// [operationTimeout] for any one reply or transfer step.
+  SocketFtpTransport(
+    BeakFtpConfig config, {
+    this.operationTimeout = defaultOperationTimeout,
+  }) : _config = config,
+       _baseDir = config.baseDir.replaceAll(RegExp(r'/+$'), '');
+
+  /// The default [operationTimeout]: thirty seconds.
+  static const Duration defaultOperationTimeout = Duration(seconds: 30);
 
   static const Duration _connectTimeout = Duration(seconds: 10);
+
+  /// The longest the transport waits for one reply on the control
+  /// connection, or for one step of a data transfer (the server taking the
+  /// uploaded bytes, the next chunk of a download).
+  final Duration operationTimeout;
 
   final BeakFtpConfig _config;
   final String _baseDir;
@@ -98,9 +114,9 @@ final class SocketFtpTransport implements FtpTransport {
           expecting: const {125, 150},
         );
         data.add(bytes);
-        await data.flush();
+        await _within(data.flush(), 'take the uploaded bytes');
+        await _within(data.close(), 'take the uploaded bytes');
       } finally {
-        await data.close();
         data.destroy();
       }
       await session.readExpecting(const {226, 250});
@@ -118,7 +134,13 @@ final class SocketFtpTransport implements FtpTransport {
           expecting: const {125, 150},
         );
         final BytesBuilder builder = BytesBuilder(copy: false);
-        await data.forEach(builder.add);
+        await data
+            .timeout(
+              operationTimeout,
+              onTimeout: (sink) =>
+                  sink.addError(_timedOut('send the next part of the file')),
+            )
+            .forEach(builder.add);
         await session.readExpecting(const {226, 250});
         return builder.takeBytes();
       } finally {
@@ -159,6 +181,16 @@ final class SocketFtpTransport implements FtpTransport {
 
   String _remotePathFor(String key) => '$_baseDir/$key';
 
+  /// [step], failing with a [TimeoutException] when it has not completed
+  /// within [operationTimeout]; [what] names what the server failed to do.
+  Future<T> _within<T>(Future<T> step, String what) =>
+      step.timeout(operationTimeout, onTimeout: () => throw _timedOut(what));
+
+  TimeoutException _timedOut(String what) => TimeoutException(
+    'The FTP server did not $what within $operationTimeout.',
+    operationTimeout,
+  );
+
   /// Connects, logs in, switches to binary type, runs [body], and always
   /// tears the control connection down.
   Future<T> _withSession<T>(Future<T> Function(_FtpSession) body) async {
@@ -167,7 +199,7 @@ final class SocketFtpTransport implements FtpTransport {
       _config.port,
       timeout: _connectTimeout,
     );
-    final session = _FtpSession(socket);
+    final session = _FtpSession(socket, (reply) => _within(reply, 'reply'));
     try {
       await session.readExpecting(const {220});
       final reply = await session.command(
@@ -237,9 +269,12 @@ final class SocketFtpTransport implements FtpTransport {
 /// One logged-in FTP control connection: sends commands and parses
 /// (possibly multi-line) replies.
 final class _FtpSession {
-  _FtpSession(this._socket);
+  _FtpSession(this._socket, this._bounded);
 
   final Socket _socket;
+
+  /// Bounds the wait for one reply line.
+  final Future<bool> Function(Future<bool> reply) _bounded;
   late final StreamIterator<String> _lines = StreamIterator(
     const LineSplitter().bind(utf8.decoder.bind(_socket)),
   );
@@ -261,7 +296,7 @@ final class _FtpSession {
 
   Future<_FtpReply> _read() async {
     final lines = <String>[];
-    while (await _lines.moveNext()) {
+    while (await _bounded(_lines.moveNext())) {
       final line = _lines.current;
       lines.add(line);
       final match = RegExp(r'^(\d{3})(?: |$)').firstMatch(line);

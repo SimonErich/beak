@@ -44,11 +44,19 @@ BeakStorageRegistry beakStorageRegistry() {
 }
 ```
 
-`registerFtpStorage` is one line:
+`registerFtpStorage` adds one factory; `operationTimeout` bounds each wait for
+a reply or a transfer step (thirty seconds by default):
 
 ```dart title="packages/beak_storage_ftp/lib/src/ftp_storage_driver.dart"
-void registerFtpStorage(BeakStorageRegistry registry) {
-  registry.register('ftp', FtpStorageDriver.fromConfig);
+void registerFtpStorage(
+  BeakStorageRegistry registry, {
+  Duration operationTimeout = SocketFtpTransport.defaultOperationTimeout,
+}) {
+  registry.register(
+    'ftp',
+    (config) =>
+        FtpStorageDriver.fromConfig(config, operationTimeout: operationTimeout),
+  );
 }
 ```
 
@@ -65,6 +73,7 @@ drivers: memory, local.`).
 | `BEAK_FTP_BASE_DIR` | The remote directory uploads live under, such as `/var/www/uploads`. |
 | `BEAK_FTP_PUBLIC_BASE_URL` | Where those files are served from over HTTP, such as `https://cdn.example.com/uploads`. |
 | `BEAK_FTP_PORT` | Optional. Defaults to `21`; a value that is not an integer also gives `21`. |
+| `BEAK_FTP_OPERATION_TIMEOUT_SECONDS` | Optional. Seconds to wait for any one server reply or transfer step; defaults to `30`. Anything but a whole number of 1 or more stops the boot. |
 
 ## Why there is a public base URL
 
@@ -72,6 +81,12 @@ FTP cannot mint a link that expires, and it does not serve files over HTTP. So
 the driver stores through FTP and builds every URL from `publicBaseUrl`: some
 web server has to sit in front of the FTP directory and serve it at that address.
 `url(key, expiresIn: ...)` accepts the argument and ignores it.
+
+That web server also decides the content type a browser sees, from the file
+extension. An upload to a file column without `allowedTypes` can be an `.html`
+or `.svg` file, so have it send `X-Content-Type-Options: nosniff` and serve
+those types with `Content-Disposition: attachment`, or serve uploads from an
+origin of their own.
 
 ## Use it on its own
 
@@ -93,6 +108,9 @@ final driver = registry.resolve(BeakFtpConfig(
 final stored = await driver.put(upload, path: 'products');
 final publicUrl = await driver.url(stored.key);
 ```
+
+`example/beak_storage_ftp_example.dart` does the same with the server the
+`BEAK_FTP_*` variables name.
 
 `BeakFtpConfig`, `BeakStorageRegistry`, `BeakUpload`, `BeakStoredFile` and
 `BeakStorageException` come from `beak_core`.
@@ -135,6 +153,11 @@ no Docker.
 - **One connection per operation.** Each call connects, logs in, switches to
   binary mode, does its work and disconnects. That is simple and slow under load;
   there is no pooling.
+- **No wait is open-ended.** Connecting gives up after ten seconds. Every reply,
+  and every step of a transfer (the server taking the uploaded bytes, the next
+  chunk of a download), gives up after `operationTimeout`, thirty seconds by
+  default, and the driver reports it as a `BeakStorageException`. Pass
+  `registerFtpStorage(registry, operationTimeout: ...)` to change it.
 - **Passive mode with `PASV` only.** There is no `EPSV`. The client connects the
   data socket to the configured host instead of trusting the address in the
   reply, which keeps it working behind NAT.

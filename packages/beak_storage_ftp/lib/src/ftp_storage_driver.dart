@@ -34,19 +34,33 @@ final class FtpStorageDriver implements BeakStorageDriver {
       _transport = transport ?? SocketFtpTransport(config);
 
   // --8<-- [start:ftpDriverFromConfig]
-  /// Creates the driver from its [BeakFtpConfig].
+  /// Creates the driver from its [BeakFtpConfig], talking through a
+  /// [SocketFtpTransport] that waits at most [operationTimeout] for any one
+  /// reply or transfer step, else at most [BeakFtpConfig.operationTimeout],
+  /// else [SocketFtpTransport.defaultOperationTimeout].
   ///
   /// Throws a [BeakConfigurationException] for any other config type; the
   /// signature matches [BeakStorageRegistry.register] on purpose, which is how
   /// [registerFtpStorage] wires this factory in.
-  factory FtpStorageDriver.fromConfig(BeakStorageConfig config) =>
-      switch (config) {
-        BeakFtpConfig() => FtpStorageDriver(config),
-        _ => throw BeakConfigurationException(
-          'FtpStorageDriver requires a BeakFtpConfig, '
-          'got ${config.runtimeType}.',
-        ),
-      };
+  factory FtpStorageDriver.fromConfig(
+    BeakStorageConfig config, {
+    Duration? operationTimeout,
+  }) => switch (config) {
+    BeakFtpConfig() => FtpStorageDriver(
+      config,
+      transport: SocketFtpTransport(
+        config,
+        operationTimeout:
+            operationTimeout ??
+            config.operationTimeout ??
+            SocketFtpTransport.defaultOperationTimeout,
+      ),
+    ),
+    _ => throw BeakConfigurationException(
+      'FtpStorageDriver requires a BeakFtpConfig, '
+      'got ${config.runtimeType}.',
+    ),
+  };
   // --8<-- [end:ftpDriverFromConfig]
 
   final BeakFtpConfig _config;
@@ -152,7 +166,9 @@ final class FtpStorageDriver implements BeakStorageDriver {
 }
 
 /// Registers the FTP driver factory under `'ftp'` so [BeakStorageRegistry]
-/// resolves [BeakFtpConfig]s to an [FtpStorageDriver].
+/// resolves [BeakFtpConfig]s to an [FtpStorageDriver] that waits at most
+/// [operationTimeout] (else [BeakFtpConfig.operationTimeout], else the
+/// transport's default) for any one reply or transfer step.
 ///
 /// Call once during startup, before resolving any storage config:
 ///
@@ -162,8 +178,15 @@ final class FtpStorageDriver implements BeakStorageDriver {
 /// final driver = registry.resolve(ftpConfig); // -> FtpStorageDriver
 /// ```
 // --8<-- [start:registerFtpStorage]
-void registerFtpStorage(BeakStorageRegistry registry) {
-  registry.register('ftp', FtpStorageDriver.fromConfig);
+void registerFtpStorage(
+  BeakStorageRegistry registry, {
+  Duration? operationTimeout,
+}) {
+  registry.register(
+    'ftp',
+    (config) =>
+        FtpStorageDriver.fromConfig(config, operationTimeout: operationTimeout),
+  );
 }
 
 // --8<-- [end:registerFtpStorage]

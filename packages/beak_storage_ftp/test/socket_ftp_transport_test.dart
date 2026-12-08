@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:beak_core/beak_core.dart';
@@ -196,6 +198,147 @@ void main() {
         ),
       );
     });
+  });
+
+  group('operationTimeout', () {
+    const Duration limit = Duration(milliseconds: 200);
+
+    test('defaults to thirty seconds', () {
+      expect(transport.operationTimeout, const Duration(seconds: 30));
+      expect(
+        SocketFtpTransport.defaultOperationTimeout,
+        const Duration(seconds: 30),
+      );
+    });
+
+    test('a server that never greets times out', () async {
+      final ServerSocket silent = await ServerSocket.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      final List<Socket> held = [];
+      silent.listen(held.add);
+      addTearDown(() async {
+        for (final Socket socket in held) {
+          socket.destroy();
+        }
+        await silent.close();
+      });
+      final SocketFtpTransport stalled = SocketFtpTransport(
+        BeakFtpConfig(
+          host: '127.0.0.1',
+          port: silent.port,
+          user: 'beak',
+          password: 'secret',
+          baseDir: '/srv/uploads',
+          publicBaseUrl: Uri.parse('https://static.example.com/uploads'),
+        ),
+        operationTimeout: limit,
+      );
+      await expectLater(
+        stalled.exists('products/photo.png'),
+        throwsA(
+          isA<TimeoutException>()
+              .having((e) => e.duration, 'duration', limit)
+              .having((e) => e.message, 'message', contains('reply')),
+        ),
+      );
+    });
+
+    test('an upload the server stops answering times out', () async {
+      server.stallTransfers = true;
+      final SocketFtpTransport stalled = SocketFtpTransport(
+        config,
+        operationTimeout: limit,
+      );
+      await expectLater(
+        stalled.store('products/photo.png', bytes),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
+
+    test('a download whose data stops arriving times out', () async {
+      await transport.store('products/photo.png', bytes);
+      server.stallTransfers = true;
+      final SocketFtpTransport stalled = SocketFtpTransport(
+        config,
+        operationTimeout: limit,
+      );
+      await expectLater(
+        stalled.retrieve('products/photo.png'),
+        throwsA(
+          isA<TimeoutException>().having(
+            (e) => e.message,
+            'message',
+            contains('next part of the file'),
+          ),
+        ),
+      );
+    });
+
+    test(
+      'a registered driver uses the config timeout when none is passed',
+      () async {
+        server.stallTransfers = true;
+        final BeakStorageRegistry registry = BeakStorageRegistry();
+        registerFtpStorage(registry);
+        final BeakStorageDriver driver = registry.resolve(
+          BeakFtpConfig(
+            host: config.host,
+            port: config.port,
+            user: config.user,
+            password: config.password,
+            baseDir: config.baseDir,
+            publicBaseUrl: config.publicBaseUrl,
+            operationTimeout: limit,
+          ),
+        );
+        await expectLater(
+          driver.put(
+            BeakUpload(
+              filename: 'photo.png',
+              mimeType: 'image/png',
+              bytes: bytes,
+            ),
+            path: 'products',
+          ),
+          throwsA(
+            isA<BeakStorageException>().having(
+              (e) => e.message,
+              'message',
+              contains('TimeoutException'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'a registered driver reports a timeout as a storage failure',
+      () async {
+        server.stallTransfers = true;
+        final BeakStorageRegistry registry = BeakStorageRegistry();
+        registerFtpStorage(registry, operationTimeout: limit);
+        final BeakStorageDriver driver = registry.resolve(config);
+        await expectLater(
+          driver.put(
+            BeakUpload(
+              filename: 'photo.png',
+              mimeType: 'image/png',
+              bytes: bytes,
+            ),
+            path: 'products',
+          ),
+          throwsA(
+            isA<BeakStorageException>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('FTP store failed'), contains('TimeoutException')),
+            ),
+          ),
+        );
+      },
+    );
   });
 
   group('FtpStorageDriver over a real socket', () {

@@ -1,5 +1,8 @@
 name: beak_storage_ftp
-description: FTP storage driver for Beak's storage abstraction.
+description: >-
+  FTP storage driver for Beak: keeps image and file column uploads on an FTP
+  server and serves them from the public base URL of the web server in front
+  of it.
 version: 0.9.0
 publish_to: none
 repository: https://github.com/SimonErich/beak/tree/main/packages/beak_storage_ftp

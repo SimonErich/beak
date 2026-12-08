@@ -25,6 +25,12 @@ final class MiniFtpServer {
   /// When true, every STOR is refused with a `451` reply.
   bool refuseStores = false;
 
+  /// When true, STOR and RETR open their data connection and then go
+  /// silent: no bytes, no close, no completion reply.
+  bool stallTransfers = false;
+
+  final List<Socket> _stalled = [];
+
   /// Every raw command line received, in order — lets tests assert the
   /// exact (un-normalized) paths the transport sent.
   final List<String> commands = [];
@@ -43,8 +49,11 @@ final class MiniFtpServer {
     });
   }
 
-  /// Stops accepting connections.
+  /// Stops accepting connections and drops any stalled data connection.
   Future<void> stop() async {
+    for (final Socket socket in _stalled) {
+      socket.destroy();
+    }
     await _connections?.cancel();
     await _listener.close();
   }
@@ -109,6 +118,9 @@ final class MiniFtpServer {
               control.write('451 Local error in processing\r\n');
             } else if (!directories.contains(_parentOf(_normalize(argument)))) {
               control.write('550 No such directory\r\n');
+            } else if (stallTransfers) {
+              control.write('150 Ok to send data\r\n');
+              _stalled.add(await listener.first);
             } else {
               control.write('150 Ok to send data\r\n');
               final data = await listener.first;
@@ -129,6 +141,9 @@ final class MiniFtpServer {
               await listener.close();
               passiveListener = null;
               control.write('550 File not found\r\n');
+            } else if (stallTransfers) {
+              control.write('150 Opening data connection\r\n');
+              _stalled.add(await listener.first);
             } else {
               control.write('150 Opening data connection\r\n');
               final data = await listener.first;
