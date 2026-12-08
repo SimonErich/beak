@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -24,7 +25,10 @@ import 'sigv4_signer.dart';
 /// one `PUT`, which S3 accepts up to 5 GiB.
 ///
 /// A failing response throws an [S3ResponseException]; a failure before any
-/// response (DNS, connection reset) throws whatever `package:http` throws.
+/// response (DNS, connection reset) throws whatever `package:http` throws. A
+/// request that has not fully answered within [operationTimeout] is aborted
+/// and throws a [TimeoutException], so a stalled endpoint cannot hold an
+/// upload open forever.
 ///
 /// ```dart
 /// final client = HttpS3ObjectClient(BeakS3Config(
@@ -41,11 +45,13 @@ final class HttpS3ObjectClient implements S3ObjectClient {
   ///
   /// [httpClient] replaces the transport (the default is a new
   /// `http.Client`), and [clock] the time requests are signed at (the default
-  /// is [DateTime.now]); tests use both.
+  /// is [DateTime.now]); tests use both. [operationTimeout] bounds each
+  /// request.
   HttpS3ObjectClient(
     BeakS3Config config, {
     http.Client? httpClient,
     DateTime Function()? clock,
+    this.operationTimeout = defaultOperationTimeout,
   }) : _config = config,
        _signer = SigV4Signer(
          accessKey: config.accessKey,
@@ -54,6 +60,14 @@ final class HttpS3ObjectClient implements S3ObjectClient {
        ),
        _http = httpClient ?? http.Client(),
        _clock = clock ?? DateTime.now;
+
+  /// The default [operationTimeout]: two minutes, room for an upload of
+  /// tens of megabytes over a slow link.
+  static const Duration defaultOperationTimeout = Duration(minutes: 2);
+
+  /// The longest one request may take, from sending it, body included, to
+  /// the last byte of the answer.
+  final Duration operationTimeout;
 
   final BeakS3Config _config;
   final SigV4Signer _signer;
@@ -69,12 +83,14 @@ final class HttpS3ObjectClient implements S3ObjectClient {
     required String key,
     required Uint8List bytes,
     required String contentType,
+    String? contentDisposition,
   }) async {
     final http.Response response = await _send(
       'PUT',
       _urlFor(bucket, key),
       body: bytes,
       contentType: contentType,
+      contentDisposition: contentDisposition,
     );
     _requireSuccess(response);
   }
@@ -165,6 +181,7 @@ final class HttpS3ObjectClient implements S3ObjectClient {
     Uri url, {
     Uint8List? body,
     String? contentType,
+    String? contentDisposition,
   }) async {
     final Uint8List payload = body ?? Uint8List(0);
     final String payloadSha256 = sha256.convert(payload).toString();
@@ -175,17 +192,32 @@ final class HttpS3ObjectClient implements S3ObjectClient {
         'host': SigV4Signer.hostHeaderOf(url),
         'x-amz-content-sha256': payloadSha256,
         'content-type': ?contentType,
+        'content-disposition': ?contentDisposition,
       },
       payloadSha256: payloadSha256,
       timestamp: _clock(),
     );
+    final Completer<void> abort = Completer<void>();
     // The HTTP stack writes `Host` itself, from the URL, in the same form
     // that was signed; setting it here would override that.
-    final http.Request request = http.Request(method, url)
-      ..headers.addAll(signed)
-      ..headers.remove('host')
-      ..bodyBytes = payload;
-    return http.Response.fromStream(await _http.send(request));
+    final http.Request request =
+        http.AbortableRequest(method, url, abortTrigger: abort.future)
+          ..headers.addAll(signed)
+          ..headers.remove('host')
+          ..bodyBytes = payload;
+    Future<http.Response> exchange() async =>
+        http.Response.fromStream(await _http.send(request));
+    try {
+      return await exchange().timeout(operationTimeout);
+    } on TimeoutException {
+      // Frees the connection where the HTTP client supports aborting; the
+      // abandoned exchange settles without anyone waiting for it.
+      abort.complete();
+      throw TimeoutException(
+        '$method $url had no complete answer within $operationTimeout.',
+        operationTimeout,
+      );
+    }
   }
 
   static bool _isSuccess(http.Response response) =>

@@ -17,6 +17,7 @@ final class RecordedCall {
 final class FakeS3ObjectClient implements S3ObjectClient {
   final Map<String, Uint8List> objects = {};
   final Map<String, String> contentTypes = {};
+  final Map<String, String?> contentDispositions = {};
   final List<RecordedCall> calls = [];
 
   /// When set, every method throws this error instead of executing.
@@ -36,10 +37,12 @@ final class FakeS3ObjectClient implements S3ObjectClient {
     required String key,
     required Uint8List bytes,
     required String contentType,
+    String? contentDisposition,
   }) async {
     _record('put', bucket, key);
     objects[key] = bytes;
     contentTypes[key] = contentType;
+    contentDispositions[key] = contentDisposition;
   }
 
   @override
@@ -120,9 +123,56 @@ void main() {
         expect(client.calls.single.key, 'products/photo.png');
         expect(client.objects['products/photo.png'], upload.bytes);
         expect(client.contentTypes['products/photo.png'], 'image/png');
+        expect(client.contentDispositions['products/photo.png'], isNull);
         expect(stored.key, 'products/photo.png');
         expect(stored.sizeInBytes, 3);
         expect(stored.mimeType, 'image/png');
+      });
+
+      for (final String declared in [
+        'text/html',
+        'text/html; charset=utf-8',
+        'Image/SVG+XML',
+        'application/xhtml+xml',
+        'text/xml',
+        'application/xml',
+        'text/javascript',
+        'application/javascript',
+        'application/ecmascript',
+        'text/ecmascript',
+      ]) {
+        test(
+          'stores a declared "$declared" as a download, not a page',
+          () async {
+            final stored = await driver.put(
+              BeakUpload(
+                filename: 'page.html',
+                mimeType: declared,
+                bytes: Uint8List.fromList('<script>1</script>'.codeUnits),
+              ),
+              path: 'docs',
+            );
+            expect(
+              client.contentTypes['docs/page.html'],
+              'application/octet-stream',
+            );
+            expect(client.contentDispositions['docs/page.html'], 'attachment');
+            expect(stored.mimeType, declared);
+          },
+        );
+      }
+
+      test('stores a passive type such as a PDF as declared', () async {
+        await driver.put(
+          BeakUpload(
+            filename: 'terms.pdf',
+            mimeType: 'application/pdf',
+            bytes: Uint8List.fromList([1]),
+          ),
+          path: 'docs',
+        );
+        expect(client.contentTypes['docs/terms.pdf'], 'application/pdf');
+        expect(client.contentDispositions['docs/terms.pdf'], isNull);
       });
 
       test('builds a path-style endpoint URL when no public base URL is '

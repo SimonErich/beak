@@ -44,11 +44,19 @@ BeakStorageRegistry beakStorageRegistry() {
 }
 ```
 
-`registerS3Storage` is one line:
+`registerS3Storage` adds one factory; `operationTimeout` bounds each request
+the driver sends (two minutes by default):
 
 ```dart title="packages/beak_storage_s3/lib/src/s3_storage_driver.dart"
-void registerS3Storage(BeakStorageRegistry registry) {
-  registry.register('s3', S3StorageDriver.fromConfig);
+void registerS3Storage(
+  BeakStorageRegistry registry, {
+  Duration operationTimeout = HttpS3ObjectClient.defaultOperationTimeout,
+}) {
+  registry.register(
+    's3',
+    (config) =>
+        S3StorageDriver.fromConfig(config, operationTimeout: operationTimeout),
+  );
 }
 ```
 
@@ -56,7 +64,8 @@ void registerS3Storage(BeakStorageRegistry registry) {
 requires the endpoint, bucket, access key, secret key and region, and a missing
 one fails at boot with its name. `BEAK_S3_USE_PATH_STYLE` is optional and
 defaults to virtual-host addressing, and `BEAK_S3_PUBLIC_BASE_URL` (also
-optional) names the address browsers read files from when a CDN sits in front:
+optional) names the address browsers read files from when a CDN sits in front.
+`BEAK_S3_OPERATION_TIMEOUT_SECONDS` (optional, default 120) bounds each request:
 
 ```bash
 BEAK_STORAGE_DRIVER=s3
@@ -102,6 +111,9 @@ final stored = await driver.put(upload, path: 'products');
 final signed = await driver.url(stored.key, expiresIn: const Duration(hours: 1));
 ```
 
+`example/beak_storage_s3_example.dart` does the same with the bucket the
+`BEAK_S3_*` variables name.
+
 `BeakS3Config`, `BeakStorageRegistry`, `BeakUpload`, `BeakStoredFile` and
 `BeakStorageException` come from `beak_core`.
 
@@ -109,7 +121,7 @@ final signed = await driver.url(stored.key, expiresIn: const Duration(hours: 1))
 
 | Call | Behavior |
 | --- | --- |
-| `put(upload, path:)` | Stores the bytes under `path/filename` with the upload's content type and returns a `BeakStoredFile` (key, URL, size, MIME type). |
+| `put(upload, path:)` | Stores the bytes under `path/filename` with the upload's content type and returns a `BeakStoredFile` (key, URL, size, MIME type). A type a browser would run (HTML, XHTML, SVG, XML, JavaScript) is stored as `application/octet-stream` with `Content-Disposition: attachment`, so the bucket serves it as a download; the returned `BeakStoredFile` keeps the declared type. |
 | `get(key)` | Returns the bytes. A missing object is a `BeakStorageException`. |
 | `delete(key)` | Checks the object exists, then removes it. Deleting an absent file is an error, unlike S3's own idempotent delete. |
 | `url(key)` | The public URL: `BeakS3Config.publicBaseUrl` when set (a CDN, say), else `endpoint/bucket/key` with `usePathStyle`, else `bucket.host/key`. |
@@ -148,6 +160,15 @@ The suite in this package does that, and adds a live MinIO suite tagged `e2e`
   instead.
 - **`BEAK_S3_PUBLIC_BASE_URL` sets `publicBaseUrl`.** A CDN in front of the
   bucket needs no code.
+- **Every request has a deadline.** `HttpS3ObjectClient` aborts a request that
+  has not fully answered within `operationTimeout` (two minutes by default,
+  upload included) and the driver reports it as a `BeakStorageException`, so a
+  stalled endpoint cannot hold an upload open. Raise it with
+  `registerS3Storage(registry, operationTimeout: ...)` when columns accept large
+  files over a slow link.
+- **The content type is the client's word.** Only the active types above are
+  rewritten. The bucket serves everything else with the type the upload
+  declared, so list `allowedTypes` on file columns.
 - **Storage failures stay on the server.** This driver's message ends with the
   client's own error text, which can name the endpoint or the bucket. Over HTTP
   the caller only sees `File storage failed.`, and the full message goes to

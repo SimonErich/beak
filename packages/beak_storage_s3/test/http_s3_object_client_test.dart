@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -142,6 +143,30 @@ void main() {
           expect(recorded.single.headers, isNot(contains('host')));
         },
       );
+
+      test('sends and signs a content disposition when one is given', () async {
+        await client.putObject(
+          bucket: 'beak-uploads',
+          key: 'docs/page.html',
+          bytes: bytes,
+          contentType: 'application/octet-stream',
+          contentDisposition: 'attachment',
+        );
+        final http.Request request = recorded.single;
+        expect(request.headers['content-disposition'], 'attachment');
+        expect(request.headers['content-type'], 'application/octet-stream');
+        expect(
+          request.headers['authorization'],
+          contains(
+            'SignedHeaders=content-disposition;content-type;host;'
+            'x-amz-content-sha256;x-amz-date,',
+          ),
+        );
+        expect(
+          request.headers['authorization'],
+          expectedAuthorization(request),
+        );
+      });
 
       test('percent-encodes the key the way S3 canonicalizes it', () async {
         await client.putObject(
@@ -461,6 +486,58 @@ void main() {
       });
     });
 
+    group('operationTimeout', () {
+      HttpS3ObjectClient stalledClient() => HttpS3ObjectClient(
+        config,
+        httpClient: MockClient((_) => Completer<http.Response>().future),
+        clock: () => fixedNow,
+        operationTimeout: const Duration(milliseconds: 50),
+      );
+
+      test('defaults to two minutes', () {
+        expect(client.operationTimeout, const Duration(minutes: 2));
+        expect(
+          HttpS3ObjectClient.defaultOperationTimeout,
+          const Duration(minutes: 2),
+        );
+      });
+
+      test('a request without an answer in time throws a TimeoutException', () {
+        return expectLater(
+          stalledClient().getObject(bucket: 'beak-uploads', key: 'a.png'),
+          throwsA(
+            isA<TimeoutException>()
+                .having(
+                  (e) => e.duration,
+                  'duration',
+                  const Duration(milliseconds: 50),
+                )
+                .having((e) => e.message, 'message', contains('GET')),
+          ),
+        );
+      });
+
+      test('the driver reports a timeout as a storage failure', () {
+        final S3StorageDriver driver = S3StorageDriver(
+          config,
+          client: stalledClient(),
+        );
+        return expectLater(
+          driver.put(
+            BeakUpload(filename: 'a.png', mimeType: 'image/png', bytes: bytes),
+            path: 'products',
+          ),
+          throwsA(
+            isA<BeakStorageException>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('S3 put failed'), contains('TimeoutException')),
+            ),
+          ),
+        );
+      });
+    });
+
     group('close', () {
       test('closes the HTTP client it was given', () {
         final _ClosableClient closable = _ClosableClient();
@@ -607,6 +684,108 @@ void main() {
       },
     );
 
+    test('an active type is stored as a signed attachment download', () async {
+      final S3StorageDriver driver = S3StorageDriver(
+        BeakS3Config(
+          endpoint: Uri.parse('http://localhost:${server.port}'),
+          bucket: 'beak-uploads',
+          accessKey: 'ak',
+          secretKey: 'sk',
+          region: 'us-east-1',
+          usePathStyle: true,
+        ),
+        client: real,
+      );
+      final BeakStoredFile stored = await driver.put(
+        BeakUpload(filename: 'page.html', mimeType: 'text/html', bytes: bytes),
+        path: 'docs',
+      );
+      expect(stored.mimeType, 'text/html');
+      expect(fake.rejectedRequests, isEmpty);
+      expect(
+        fake.contentTypes['/beak-uploads/docs/page.html'],
+        'application/octet-stream',
+      );
+      expect(
+        fake.contentDispositions['/beak-uploads/docs/page.html'],
+        'attachment',
+      );
+    });
+
+    test(
+      'a registered driver gives up on an endpoint that never answers',
+      () async {
+        final HttpServer silent = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        final List<HttpRequest> held = [];
+        silent.listen(held.add);
+        addTearDown(() => silent.close(force: true));
+        final BeakStorageRegistry registry = BeakStorageRegistry();
+        registerS3Storage(
+          registry,
+          operationTimeout: const Duration(milliseconds: 200),
+        );
+        final BeakStorageDriver driver = registry.resolve(
+          BeakS3Config(
+            endpoint: Uri.parse('http://localhost:${silent.port}'),
+            bucket: 'beak-uploads',
+            accessKey: 'ak',
+            secretKey: 'sk',
+            region: 'us-east-1',
+            usePathStyle: true,
+          ),
+        );
+        await expectLater(
+          driver.exists('products/a.png'),
+          throwsA(
+            isA<BeakStorageException>().having(
+              (e) => e.message,
+              'message',
+              contains('TimeoutException'),
+            ),
+          ),
+        );
+        expect(held, hasLength(1));
+      },
+    );
+
+    test(
+      'a registered driver takes the timeout from the config when none is passed',
+      () async {
+        final HttpServer silent = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        silent.listen((_) {});
+        addTearDown(() => silent.close(force: true));
+        final BeakStorageRegistry registry = BeakStorageRegistry();
+        registerS3Storage(registry);
+        final BeakStorageDriver driver = registry.resolve(
+          BeakS3Config(
+            endpoint: Uri.parse('http://localhost:${silent.port}'),
+            bucket: 'beak-uploads',
+            accessKey: 'ak',
+            secretKey: 'sk',
+            region: 'us-east-1',
+            usePathStyle: true,
+            operationTimeout: const Duration(milliseconds: 200),
+          ),
+        );
+        await expectLater(
+          driver.exists('products/a.png'),
+          throwsA(
+            isA<BeakStorageException>().having(
+              (e) => e.message,
+              'message',
+              contains('TimeoutException'),
+            ),
+          ),
+        );
+      },
+    );
+
     test('a bad secret is refused and surfaces as the S3 error', () async {
       final HttpS3ObjectClient wrong = HttpS3ObjectClient(
         BeakS3Config(
@@ -666,6 +845,12 @@ final class FakeS3Server {
 
   final Map<String, Uint8List> _objects = {};
 
+  /// The `Content-Type` each `PUT` stored, by path.
+  final Map<String, String?> contentTypes = {};
+
+  /// The `Content-Disposition` each `PUT` stored, by path.
+  final Map<String, String?> contentDispositions = {};
+
   /// How many requests carried a signature that matched.
   int verifiedRequests = 0;
 
@@ -690,6 +875,10 @@ final class FakeS3Server {
     switch (request.method) {
       case 'PUT':
         _objects[path] = payload;
+        contentTypes[path] = request.headers.value('content-type');
+        contentDispositions[path] = request.headers.value(
+          'content-disposition',
+        );
         request.response.statusCode = 200;
       case 'GET':
         if (stored == null) {

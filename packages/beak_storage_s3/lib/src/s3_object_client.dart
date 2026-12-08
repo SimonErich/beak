@@ -18,12 +18,15 @@ import 'dart:typed_data';
 /// ```
 // --8<-- [start:S3ObjectClient]
 abstract interface class S3ObjectClient {
-  /// Uploads [bytes] to [bucket] under [key] with [contentType] set.
+  /// Uploads [bytes] to [bucket] under [key] with [contentType] set, and
+  /// stores [contentDisposition] with the object when one is given (S3
+  /// returns it on every `GET`).
   Future<void> putObject({
     required String bucket,
     required String key,
     required Uint8List bytes,
     required String contentType,
+    String? contentDisposition,
   });
 
   /// Downloads the object stored in [bucket] under [key], or `null` when no

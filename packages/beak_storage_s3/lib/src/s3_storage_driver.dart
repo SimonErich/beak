@@ -16,6 +16,13 @@ import 'sigv4_signer.dart';
 /// validates the key and wraps any client/transport failure in a
 /// [BeakStorageException] so no raw S3 error escapes.
 ///
+/// The content type an upload declares is the client's word, and the bucket
+/// (or a CDN in front of it) serves the object with it. So a type a browser
+/// would run as a page or script (HTML, SVG, XML, JavaScript) is stored as
+/// `application/octet-stream` with `Content-Disposition: attachment`: it
+/// downloads instead of executing in the bucket's origin. The returned
+/// [BeakStoredFile] keeps the declared type.
+///
 /// Prefer [registerS3Storage] + a `BeakStorageRegistry` to build one from
 /// config; construct directly only when injecting a test [S3ObjectClient]:
 ///
@@ -40,19 +47,33 @@ final class S3StorageDriver implements BeakStorageDriver {
     : _config = config,
       _client = client ?? HttpS3ObjectClient(config);
 
-  /// Creates the driver from its [BeakS3Config].
+  /// Creates the driver from its [BeakS3Config], talking through a
+  /// [HttpS3ObjectClient] whose requests time out after [operationTimeout],
+  /// else after [BeakS3Config.operationTimeout], else after
+  /// [HttpS3ObjectClient.defaultOperationTimeout].
   ///
   /// Throws a [BeakConfigurationException] for any other config type; the
   /// signature matches [BeakStorageRegistry.register] on purpose, which is how
   /// [registerS3Storage] wires this factory in.
-  factory S3StorageDriver.fromConfig(BeakStorageConfig config) =>
-      switch (config) {
-        BeakS3Config() => S3StorageDriver(config),
-        _ => throw BeakConfigurationException(
-          'S3StorageDriver requires a BeakS3Config, '
-          'got ${config.runtimeType}.',
-        ),
-      };
+  factory S3StorageDriver.fromConfig(
+    BeakStorageConfig config, {
+    Duration? operationTimeout,
+  }) => switch (config) {
+    BeakS3Config() => S3StorageDriver(
+      config,
+      client: HttpS3ObjectClient(
+        config,
+        operationTimeout:
+            operationTimeout ??
+            config.operationTimeout ??
+            HttpS3ObjectClient.defaultOperationTimeout,
+      ),
+    ),
+    _ => throw BeakConfigurationException(
+      'S3StorageDriver requires a BeakS3Config, '
+      'got ${config.runtimeType}.',
+    ),
+  };
   // --8<-- [end:constructors]
 
   final BeakS3Config _config;
@@ -61,18 +82,25 @@ final class S3StorageDriver implements BeakStorageDriver {
   @override
   String get id => 's3';
 
+  /// Stores [upload] under `path/filename`.
+  ///
+  /// An active content type (see the class doc) is stored as
+  /// `application/octet-stream` with `Content-Disposition: attachment`; every
+  /// other type is stored as declared.
   @override
   Future<BeakStoredFile> put(BeakUpload upload, {required String path}) async {
     final String key = BeakStorageKeys.join(
       path: path,
       filename: upload.filename,
     );
+    final bool active = BeakActiveContent.isActive(upload.mimeType);
     await _guard('put', key, () {
       return _client.putObject(
         bucket: _config.bucket,
         key: key,
         bytes: upload.bytes,
-        contentType: upload.mimeType,
+        contentType: active ? 'application/octet-stream' : upload.mimeType,
+        contentDisposition: active ? 'attachment' : null,
       );
     });
     return BeakStoredFile(
@@ -201,7 +229,9 @@ final class S3StorageDriver implements BeakStorageDriver {
 }
 
 /// Registers the S3 driver factory under `'s3'` so [BeakStorageRegistry]
-/// resolves [BeakS3Config]s to an [S3StorageDriver].
+/// resolves [BeakS3Config]s to an [S3StorageDriver] whose requests time out
+/// after [operationTimeout], else after [BeakS3Config.operationTimeout], else
+/// after the client's default.
 ///
 /// Call once during startup, before resolving any storage config:
 ///
@@ -210,6 +240,13 @@ final class S3StorageDriver implements BeakStorageDriver {
 /// registerS3Storage(registry);
 /// final driver = registry.resolve(s3Config); // -> S3StorageDriver
 /// ```
-void registerS3Storage(BeakStorageRegistry registry) {
-  registry.register('s3', S3StorageDriver.fromConfig);
+void registerS3Storage(
+  BeakStorageRegistry registry, {
+  Duration? operationTimeout,
+}) {
+  registry.register(
+    's3',
+    (config) =>
+        S3StorageDriver.fromConfig(config, operationTimeout: operationTimeout),
+  );
 }
