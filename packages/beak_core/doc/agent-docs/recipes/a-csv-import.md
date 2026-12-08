@@ -67,7 +67,7 @@ The parser and the review have package tests: quotes, newlines, typed cells, inv
 
 ```console
 $ cd packages/beak_frontend
-$ flutter test test/src/form/beak_import_view_test.dart
+$ flutter test test/src/form/beak_batch_views_test.dart
 All tests passed!
 ```
 

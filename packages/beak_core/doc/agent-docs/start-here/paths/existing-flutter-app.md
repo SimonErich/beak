@@ -24,7 +24,7 @@ beak init --beak-path "$PWD/../beak" --example --dry-run   # report, write nothi
 beak init --beak-path "$PWD/../beak" --example
 ```
 
-`--beak-path` is the pre-release workaround from [Installation](../installation.md#the-release-is-not-tagged-yet); the panel needs its `pubspec_overrides.yaml` too until the obers_ui pin moves. Drop both once `v0.9.0` is tagged.
+`--beak-path` is the pre-release workaround from [Installation](../installation.md#the-release-is-not-tagged-yet). Drop it once `v0.9.0` is tagged.
 
 ## Add Beak
 
@@ -53,7 +53,7 @@ The entrypoint is `lib/main.dart` only when the app has none. An app that has on
 | `pubspec.yaml` | One added dependency on `beak`. Comments and layout survive, because the edit is in place. |
 | `beak.yaml` | Your app's name, the API origin, and `panel.entrypoint: lib/admin_main.dart`. |
 | `lib/admin_main.dart` | An authored `BeakPanel(resources: [...])`. Yours, never rewritten. |
-| `.gitignore` | A `# BEGIN beak` … `# END beak` block for `bin/serve.dart`, `bin/migrate.dart`, `*.db*`, `storage/` and `.env`. |
+| `.gitignore` | A `# BEGIN beak` … `# END beak` block for `bin/serve.dart`, `bin/migrate.dart`, `.env`, `storage/` and the SQLite files (`*.db` with its journal, WAL and SHM files), the lines `beak create` writes. |
 
 `panel.entrypoint` is the setting that keeps your `lib/main.dart` safe: while it is set, `beak prepare` writes everything except `lib/main.dart` and does not compare it. Your entrypoint builds its own `BeakPanel`, so `panel.g.dart` and `app.g.dart` are not written either unless a file of yours imports them. `beak dev` then prints the matching run line. [Two ways to boot a panel](../generated-or-authored.md) explains the mechanism.
 
@@ -106,7 +106,7 @@ If your backend is not Shelf, and not something Beak can own, the panel can talk
 
 ## Rules and limits
 
-- `beak init` needs a Flutter app. A pubspec without `flutter: sdk: flutter` exits `1` with `Flutter projects only`, and an empty directory exits `1` with `There is no pubspec.yaml here`.
+- `beak init` needs a Flutter app. A pubspec without `flutter: sdk: flutter` exits `1` with `error: Flutter projects only` on stderr, and an empty directory exits `1` with `error: there is no pubspec.yaml here`.
 - A project inside a Serverpod workspace is refused, and the message names both ways in: the admin app and the client bridge. The bridge is wired by hand; see [An existing Serverpod project](existing-serverpod-project.md).
 - `beak dev` does not launch Flutter. It prints the `flutter run -t` line for your second terminal.
 - Run `beak prepare`, `dev` and `migrate` from the app root. From a directory without a Beak dependency in its `pubspec.yaml` they stop with `no Beak dependency here; run beak init` and write nothing.
@@ -138,7 +138,7 @@ Then `flutter test`: the scaffold's `test/widget_test.dart` is not written for a
 | `--entrypoint <path>` | `lib/main.dart` if the app has none, else `lib/admin_main.dart` | The file, directly under `lib/`, that boots the panel. |
 | `--beak-ref <ref>` | `v0.9.0` | Git ref of the dependency. Alternative to `--beak-path`. |
 | `--beak-path <dir>` | none | Depend on a local checkout (the repo root; `packages/beak` is appended). |
-| `--example` | off | Also write a first `Note` schema class and resource. |
+| `--[no-]example` | off | Also write a first `Note` schema class and resource, the ones `beak create` writes. Off here, on in `beak create`. |
 | `--[no-]pub` | on | Run `flutter pub get` and `beak prepare` afterwards. |
 | `--dry-run` | off | Report what would be written and write nothing. |
 

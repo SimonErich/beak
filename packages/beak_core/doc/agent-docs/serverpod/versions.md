@@ -137,7 +137,7 @@ Beak 0.9.0 does not resolve against `4.0.0-beta.0`: the constraints start at 4.0
 | Exact pins | `examples/serverpod/bookshop_server/pubspec.yaml`, `examples/serverpod/bookshop_admin/pubspec.yaml` |
 | The pinned CLI | `tool/serverpod_cli_4/pubspec.yaml` |
 | The exception hierarchy | `serverpod_client` `lib/src/serverpod_client_exception.dart`, compared between 4.0.0-beta.0, 4.0.0-rc.1, 4.0.3 and 4.0.4 |
-| The Beak ref default | `packages/beak_cli/lib/src/commands/init_command.dart` |
+| The Beak ref default | `packages/beak_cli/lib/src/version.dart` |
 
 ## Continue reading
 

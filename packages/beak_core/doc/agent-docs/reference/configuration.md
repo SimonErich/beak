@@ -29,16 +29,17 @@ All variables at a glance:
 | `DATABASE_URL` | `sqlite:beak.db` | `BeakBackendConfig.fromEnv` |
 | `PORT` | `8080` | `BeakBackendConfig.fromEnv` |
 | `HOST` | `0.0.0.0` | `BeakBackendConfig.fromEnv` |
+| `DATABASE_POOL_SIZE` | `10` | `BeakBackendConfig.fromEnv` |
 | `WORM_ENV` | `development` | worm: migrations, seeders and the `--force` guard |
 | `BEAK_STORAGE_DRIVER` | local disk under `storage/uploads` | `BeakStorageSettings.fromEnv` |
-| `BEAK_S3_*` (7) | none | `BeakStorageSettings.fromEnv`, with `s3` |
-| `BEAK_FTP_*` (6) | none, port `21` | `BeakStorageSettings.fromEnv`, with `ftp` |
+| `BEAK_S3_*` (8) | none | `BeakStorageSettings.fromEnv`, with `s3` |
+| `BEAK_FTP_*` (7) | none, port `21` | `BeakStorageSettings.fromEnv`, with `ftp` |
 | `BEAK_LOCAL_*` (2) | none | `BeakStorageSettings.fromEnv`, with `local` |
 | `BEAK_API_BASE_URL` | `http://localhost:8080` | the panel, as a compile-time define, not an environment variable |
 
 ## Environment variables
 
-The server reads its environment once, at startup, through `BeakEnv.resolve()`. `BeakBackendConfig.fromEnv` validates the first three variables and throws a `BeakConfigurationException` naming the problem on anything malformed. `BeakStorageSettings.fromEnv` reads the storage variables.
+The server reads its environment once, at startup, through `BeakEnv.resolve()`. `BeakBackendConfig.fromEnv` validates the first four variables and throws a `BeakConfigurationException` naming the problem on anything malformed. `BeakStorageSettings.fromEnv` reads the storage variables.
 
 ### The server
 
@@ -47,6 +48,7 @@ The server reads its environment once, at startup, through `BeakEnv.resolve()`. 
 | `DATABASE_URL` | no | `sqlite:beak.db` | The database. An absolute URL with a scheme; every scheme except `sqlite:` and `file:` must also have a host |
 | `PORT` | no | `8080` | The listening port, an integer from 1 to 65535. `beak.yaml` `server.port` sets a default for it |
 | `HOST` | no | `0.0.0.0` | The interface to bind, not empty. `beak.yaml` `server.host` sets a default for it |
+| `DATABASE_POOL_SIZE` | no | `10` | The most connections the Postgres pool opens, an integer from 1 to 1000. A SQLite database uses one connection and ignores it. Any other value stops the boot, naming the variable |
 | `WORM_ENV` | no | `development` | `development`, `staging`, `production` or `testing`, case-insensitive. Selects which seeders apply, and `production` makes `migrate fresh` and `migrate refresh` require `--force` |
 
 `DATABASE_URL` forms:
@@ -56,7 +58,7 @@ The server reads its environment once, at startup, through `BeakEnv.resolve()`. 
 | `sqlite:beak.db`, `file:beak.db` | A SQLite file beside the process. The default, so a new project needs no Docker and no credentials. A relative path is read as written; one with a `..` (`sqlite:../legacy.db`) is resolved against the working directory |
 | `sqlite:///abs/path/beak.db` | A SQLite file at an absolute path |
 | `sqlite::memory:` | In-memory SQLite. Vanishes with the process. `serve()` applies the migrations and seeders itself, because `beak migrate` is another process |
-| `postgres://user:pass@host:5432/db`, `postgresql://...` | Postgres. The port defaults to 5432, `?sslmode=require` turns TLS on, credentials are URL-decoded, the pool holds up to 10 connections |
+| `postgres://user:pass@host:5432/db`, `postgresql://...` | Postgres. The port defaults to 5432, `?sslmode=require` turns TLS on and `verify-full` also verifies the certificate, credentials are URL-decoded, the pool holds up to `DATABASE_POOL_SIZE` connections (10 by default) |
 
 Anything else is a `BeakConfigurationException`. `WORM_ENV` is read from the process environment only. A `WORM_ENV` line in `.env` does not reach worm, though `beak migrate fresh`, `beak migrate refresh` and `beak seed` read it there, for the `--force` guard and the seeder filter.
 
@@ -94,12 +96,14 @@ static const Set<String> supportedDrivers = {
 | `BEAK_S3_REGION` | `s3` | yes | none | The bucket region, for example `eu-central-1` |
 | `BEAK_S3_USE_PATH_STYLE` | `s3` | no | `false` | Exactly `true` selects path-style addressing (`endpoint/bucket/key`), which MinIO needs. Any other value is `false` |
 | `BEAK_S3_PUBLIC_BASE_URL` | `s3` | no | none | The address files are served from, for a CDN or proxy in front of the bucket. Unset or empty, file URLs are built from `BEAK_S3_ENDPOINT` |
+| `BEAK_S3_OPERATION_TIMEOUT_SECONDS` | `s3` | no | `120` | Seconds one request to the endpoint may take before it fails. A whole number of 1 or more; anything else stops the boot |
 | `BEAK_FTP_HOST` | `ftp` | yes | none | The FTP host |
 | `BEAK_FTP_USER` | `ftp` | yes | none | Login user |
 | `BEAK_FTP_PASSWORD` | `ftp` | yes | none | Login password. A secret |
 | `BEAK_FTP_BASE_DIR` | `ftp` | yes | none | The remote directory uploads are stored under |
 | `BEAK_FTP_PUBLIC_BASE_URL` | `ftp` | yes | none | The base URL stored files are served from |
 | `BEAK_FTP_PORT` | `ftp` | no | `21` | The FTP port, 1 to 65535. Any other value stops the boot |
+| `BEAK_FTP_OPERATION_TIMEOUT_SECONDS` | `ftp` | no | `30` | Seconds the driver waits for any one server reply or transfer step. A whole number of 1 or more; anything else stops the boot |
 | `BEAK_LOCAL_ROOT_DIR` | `local` | yes | none | The directory files are written under |
 | `BEAK_LOCAL_PUBLIC_BASE_URL` | `local` | yes | none | The URL prefix files are served from. Beak mounts a read-only route at its path, see [REST API](rest-api.md#local-files) |
 
@@ -250,7 +254,7 @@ BeakStorageRegistry beakStorageRegistry() {
 }
 ```
 
-`registerS3Storage(registry)` and `registerFtpStorage(registry)` (from `beak_storage_ftp`) each add one factory to the registry passed in, and registering an id twice throws. See [Uploads and storage wiring](../backend/uploads-and-storage-wiring.md) and [Custom storage drivers](../extending/custom-storage-drivers.md).
+`registerS3Storage(registry)` and `registerFtpStorage(registry)` (from `beak_storage_ftp`) each add one factory to the registry passed in, and registering an id twice throws. Both take an optional `operationTimeout`: two minutes per S3 request, thirty seconds per FTP reply or transfer step by default. See [Uploads and storage wiring](../backend/uploads-and-storage-wiring.md) and [Custom storage drivers](../extending/custom-storage-drivers.md).
 
 ## BeakBackendConfig
 
@@ -261,6 +265,7 @@ const BeakBackendConfig({
   required this.databaseUrl,
   this.port = defaultPort,
   this.host = defaultHost,
+  this.databasePoolSize = defaultDatabasePoolSize,
 });
 ```
 
@@ -276,7 +281,7 @@ const BeakBackendConfig({
 | `BeakBackendConfig.defaultPort` | `8080` |
 | `BeakBackendConfig.defaultHost` | `0.0.0.0` |
 
-`BeakBackendConfig.fromEnv({Map<String, String>? environment})` reads `DATABASE_URL`, `PORT` and `HOST`; without an argument it reads `Platform.environment` and not `.env`, so pass `BeakEnv.resolve()`.
+`BeakBackendConfig.fromEnv({Map<String, String>? environment})` reads `DATABASE_URL`, `PORT`, `HOST` and `DATABASE_POOL_SIZE`; without an argument it reads `Platform.environment` and not `.env`, so pass `BeakEnv.resolve()`.
 
 ## BeakServeHost
 
@@ -339,6 +344,7 @@ const BeakS3Config({
   required this.region,
   this.usePathStyle = false,
   this.publicBaseUrl,
+  this.operationTimeout,
 });
 ```
 
@@ -364,6 +370,7 @@ const BeakFtpConfig({
   required this.password,
   required this.baseDir,
   required this.publicBaseUrl,
+  this.operationTimeout,
 });
 ```
 

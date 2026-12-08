@@ -127,7 +127,7 @@ beak dev       # serve the API and print the line that starts the panel
 
 > **Warning: Pre-release**
 >
-> Beak `0.9.0` is not tagged yet, and the obers_ui commit it pins is older than the code. Until both are fixed, create projects with `--beak-path` and give the panel a `pubspec_overrides.yaml`. [Installation](start-here/installation.md) has the exact steps, and [Upgrading](start-here/upgrading.md) lists what changed from the previous line.
+> Beak `0.9.0` is not tagged yet. Until it is, create projects with `--beak-path`. [Installation](start-here/installation.md) has the exact steps, and [Upgrading](start-here/upgrading.md) lists what changed from the previous line.
 
 ## Three doors
 

@@ -123,7 +123,7 @@ Both halves are covered by package tests: the column (labels, colours, default, 
 ```console
 $ cd packages/beak_core && dart test test/src/columns/beak_enum_column_test.dart
 All tests passed!
-$ cd packages/beak_frontend && flutter test test/src/table/column_cell_renderer_test.dart --plain-name 'enum badges'
+$ cd packages/beak_frontend && flutter test test/src/table/beak_cell_renderer_test.dart --plain-name 'enum badges'
 All tests passed!
 ```
 

@@ -49,7 +49,7 @@ Each consumer reads a different property of the same `BeakColumn`.
 
 | Consumer | Reads from the column | Where |
 | --- | --- | --- |
-| Table cell | `visibleOn` contains `table`, the render intent, `sortable` | `renderBeakCell` in `packages/beak_frontend/lib/src/table/column_cell_renderer.dart` |
+| Table cell | `visibleOn` contains `table`, the render intent, `sortable` | `renderBeakCell` in `packages/beak_frontend/lib/src/table/beak_cell_renderer.dart` |
 | Form input | `visibleOn` contains `form`, the kind, the `rules` | `BeakFormLayout.fromModel` in `packages/beak_frontend/lib/src/form/beak_form_layout.dart` |
 | Read view | `visibleOn` contains `detail`, drawn read-only with the detail intent | `beakDefaultShowLayout` in `packages/beak_frontend/lib/src/pages/beak_default_show_layout.dart` |
 | Filter | `filterable`; the kind picks the control | `beakDefaultFiltersOf` in `packages/beak_frontend/lib/src/filters/beak_default_filters.dart` |
@@ -200,7 +200,9 @@ Then regenerate:
 
 ```console
 $ beak prepare
+  1 model · 0 resource classes · 0 screens · 0 overrides
   generated  1 of 8 files
+             lib/resources/notes/models/note.beak.dart
   agents     up to date · docs Beak 0.9.0, .dart_tool/beak/docs/ai-index.md
 ```
 

@@ -119,10 +119,11 @@ What `beak migrate` does depends on the mode you chose.
 $ beak migrate
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260929_164522_adopt_existing_schema
 ```
 
-**External.** No migration of yours exists to run. One thing still needs to happen: every panel save is a graph commit that writes a receipt, and without `_beak_commit_receipts` it answers `500`. On an external database `beak migrate` applies only Beak's two framework migrations, `_beak_commit_receipts` and `_beak_outbox`, plus the `worm_migrations` bookkeeping table. It touches none of your tables. Run it once, and read `beak migrate up --pretend` first if you want to see the SQL.
+**External.** No migration of yours exists to run. One thing still needs to happen: every panel save is a graph commit that writes a receipt, and without `_beak_commit_receipts` it answers `500`. On an external database `beak migrate` applies only Beak's three framework migrations, which create and alter `_beak_commit_receipts` and create `_beak_outbox`, plus the `worm_migrations` bookkeeping table. It touches none of your tables. Run it once, and read `beak migrate up --pretend` first if you want to see the SQL.
 
 `beak dev` then serves the API on `:8080`, and the panel is `flutter run -d chrome`, exactly as in the [Quickstart](../quickstart.md). Put `DATABASE_URL` in `.env` (`--save-url` does that for you) or the server opens an empty `beak.db` instead of your database.
 

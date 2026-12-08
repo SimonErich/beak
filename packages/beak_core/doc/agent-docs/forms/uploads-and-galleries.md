@@ -114,13 +114,13 @@ That endpoint decides who may ask, and it asks the driver for a link that expire
 
 The native file picker is automatic. To take a photo or pick from an asset library instead, give the resource a `filePicker`, which is a function returning a `BeakUpload` or null when the person cancels:
 
-```dart title="packages/beak_frontend/lib/src/form/upload_field.dart"
+```dart title="packages/beak_frontend/lib/src/form/beak_upload_field.dart"
 typedef BeakFilePicker = Future<BeakUpload?> Function();
 ```
 
 `BeakResource` accepts `filePicker:` and `uploader:`. The uploader is a `BeakUploadClient`: the HTTP data source is one by default, and a custom transport implements the interface. Two optional interfaces sit beside it. `BeakManagedUploadClient` adds `discardUpload`, which lets an abandoned draft delete its files, and `BeakUploadUrlClient` has `uploadUrl`, which resolves a stored key for display. A transport without the first keeps its files for whatever collection you run on the host side.
 
-`BeakUploadField` is the widget behind a single-file placement. `BeakConfiguredForm` wires one for you. Construct it yourself only in a hand-composed form; it then uploads through its `uploader` directly instead of staging in a session.
+A single-file placement renders Beak's upload field, which `BeakConfiguredForm` wires for every image and file column. The field is not public API: a form that needs a different picker or transport sets `filePicker:` and `uploader:` instead.
 
 ## Rules and limits
 
@@ -142,7 +142,7 @@ The staging, cleanup and gallery behavior has package tests:
 
 ```bash
 cd packages/beak_frontend
-flutter test test/src/form/beak_draft_uploads_test.dart test/src/form/beak_gallery_test.dart test/src/form/upload_field_test.dart
+flutter test test/src/form/beak_draft_uploads_test.dart test/src/form/beak_gallery_test.dart test/src/form/beak_upload_field_test.dart
 ```
 
 Each ends with `All tests passed!`. To see it, run the shop, open a product and its Images tab: pick two pictures, move the second up, and press Save. The order you left them in is the order the product shows.

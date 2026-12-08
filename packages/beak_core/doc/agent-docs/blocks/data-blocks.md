@@ -118,8 +118,8 @@ BeakBlock _taskTimeline() => BeakCardBlock(
       sorts: [TaskModel.startsAt.descending()],
       pagination: const BeakPagination(perPage: 8),
     ),
-    titleField: TaskModel.title.column,
-    timeField: TaskModel.startsAt.column,
+    titleField: TaskModel.title,
+    timeField: TaskModel.startsAt,
   ),
 );
 ```
@@ -152,9 +152,9 @@ BeakScreen plannerPage() => BeakScreen(
 BeakBlock _board() => BeakKanbanBlock(
   model: const TaskModel(),
   groupField: TaskModel.status,
-  titleField: TaskModel.title.column,
-  subtitleField: TaskModel.category.column,
-  sortField: TaskModel.position.column,
+  titleField: TaskModel.title,
+  subtitleField: TaskModel.category,
+  sortField: TaskModel.position,
   label: 'Chores',
 );
 ```
@@ -164,11 +164,11 @@ The board makes one column per value of `groupField`, which must be an enum fiel
 ```dart title="examples/showcase/lib/pages/data_blocks.dart"
 BeakBlock _calendar() => BeakCalendarBlock(
   model: const TaskModel(),
-  titleField: TaskModel.title.column,
-  startField: TaskModel.startsAt.column,
-  endField: TaskModel.endsAt.column,
-  allDayField: TaskModel.allDay.column,
-  categoryField: TaskModel.category.column,
+  titleField: TaskModel.title,
+  startField: TaskModel.startsAt,
+  endField: TaskModel.endsAt,
+  allDayField: TaskModel.allDay,
+  categoryField: TaskModel.category,
   label: 'Chore calendar',
 );
 ```

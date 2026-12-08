@@ -35,6 +35,7 @@ $ beak migrate
   generated  up to date (19 files)
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260929_054949_create_assets_table
 ...
 migrated  20260929_055002_create_tasks_table
@@ -254,9 +255,9 @@ BeakBlock _daily(String title, BeakChartType type) => BeakChartBlock(
 BeakBlock _board() => BeakKanbanBlock(
   model: const TaskModel(),
   groupField: TaskModel.status,
-  titleField: TaskModel.title.column,
-  subtitleField: TaskModel.category.column,
-  sortField: TaskModel.position.column,
+  titleField: TaskModel.title,
+  subtitleField: TaskModel.category,
+  sortField: TaskModel.position,
   label: 'Chores',
 );
 ```

@@ -371,7 +371,7 @@ void main() {
 }
 ```
 
-Run in a scratch project made with `beak create`, it ends with `All tests passed!` and one skipped group, the relation group, waiting for `relationModels`, which is the suite telling you what this source leaves out.
+Run in a scratch project made with `beak create`, it ends with `All tests passed!`. The source has no relationships, so the run holds no relation group; name `relationModels` to add one.
 
 ## Prove it with the contract suite
 
@@ -420,7 +420,7 @@ runBeakDataSourceContract(
 | `create` | Builds a fresh source for each test. |
 | `seed` | Puts records into your store. The suite cannot know how: the in-memory source has `seed`, a SQL one needs SQL, a Serverpod one needs a session. |
 | `sortableTextColumn`, `numericColumn` | Optional. Defaults to the first string column and the first int or decimal column. Without a numeric column the sum and average tests are skipped. |
-| `relationModels` | Optional. The models whose relationships the relation groups exercise: eager loads (plain, filtered, nested), `attach` and `detach`. Their related tables must be in `registry` and seedable through `seed`, which also carries the foreign keys. Left empty, the suite runs one skipped test in place of the relation groups, so the gap shows in the output. |
+| `relationModels` | Optional. The models whose relationships the relation groups exercise: eager loads (plain, filtered, nested), `attach` and `detach`. Their related tables must be in `registry` and seedable through `seed`, which also carries the foreign keys. Left empty, the suite registers no relation groups. |
 | `seedLinks` | Optional. Writes many-to-many links the way your store holds them (pivot rows). Without it the suite links through your own `attach`, so a broken `attach` fails the load tests too. |
 
 ```console
@@ -496,14 +496,16 @@ registerBeakCommitRoutes(
     registry: registry,
     source: dataSource,
     policy: enforced,
-    preparePlan: preparePlan,
-    finalizePlan: finalizePlan,
-    executeOperation: executeOperation,
-    trees: trees,
-    mapException: mapException,
-    receipts: commitReceipts,
+    preparePlan: commit.preparePlan,
+    finalizePlan: commit.finalizePlan,
+    executeOperation: execute,
+    trees: commit.trees,
+    mapException: commit.mapException,
+    onUnexpectedError: onUnexpectedError,
+    receipts: commit.tables.receipts,
     maxStagedReceipts:
-        maxStagedReceipts ?? BeakGraphCommitService.defaultMaxStagedReceipts,
+        commit.maxStagedReceipts ??
+        BeakGraphCommitService.defaultMaxStagedReceipts,
     now: now,
     generateId: generateId,
   ),

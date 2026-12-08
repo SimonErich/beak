@@ -362,6 +362,7 @@ final class CategoryResource extends BeakResource {
 A custom page: a route, a navigation entry and a block tree. `BeakScreen` implements `BeakDestination`.
 
 ```dart title="packages/beak_frontend/lib/src/panel/beak_screen.dart"
+/// Creates a custom screen routed at [path].
 const BeakScreen({
   required this.path,
   required this.title,
@@ -372,6 +373,7 @@ const BeakScreen({
   this.showInNav = true,
   this.framed = true,
   this.canAccess,
+  this.heading,
 });
 ```
 
@@ -386,6 +388,7 @@ const BeakScreen({
 | `showInNav` | `bool` | `true` | Whether the screen appears in the sidebar. Set false for detail pages reached only by navigation (e.g. an invoice document). |
 | `framed` | `bool` | `true` | Whether to provide the standard page header, gutters and scrolling. The frame does not add a card or background behind the body: card, chart and table blocks own their surfaces. Wrap the body in a `BeakCardBlock` to deliberately place it on one shared surface. Set false for full-bleed screens like a calendar or kanban board. |
 | `canAccess` | `bool Function()?` | `null` (allowed) | Live presentation permission. Denied pages are removed from navigation and commands, redirect direct routes to `/403`, and do not mount their body. Re-evaluated on rebuild or router refresh. Server policies independently authorize data requests. |
+| `heading` | `BeakScreenHeading Function(BuildContext context)?` | `null` | The framed header, built again each hour and whenever the language changes, for a title that follows the time of day and a subtitle such as today's date. Without one the header shows `title`. |
 
 `effectiveNavigationTitle` is `navigationTitle ?? title`, and `location` is `path`. A screen at `/` becomes the landing page. The block reference is [Blocks](blocks.md).
 
@@ -427,6 +430,8 @@ const BeakNavigation({
   this.showCurrentRecord = true,
   this.currentRecordBranch = false,
   this.searchInHeader = true,
+  this.attention = const [],
+  this.help,
 });
 ```
 
@@ -444,6 +449,8 @@ const BeakNavigation({
 | `showCurrentRecord` | `bool` | `true` | Includes the loaded current record under its resource when applicable. |
 | `currentRecordBranch` | `bool` | `false` | Presents the current record as a contextual branch without a repeated icon. |
 | `searchInHeader` | `bool` | `true` | Shows a full command-search field in the shell header. |
+| `attention` | `List<BeakAttentionSource>` | `const []` | What needs attention, behind a bell in the top bar with its count; no bell when empty. The same sources can feed a `BeakAttentionBlock`. |
+| `help` | `BeakHelp?` | `null` | Explains the panel behind a help button in the top bar. |
 
 ```dart title="examples/foodio-adminpanel/lib/navigation.dart"
 searchPlaceholder: 'Search orders, customers, invoices…',
@@ -972,7 +979,7 @@ A host with its own router and app widget can mount Beak's routes and skip `Beak
 - `packages/beak_frontend/lib/src/panel/beak_panel_config.dart` is `BeakPanelConfig` and its validation.
 - `packages/beak_frontend/lib/src/panel/beak_resource.dart` is `BeakResource` and `BeakIconToken`.
 - `packages/beak_frontend/lib/src/panel/beak_screen.dart`, `beak_destination.dart`, `beak_navigation.dart`, `beak_auth_config.dart`, `beak_maintenance_config.dart`, `beak_notifications.dart`, `beak_routes.dart` and `beak_theme_controller.dart` are the smaller types in the same directory.
-- `packages/beak_frontend/lib/src/panel/beak_router.dart` builds the routes, the shell and the idle lock.
+- `packages/beak_frontend/lib/src/panel/beak_router.dart` builds the routes; `beak_shell.dart` builds the shell and `beak_idle_lock.dart` the idle lock.
 - `packages/beak_frontend/lib/src/di/beak_locator.dart` registers the container.
 - `packages/beak_frontend/lib/src/formatting/beak_formatting.dart` and `packages/beak_core/lib/src/formatting/beak_format_policy.dart` hold the display policy.
 - `packages/beak_frontend/lib/src/data/model_beak_data_source.dart` applies `mapException` and the refresh policy.

@@ -14,6 +14,11 @@ $ beak make:resource Product --fields name:string!,price:decimal!,active:bool
   created lib/resources/products/product_resource.dart
   1 model · 1 resource class · 0 screens · 0 overrides
   generated  5 of 9 files
+             lib/resources/products/models/product.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/panel.g.dart
+             lib/beak/server.g.dart
+  created    lib/migrations/create_products_table.dart
 ```
 
 The schema class is the only place the fields exist. This is what the command wrote (imports and the `part` line trimmed):
@@ -43,10 +48,11 @@ final class Product extends BeakSchema {
 $ beak migrate
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260929_121946_create_products_table
 ```
 
-The first two lines are Beak's own tables for graph-commit receipts and the effects outbox. They appear once per database. A project made with the default `Note` example lists a `create_notes_table` line as well.
+The first three lines are Beak's own: the tables for graph-commit receipts and the effects outbox, and a creation-time column on the receipts. They appear once per database. A project made with the default `Note` example lists a `create_notes_table` line as well.
 
 Now the panel has to show the section. That depends on who owns `lib/main.dart`, see [Two ways to boot a panel](../start-here/generated-or-authored.md).
 
@@ -73,6 +79,10 @@ $ beak make:resource Category --fields name:string!
   created lib/resources/categories/category_resource.dart
   2 models · 2 resource classes · screens and overrides not applicable (lib/main.dart is authored)
   generated  4 of 8 files
+             lib/resources/categories/models/category.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/server.g.dart
+  created    lib/migrations/create_categories_table.dart
 
   lib/main.dart is yours; register the resource there:
     import 'resources/categories/category_resource.dart';

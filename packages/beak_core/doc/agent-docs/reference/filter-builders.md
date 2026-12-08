@@ -32,15 +32,23 @@ Every builder takes `label` (default: the field's label) and `advanced` (default
 
 `BeakFilterDef` is the sealed base of every definition. The list and the filter bar switch over it exhaustively.
 
-```dart title="packages/beak_frontend/lib/src/filters/beak_filter_widget.dart"
+```dart title="packages/beak_frontend/lib/src/filters/beak_filter_def.dart"
 sealed class BeakFilterDef {
   /// Creates a filter over [field] labelled [label].
-  const BeakFilterDef({
+  BeakFilterDef({
     required this.column,
     required this.field,
     this._label,
     this.advanced = false,
   });
+
+  /// Creates a filter over the [scalar] field, constraining its own column.
+  BeakFilterDef.scalar(
+    BeakScalarField<Object> scalar, {
+    this._label,
+    this.advanced = false,
+  }) : column = scalar.column,
+       field = scalar;
 
   /// The column the filter constrains.
   final BeakColumn column;
@@ -74,7 +82,7 @@ Definitions with a public constructor: `BeakTextFilter`, `BeakBoolFilter`, `Beak
 
 ### Builder signatures
 
-```dart title="packages/beak_frontend/lib/src/filters/beak_filter_widget.dart"
+```dart title="packages/beak_frontend/lib/src/filters/beak_filter_def.dart"
 BeakTextFilter textFilter({String? label, bool advanced = false}) =>
     BeakTextFilter(field: this, label: label, advanced: advanced);
 // ...
@@ -133,7 +141,7 @@ These four definitions take only the base fields. Their constructor is `(field: 
 
 ### Number range
 
-```dart title="packages/beak_frontend/lib/src/filters/beak_filter_widget.dart"
+```dart title="packages/beak_frontend/lib/src/filters/beak_filter_def.dart"
 BeakNumberRangeFilter({
   required BeakScalarField<Object> field,
   super.label,
@@ -144,7 +152,7 @@ BeakNumberRangeFilter({
   this.maximumLabel,
   this.placeholder,
 }) : assert(showMinimum || showMaximum),
-     super(column: field.column, field: field);
+     super.scalar(field);
 ```
 
 | Parameter | Type | Default | Meaning |
@@ -173,14 +181,14 @@ The snippet comes from the filter bar test, where `field` is a `BeakScalarField<
 
 `BeakSemanticRangeFilter` is the inclusive range for fields whose values are not plain numbers: exact money and decimals, calendar dates, times, durations and percentages. Its inputs parse and encode through the column's semantic, so the predicate carries the exact stored representation.
 
-```dart title="packages/beak_frontend/lib/src/filters/beak_filter_widget.dart"
+```dart title="packages/beak_frontend/lib/src/filters/beak_filter_def.dart"
 BeakSemanticRangeFilter({
   required BeakScalarField<Object> field,
   super.label,
   super.advanced,
   this.inline = false,
   this.presets = const [],
-}) : super(column: field.column, field: field);
+}) : super.scalar(field);
 ```
 
 | Parameter | Type | Default | Meaning |
@@ -207,7 +215,7 @@ The predicate is an AND of `gte` and `lte` (or a single one when a bound is open
 
 ### Relation select
 
-```dart title="packages/beak_frontend/lib/src/filters/beak_filter_widget.dart"
+```dart title="packages/beak_frontend/lib/src/filters/beak_filter_def.dart"
 BeakRelationSelectFilter({
   required this.relationField,
   String? label,
@@ -257,7 +265,7 @@ final recentlyCancelled = OrderModel.cancelledAt.onOrAfter(
 
 `BeakChoiceFilter` offers named predicates and ORs the selected ones. The predicates are arbitrary `BeakFilter` values, so a choice can be a compound domain condition.
 
-```dart title="packages/beak_frontend/lib/src/filters/beak_filter_widget.dart"
+```dart title="packages/beak_frontend/lib/src/filters/beak_filter_def.dart"
 BeakChoiceFilter({
   required BeakScalarField<Object> field,
   super.label,
@@ -270,7 +278,7 @@ BeakChoiceFilter({
   this.showLabel = true,
   super.advanced,
 }) : assert(columns > 0),
-     super(column: field.column, field: field);
+     super.scalar(field);
 ```
 
 | Parameter | Type | Default | Meaning |
@@ -428,7 +436,7 @@ this.searchPlaceholder,
 
 `BeakFilterBar` renders a list of definitions and reports the combined predicate. The list page builds one from `resource.effectiveFilters`; a hand-built page wires it the same way.
 
-```dart title="packages/beak_frontend/lib/src/filters/beak_filter_widget.dart"
+```dart title="packages/beak_frontend/lib/src/filters/beak_filter_bar.dart"
 const BeakFilterBar({
   required this.filters,
   required this.onChanged,
@@ -480,7 +488,9 @@ Each definition contributes at most one predicate under its `key`. The bar combi
 
 ## Source
 
-- `packages/beak_frontend/lib/src/filters/beak_filter_widget.dart`: definitions, builders, `BeakFilterBar`, `beakFilterSummary`.
+- `packages/beak_frontend/lib/src/filters/beak_filter_def.dart`: the definitions and field builders.
+- `packages/beak_frontend/lib/src/filters/beak_filter_bar.dart`: `BeakFilterBar`.
+- `packages/beak_frontend/lib/src/filters/beak_filter_summary.dart`: `beakFilterSummary`.
 - `packages/beak_frontend/lib/src/filters/beak_default_filters.dart`: `beakDefaultFiltersOf`.
 - `packages/beak_frontend/lib/src/filters/beak_semantic_range_control.dart`: the semantic range editor (internal, not exported).
 - `packages/beak_frontend/lib/src/query/beak_list_definition.dart`: `BeakListDefinition`.

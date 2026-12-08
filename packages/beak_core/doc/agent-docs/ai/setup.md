@@ -44,30 +44,30 @@ A run in a fresh scratch project, real output:
 ```console
 $ beak agents --remove
   agents   CLAUDE.md deleted · AGENTS.md stripped
-  skills   .claude/skills: 7 removed
-  skills   .agents/skills: 7 removed
+  skills   .claude/skills: 17 removed
+  skills   .agents/skills: 17 removed
 $ beak agents --check
   would append the block to AGENTS.md
   would create CLAUDE.md
   docs     Beak 0.9.0
-  skills   .claude/skills: 7 to be installed
-  skills   .agents/skills: 7 to be installed
+  skills   .claude/skills: 17 to be installed
+  skills   .agents/skills: 17 to be installed
   run `beak agents` to bring them up to date
 $ echo $?
 1
 $ beak agents
   agents   AGENTS.md appended · CLAUDE.md created
   docs     Beak 0.9.0
-  skills   .claude/skills: 7 installed
-  skills   .agents/skills: 7 installed
+  skills   .claude/skills: 17 installed
+  skills   .agents/skills: 17 installed
 $ beak agents
   agents   up to date
   docs     Beak 0.9.0
-  skills   .claude/skills: 7 up to date
-  skills   .agents/skills: 7 up to date
+  skills   .claude/skills: 17 up to date
+  skills   .agents/skills: 17 up to date
 ```
 
-A second run writes nothing. The skill count is seven in a project that depends on `beak`; `beak-serverpod-setup` is the eighth, and it appears when `beak_serverpod` is among the resolved packages. Without `flutter pub get` there is no resolved package. `beak agents` still writes the block, then prints the reason and the fix:
+A second run writes nothing. A project that depends on `beak` gets 17 skills, from `beak` and `beak_frontend`; `beak-serverpod-setup` is the eighteenth, and it appears when `beak_serverpod` is among the resolved packages. Without `flutter pub get` there is no resolved package. `beak agents` still writes the block, then prints the reason and the fix:
 
 ```console
 $ beak agents
@@ -138,8 +138,8 @@ Run against a `CLAUDE.md` that held two lines of team rules, Beak appended the b
 $ beak agents
   agents   AGENTS.md created · CLAUDE.md appended
   docs     Beak 0.9.0
-  skills   .claude/skills: 7 installed
-  skills   .agents/skills: 7 installed
+  skills   .claude/skills: 17 installed
+  skills   .agents/skills: 17 installed
 ```
 
 Damage one marker and the next run refuses to write that file:
@@ -148,8 +148,8 @@ Damage one marker and the next run refuses to write that file:
 $ beak agents
   agents   up to date
   docs     Beak 0.9.0
-  skills   .claude/skills: 7 up to date
-  skills   .agents/skills: 7 up to date
+  skills   .claude/skills: 17 up to date
+  skills   .agents/skills: 17 up to date
   ! AGENTS.md: the BEGIN marker has no END marker; fix or delete the markers in the file
 ```
 
@@ -157,7 +157,7 @@ The exit code is `1`. `beak doctor` reports the same text as a warning.
 
 ## Skills
 
-Eight workflow skills ship inside the packages and are versioned with them. A skill is a workflow with a verification gate and an example prompt; the knowledge stays in the docs.
+Eighteen workflow skills ship inside the packages and are versioned with them. A skill is a workflow with a verification gate and an example prompt; the knowledge stays in the docs.
 
 | Skill | Package | Use it for |
 | --- | --- | --- |
@@ -167,7 +167,17 @@ Eight workflow skills ship inside the packages and are versioned with them. A sk
 | `beak-add-business-rule` | `beak` | A rule that must hold on every save: validation, derived values, named actions |
 | `beak-secure-api` | `beak` | Roles, row scopes, read-only fields, hidden columns |
 | `beak-upgrade` | `beak` | Moving a project to a newer Beak release |
-| `beak-frontend-build-screens` | `beak_frontend` | Table, form, wizard and dashboard layout |
+| `beak-serverpod-add-model` | `beak` | Exposing one more Serverpod model in a generated admin |
+| `beak-serverpod-bind-write` | `beak` | Routing an admin model's writes through the project's existing use cases |
+| `beak-frontend-build-screens` | `beak_frontend` | Picking the screen skill for a job; it links the eight below |
+| `beak-frontend-add-list` | `beak_frontend` | A list's columns, filters, presets and row actions |
+| `beak-frontend-add-form` | `beak_frontend` | A create or edit form's cards, tabs, inputs and rules |
+| `beak-frontend-add-detail-screen` | `beak_frontend` | A record's detail page with sections and related rows |
+| `beak-frontend-add-wizard` | `beak_frontend` | A create or edit flow as validated steps with one final save |
+| `beak-frontend-add-action` | `beak_frontend` | A record, bulk, global or model-command action |
+| `beak-frontend-add-export` | `beak_frontend` | A CSV export of a list's current query and columns |
+| `beak-frontend-add-page` | `beak_frontend` | A dashboard or custom page built from blocks |
+| `beak-frontend-theme` | `beak_frontend` | The panel's look: `BeakTheme`, Gabel, token overrides |
 | `beak-serverpod-setup` | `beak_serverpod` | An admin app inside a Serverpod 4 workspace |
 
 Each skill installs to `<workspace root>/<target>/skills/<name>/` for every target. The targets come from `--skills claude,agents,cursor` or `none`, then from `agents.skills` in `beak.yaml`, then from the agent folders the workspace already has, else `claude` and `agents`. Beak knows a skill is its own by the `.beak-skill.json` next to it (`package`, `version`, `sha256`). A skill nobody edited is replaced when the package ships a new one and removed when no package ships it any more. A skill you edited is kept, and `--force` replaces it. A skill that the `skills` CLI manages is skipped. [Prompt recipes](prompts.md) has an example prompt per skill.
@@ -193,7 +203,7 @@ In a pub workspace (a Serverpod project is one), the docs copy and the skills go
 | Check | Command or prompt | Passes when |
 | --- | --- | --- |
 | Files are current | `beak agents --check` | Exit `0` |
-| Project health, agent group included | `beak doctor` | `AGENTS.md has the Beak 0.9.0 block`, `CLAUDE.md reads AGENTS.md`, `docs bundle for Beak 0.9.0 is in .dart_tool/beak/docs`, `7 Beak skills installed, all current` |
+| Project health, agent group included | `beak doctor` | `AGENTS.md has the Beak 0.9.0 block`, `CLAUDE.md reads AGENTS.md`, `docs bundle for Beak 0.9.0 is in .dart_tool/beak/docs`, `17 Beak skills installed, all current` |
 | The docs copy is the resolved version | `beak docs --json` | `version` equals the version in `pubspec.lock` for `beak_core` |
 | The agent saw the block | Ask it to state the Beak version `AGENTS.md` names and the folder it says to read first | It answers `0.9.0` and `.dart_tool/beak/docs/ai-index.md` without opening a file |
 | The agent reads before it writes | Ask for a change, then read its tool calls | It opens `ai-index.md` and one page from the task map before the first edit |
@@ -208,7 +218,7 @@ $ beak doctor
   OK   CLAUDE.md reads AGENTS.md
   OK   AGENTS.md is 2 KiB
   OK   docs bundle for Beak 0.9.0 is in .dart_tool/beak/docs
-  OK   7 Beak skills installed, all current
+  OK   17 Beak skills installed, all current
   OK   CLI 0.9.0 matches project Beak 0.9.0
 All checks passed.
 ```

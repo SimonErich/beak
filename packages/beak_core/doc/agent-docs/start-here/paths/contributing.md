@@ -47,20 +47,7 @@ While you iterate, run one check at a time, as the [Contributing tab](../../cont
 
 ## The obers_ui pin
 
-The panel builds on obers_ui, which the pubspecs pin by git commit. `melos bootstrap` fetches that commit, so the pin has to be fetchable from `github.com/SimonErich/obers_ui`, and today it is. It is also older than the code: `beak_frontend` uses obers_ui APIs the pinned commit does not have, so a fresh clone does not compile the panel packages until you link a local checkout.
-
-```bash
-# clone obers_ui next to this repository, then, in this one:
-melos run link-obers-ui
-```
-
-To go back to the pinned commits, run the script made for it (`melos run link-obers-ui -- --unlink` does not work, because Melos 6.3.3 appends the flag to the end of the whole script):
-
-```bash
-melos run unlink-obers-ui
-```
-
-Unlink before you commit or tag a release: the tracked lockfiles of a few examples record the linked state while you are linked. [Working with obers_ui](../../contributing/working-with-obers-ui.md) has the rest.
+The panel builds on obers_ui, which the pubspecs pin by git commit, and `melos bootstrap` fetches that commit from `github.com/SimonErich/obers_ui`. A fresh clone needs nothing else. When a change spans both repositories, [Working with obers_ui](../../contributing/working-with-obers-ui.md) shows how to work against a local checkout and how to go back to the pin.
 
 ## Where to pick up work
 

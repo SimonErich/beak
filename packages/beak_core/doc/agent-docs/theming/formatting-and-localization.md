@@ -283,7 +283,7 @@ test(
 );
 ```
 
-`useLocalTime` is always sent as `false`. The server has no business knowing where the browser is, so a policy on `useLocalTime: true` produces a screen in device time and a file in UTC. Set `timeZoneOffsetMinutes` when the two must match. The server rejects a policy with an unknown locale, a precision outside 0 to 12, an offset beyond a day, or a date pattern that is longer than 64 characters or that `intl` cannot format, with `422` and `Malformed export formatting: ...`. [Export to CSV](../recipes/export-to-csv.md) walks through the button, and [Search and export](../backend/search-and-export.md) lists the route.
+`useLocalTime` is always sent as `false`. The server has no business knowing where the browser is, so a policy on `useLocalTime: true` produces a screen in device time and a file in UTC. Set `timeZoneOffsetMinutes` when the two must match. The server rejects a policy with an unknown locale, a precision outside 0 to 12, an offset beyond a day, or a date pattern that is longer than 64 characters or that `intl` cannot format, with `422` and `Malformed spec body: ...`. [Export to CSV](../recipes/export-to-csv.md) walks through the button, and [Search and export](../backend/search-and-export.md) lists the route.
 
 ## The language of the controls
 
@@ -293,7 +293,7 @@ test(
 
 Checked in a German panel (the Aviary with `locale: Locale('de')`): the Create, Edit and Delete buttons (`Erstellen`, `Bearbeiten`, `Löschen`), Save (`Speichern`), the table footer (`Einträge pro Seite`, `1–8 von 8 Einträgen`, `8 Einträge`), the column menu, the pagination labels, and `Nicht verfügbar` where a custom field has no renderer registered. Archive and its confirmation dialog are tested too.
 
-Wired to `BeakLocalizations` in the source: the sign-in, register and recovery screens and their errors, yes and no badges, relative timestamps, loading and retry states, the command bar, the list toolbar, the filter sheet and the saved-views dialog, relation attach and detach, the `Back` button, the undo button and the delete toast, the notification bell and the pending-actions banner, the not-found page, a generic sentence in place of the message of a `configuration`, `storage`, `internal` or `transport` failure, and the controls of a form: the save status and compare buttons, the draft buttons and the `Draft saved` line, the `Inspect form` button, the review and leave dialogs, the wizard's step buttons, the upload field and the gallery (with a screen-reader name for each picture and each row button), and the import view's field label, buttons, hints and progress lines.
+Wired to `BeakLocalizations` in the source: the sign-in, register and recovery screens and their errors, yes and no badges, relative timestamps, loading and retry states, the command bar, the list toolbar, the filter sheet and the saved-views dialog, relation attach and detach, the `Back` button, the undo button and the delete toast, the notification bell and the pending-actions banner, the not-found page, a generic sentence in place of the message of a `configuration`, `storage`, `internal` or `transport` failure, and the controls of a form: the save status and compare buttons, the draft buttons and the `Draft saved` line, the `Inspect form` button, the review and leave dialogs, the wizard's step buttons, the upload field and the gallery (with a screen-reader name for each picture and each row button), and the import view's field label, buttons, hints and progress lines. The form's own messages are translated too: validation and parse errors, draft and recovery notices, the option pickers, related-row and catalog controls, the review dialog's change kinds, and the form inspector.
 
 ### What is not
 
@@ -301,12 +301,9 @@ Everything in this table stays English in a German panel. It is what a sweep of 
 
 | Area | Stays English |
 | --- | --- |
-| Messages a form session writes itself | `Add at least 1 row.`, `Complete the related rows.`, `Complete the new related record.`, `Enter a valid amount.`, `Enter a valid number.`, `Choose Yes or No.` and `Choose an available option.` on attribute inputs, the parse errors of a semantic input (`Use hours:minutes:seconds, for example 2:30:00.`, `Must be valid JSON.`), the notices about a draft or a recovery snapshot that could not be stored, and `The file exceeds the limit of N bytes.` in the upload field. |
-| Form controls | The option pickers' `Loading options`, `No matching options.`, `Retry options` and `Options` heading. The `Add`, `Edit`, `Remove` and `Apply` buttons of related-records tables, with their screen-reader names. `More actions`, `Pick a date`, and `From` and `To` on a date range. The `Edit` link of a form section, the default `Details` card title, `Create <label>` and `Create new` on a create-in-place picker, and `Select <field> first.`. `Not set` on a three-state boolean input, and its `Yes` and `No` unless the column sets `trueLabel` and `falseLabel`. The catalog input's `Variant` and `Catalog categories`, and its `Search catalog`, `Add` and `Default` defaults, which are parameters you can set. The form inspector behind the `Inspect form` button. |
-| Import view | The default `title` of `BeakImportView` and `BeakBulkEditView` (`Import records`, `Review changes`), and the error messages the import writes itself, for example `Some import fields are not writable by your account.` and `Row N has already been saved. ...`. |
-| Lists | The Export button (`BeakListExport.label` defaults to `Export`) and the texts of an active filter chip (`From ...`, `Through ...`, `Active`). The semantic range control's `Custom` preset. |
+| Lists | The Export button (`BeakListExport.label` defaults to `Export`) and the semantic range control's `Custom` preset. |
 | Blocks | `Select a message` in the inbox, `Get Started` on a plan without a `ctaField`, the default `label` of each module block, the summary truncation line, and the text the obers_ui modules draw themselves ([Module blocks](../blocks/module-blocks.md)). |
-| Failures and words in code | The exception messages of domain failures (`errorMessage` shows those as written), the default titles of `BeakMaintenanceConfig`, the words `create` and `update` in the review dialog, and the model action runner's `This action is not permitted.` and `The outcome is not yet known...`. |
+| Failures and words in code | The exception messages of domain failures (`errorMessage` shows those as written), the default titles of `BeakMaintenanceConfig`, and the failure messages the form and batch repositories write themselves, such as `This save was interrupted...` and `Correct the batch preview before saving.`. |
 
 Not Beak's to translate: your own copy, the messages the server sends, and the CSV header, which is your column labels in the label files' template language. A boolean in a CSV reads `Yes` and `No` unless its column sets `trueLabel` and `falseLabel`.
 
@@ -353,7 +350,7 @@ localizationsDelegates: const [_FrenchBeakDelegate()],
 | --- | --- |
 | Labels, titles and enum labels | One language: plain strings in the schema. More: label files, which `beak generate` and `beak prepare` write onto the models in every language ([Labels in every language](../panel/labels.md)). |
 | Rule messages | A form in a German panel words the built-in column rules in German (`BeakLocalizations.validate`), keeping a rule's own `message:` such as `BeakPattern`'s. Record rules and the messages of server-side validation keep the text they were written with ([Validation rules](../reference/validation-rules.md)). |
-| Hard-coded English in the import view, the form inspector or one of the form controls above | Nothing overrides it from outside. Accept English for that control, or build the screen from blocks. |
+| Hard-coded English in one of the areas above | A default such as `BeakListExport.label` or a `BeakMaintenanceConfig` title is a parameter: pass your own text. Nothing overrides the rest from outside. Accept English for that control, or build the screen from blocks. |
 | A live language switch | `BeakLocalizedPanel` builds the configuration again for a new locale. The panel builds a new router and dependency scope and lands on `/`. |
 | Your own widgets | `BeakLocalizations.of(context)` and `BeakFormatting.of(context)`, as below. |
 
@@ -385,7 +382,7 @@ else if (snapshot.data case BeakErr<BeakDecimal>(:final error)) ...[
 - One empty value for screen and export. Changing it changes both.
 - Formula-looking CSV cells change. The exporter quotes commas, quotes and line breaks, and puts a `'` in front of a cell that starts with `=`, `+`, `-` or `@` (also behind leading spaces), so a spreadsheet reads it as text instead of running it. A cell that is only a number, such as `-5`, is left alone. That cell differs from what the screen shows, by one character.
 - English and German only. Every other language falls back to English until you supply a subclass.
-- The messages a form session and the import view write themselves stay English in a German panel; the import view's labels, buttons and hints are translated. The list toolbar, the filter sheet, the saved-views dialog and the record actions menu are translated, and so are built-in rule messages.
+- A few failure messages stay English in a German panel: the ones the form and batch repositories write themselves (an interrupted save, a batch preview that still has errors). The form's notices, the import view, the list toolbar, the filter sheet and its chips, the saved-views dialog, the record actions menu and the action messages are translated, and so are built-in rule messages.
 - No test covers right-to-left languages.
 
 ## Verify it

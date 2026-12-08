@@ -138,7 +138,7 @@ The query rows are the rules of `ServerpodQueryReader`. Generated resources use 
 | Relations | Nothing is loaded with the rows. `ServerpodRelationField` reads a nested object from a complete DTO for display | A query with relation loads is refused; attach and detach say `Resource "<key>" does not support attach.` |
 | Archived rows | Only if the endpoint takes `includeArchived` | The same exception |
 | Count (generated resources) | `count` with no column, computed from the list query's total | `Unsupported aggregate.` |
-| Delete | The `archive` callback. `forceDelete` and `restore` only when bound, never inferred | `BeakValidationException`: `Resource "<key>" does not support delete.` |
+| Delete | The `archive` callback. `forceDelete` and `restore` only when bound, never inferred | `BeakConfigurationException`: `Resource "<key>" does not support delete.` |
 | Ids | UUID strings and integers, decoded strictly. `42` decodes, `42.5` does not | `BeakValidationException` |
 | Form saves | Staged: the panel sends each operation of the save as its own create or update call | No single transaction; the result says `staged`, not `atomic`, and atomicity is your endpoint's |
 | Summaries, CSV export | Not implemented | `BeakConfigurationException`: `This data source does not support summaries.` and `This data source does not support CSV exports.` |

@@ -94,7 +94,7 @@ Future<void> main(List<String> args) async {
 
 ```
 
-A `beak.yaml` problem prints to stdout and exits `1`, and a file system error prints one `error:` line to stdout and exits `74`.
+Output goes to stdout and failures to stderr. A failure Beak reports itself is one `error: <what>` line, with the remedy indented under it when there is one; a `beak.yaml` problem is such a line and exits `1`, and a file system error is one and exits `74`. `prepare`'s list of problems (`Cannot generate: fix these first:`) goes to stderr too.
 
 ### Commands that run prepare first
 
@@ -107,18 +107,18 @@ Scaffolds a project directory named after the package.
 ```console
 beak create <name> [--authored] [--[no-]example] [--[no-]pub]
                    [--skills claude,agents,cursor|none]
-                   [--beak-ref <ref> | --beak-path <path>]
+                   [--beak-ref <ref> | --beak-path <dir>]
 ```
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `<name>` | required | A Dart package name, `^[a-z][a-z0-9_]*$` |
 | `--authored` | off | Write a `lib/main.dart` you own, a `BeakPanel(resources: [...])`, plus the example's `NoteResource`. Otherwise `lib/main.dart` is generated. Same result as `beak eject main` afterwards |
-| `--[no-]example` | on | Write the example `Note` schema class and its `resources:` entry in `beak.yaml`. `--no-example` starts empty, for `make:resource` |
+| `--[no-]example` | on | Write the example `Note` schema class and its `resources:` entry in `beak.yaml`. `--no-example` starts empty, for `make:resource`. On here, off in `beak init` |
 | `--[no-]pub` | on | Run `flutter pub get`, then `prepare` and the agent files. `--no-pub` writes the files, prints what to run, and needs no network |
 | `--skills` | the agent folders the project has, then `claude` and `agents` | Where the workflow skills are installed: any of `claude`, `agents`, `cursor`, comma separated, or `none` |
 | `--beak-ref` | `v0.9.0` (the CLI's release tag) | The git ref the pubspec depends on |
-| `--beak-path` | none | Depend on a local checkout (`<path>/packages/beak`) instead of git, written into the pubspec as a normalised absolute path. `<path>` is the repo root: without `packages/beak` under it the command stops. Cannot be combined with `--beak-ref` |
+| `--beak-path` | none | Depend on a local checkout (`<dir>/packages/beak`) instead of git, written into the pubspec as a normalised absolute path. `<dir>` is the repo root: without `packages/beak` under it the command stops. Cannot be combined with `--beak-ref` |
 
 ```console
 $ beak create shop_admin --no-example --skills claude
@@ -134,7 +134,14 @@ $ beak create shop_admin --no-example --skills claude
 Resolving dependencies...
 Changed 142 dependencies!
   0 models · 0 resource classes · 0 screens · 0 overrides
+  no models yet: add a @Resource class under lib/, or run `beak make:resource Product`, then `beak prepare` again
   generated  6 of 7 files
+             lib/beak/registry.g.dart
+             lib/beak/panel.g.dart
+             lib/beak/app.g.dart
+             lib/beak/server.g.dart
+             bin/serve.dart
+             bin/migrate.dart
   agents     AGENTS.md updated · docs Beak 0.9.0, .dart_tool/beak/docs/ai-index.md
 
   next:
@@ -147,7 +154,7 @@ Changed 142 dependencies!
 The sequence is fixed:
 
 1. It writes the scaffold, before anything can fail on the network: `pubspec.yaml`, `beak.yaml`, the `Note` schema class at `lib/resources/notes/models/note.dart` (unless `--no-example`), `lib/main.dart`, `.gitignore`, `analysis_options.yaml`, `AGENTS.md` and `CLAUDE.md`.
-2. It runs `flutter create --platforms=web --no-pub --project-name <name> .` inside the new directory for `web/`. If that fails it prints a `skipped web/` line and carries on; `beak doctor` warns about the missing scaffold later.
+2. It runs `flutter create --platforms=web --no-pub --project-name <name> .` inside the new directory for `web/`. If that fails it prints a `warning: skipped web/` line on stderr and carries on; `beak doctor` warns about the missing scaffold later.
 3. It writes `test/widget_test.dart` and `README.md`, replacing what `flutter create` left.
 4. Unless `--no-pub`: `flutter pub get`, `beak prepare`, then the agent files and skills. A failed `pub get` still attempts `prepare` and the agent files, then exits `1`.
 
@@ -155,20 +162,20 @@ The pubspec depends on one package, `beak`, by git at the release tag (or by pat
 
 Usage errors, all exit `64`: a name that is not lower_snake_case, a name that is a Dart keyword or a package the project depends on (`beak`, `flutter`, `class`), both `--beak-ref` and `--beak-path`, a `--beak-path` with no `packages/beak` under it (for example `beak/packages/beak`, which names the package and not the repo root), an unknown `--skills` value, and any count of arguments other than one name.
 
-It refuses, with exit `1` and nothing written, when `<name>/` already exists and is not empty, or is a file. An empty directory is used. To add Beak to a project that is already there, use [`beak init`](#beak-init).
+It refuses, with exit `1` and nothing written, when `<name>/` already exists and is not empty, or is a file. An empty directory is used. To add Beak to a project that is already there, use [`beak init`](#beak-init). Like the failed `pub get`, the refusal is an `error:` line on stderr with what to do on the line below it.
 
 > **Note: beak create --help**
 >
 > ```console
 > Scaffold a new Beak project.
 >
-> Usage: beak create <name> [--authored] [--[no-]example] [--[no-]pub] [--skills claude,agents,cursor|none] [--beak-ref <ref> | --beak-path <path>]
+> Usage: beak create <name> [--authored] [--[no-]example] [--[no-]pub] [--skills claude,agents,cursor|none] [--beak-ref <ref> | --beak-path <dir>]
 > -h, --help                                  Print this usage information.
->     --beak-path=<path/to/beak>              Depend on a local Beak checkout, the repo root that holds packages/beak, instead of git. Use it when developing Beak itself.
 >     --beak-ref=<ref>                        The git ref of Beak to depend on.
 >                                             (defaults to "v0.9.0")
+>     --beak-path=<dir>                       Depend on a local Beak checkout, the repo root that holds packages/beak, instead of git. Use it when developing Beak itself.
 >     --authored                              Write a lib/main.dart the project owns, composing the panel from resource classes, instead of the generated one.
->     --[no-]example                          Write a first schema class, a Note. Pass --no-example to start from `beak make:resource`.
+>     --[no-]example                          Write a first schema class, a Note. On by default here, off in `beak init`; pass --no-example to start from `beak make:resource`.
 >                                             (defaults to on)
 >     --[no-]pub                              Run `flutter pub get`, then `beak prepare` and the agent files. Pass --no-pub to only write the files and print what to run.
 >                                             (defaults to on)
@@ -181,7 +188,7 @@ Adds the panel to a Flutter app that already exists and keeps its own `lib/main.
 
 ```console
 beak init [--entrypoint <path>] [--beak-ref <ref> | --beak-path <dir>]
-          [--example] [--[no-]pub] [--dry-run]
+          [--[no-]example] [--[no-]pub] [--dry-run]
 ```
 
 | Flag | Default | Meaning |
@@ -189,7 +196,7 @@ beak init [--entrypoint <path>] [--beak-ref <ref> | --beak-path <dir>]
 | `--entrypoint` | `lib/main.dart` when the app has none of its own, otherwise `lib/admin_main.dart` | The Dart file that boots the panel. Must sit directly under `lib/`. Refused when `beak.yaml` already sets a different `panel.entrypoint` |
 | `--beak-ref` | `v0.9.0` | Git ref of the dependency |
 | `--beak-path` | none | Local checkout instead of git, the repo root that holds `packages/beak`. A relative path is relative to the app and is written normalised and absolute, as `beak create` does; a directory without `packages/beak` is a usage error (exit `64`) |
-| `--example` | off | Also write the `Note` schema class and `NoteResource` |
+| `--[no-]example` | off | Also write the `Note` schema class and `NoteResource`, the same files `beak create --authored` writes. Off here, on in `beak create` |
 | `--[no-]pub` | on | `flutter pub get`, `beak prepare`, the agent files |
 | `--dry-run` | off | Print what would be written |
 
@@ -214,26 +221,26 @@ What it writes, each step only when missing, so a second run repairs and changes
 | `pubspec.yaml` | The `beak` dependency, added with comments preserved |
 | `beak.yaml` | `name`, `api.baseUrl` and `panel.entrypoint`. An existing file gets only the `panel:` key |
 | the entrypoint | An authored `BeakPanel(resources: [...])`. An existing file is left as it was |
-| `.gitignore` | A `# BEGIN beak` to `# END beak` block: `/bin/serve.dart`, `/bin/migrate.dart`, `/*.db*`, `/storage/`, `.env` |
+| `.gitignore` | A `# BEGIN beak` to `# END beak` block with the lines `beak create` writes for what Beak generates, less `/lib/main.dart`: `/bin/serve.dart`, `/bin/migrate.dart`, `.env`, `/storage/` and the SQLite files `/*.db`, `/*.db-journal`, `/*.db-wal`, `/*.db-shm` |
 
 Then, unless `--no-pub` or `--dry-run`, it runs `flutter pub get`, `prepare` and the agent files, and prints what to run next: `beak make:resource` unless `--example` wrote a `Note`, then `beak migrate`, `beak dev` and the `flutter run -d chrome -t <entrypoint>` line. `panel.entrypoint` is what stops `prepare` from writing `lib/main.dart`, see [beak.yaml](beak-yaml.md#panel).
 
 `beak init` takes no arguments (`64`), and `64` is also the exit for `--beak-ref` together with `--beak-path` and for an `--entrypoint` that is not a Dart file directly under `lib/`.
 
-It exits `1` for: no `pubspec.yaml`, a pubspec that is not valid YAML, a project without `flutter: sdk: flutter`, and any project that belongs to a Serverpod workspace. The message names both ways into one: [the admin app in your workspace](../serverpod/admin-app/index.md), and the [client bridge](../serverpod/bridge/index.md), which is wired by hand.
+It exits `1` for: no `pubspec.yaml`, a pubspec that is not valid YAML or declares no `name:`, a project without `flutter: sdk: flutter`, an `--entrypoint` other than the `panel.entrypoint` that `beak.yaml` sets, a failed `flutter pub get`, and any project that belongs to a Serverpod workspace. Each prints an `error:` line on stderr with what to do below it. The Serverpod one names both ways in: [the admin app in your workspace](../serverpod/admin-app/index.md), and the [client bridge](../serverpod/bridge/index.md), which is wired by hand. Warnings, such as a `theme.preset` whose package the pubspec lacks, print as `warning:` lines on stderr and do not stop it.
 
 > **Note: beak init --help**
 >
 > ```console
 > Add the Beak admin panel to an existing Flutter app.
 >
-> Usage: beak init [--entrypoint <path>] [--beak-ref <ref> | --beak-path <dir>] [--example] [--[no-]pub] [--dry-run]
+> Usage: beak init [--entrypoint <path>] [--beak-ref <ref> | --beak-path <dir>] [--[no-]example] [--[no-]pub] [--dry-run]
 > -h, --help                 Print this usage information.
 >     --entrypoint=<path>    The Dart file, directly under lib/, that boots the panel. Defaults to lib/main.dart when the app has none of its own, and lib/admin_main.dart otherwise.
 >     --beak-ref=<ref>       The git ref of Beak to depend on.
 >                            (defaults to "v0.9.0")
 >     --beak-path=<dir>      Depend on a local Beak checkout, the repo root that holds packages/beak, instead of git. Use it when developing Beak itself.
->     --example              Also write a first schema class and resource, a Note.
+>     --[no-]example         Also write a first schema class and its resource, a Note. Off by default here, on in `beak create`.
 >     --[no-]pub             Run `flutter pub get` and `beak prepare` afterwards.
 >                            (defaults to on)
 >     --dry-run              Report what would be written without writing it.
@@ -247,6 +254,11 @@ Regenerates everything Beak derives from what you declare. It takes no flags.
 $ beak prepare
   2 models · 2 resource classes · 0 screens · 1 override
   generated  5 of 9 files
+             lib/resources/products/models/product.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/server.g.dart
+             lib/beak/panel.g.dart
+             lib/beak/app.g.dart
   agents     up to date · docs Beak 0.9.0, .dart_tool/beak/docs/ai-index.md
 ```
 
@@ -260,7 +272,7 @@ $ beak prepare
 
 The exact content of each file is in [Generated files and symbols](generated-files.md). A file whose text is unchanged is not rewritten, which keeps Flutter's file watcher quiet. An entrypoint without the `// GENERATED BY` header belongs to the project and is left alone.
 
-The `generated` line reports the files written out of the files considered (`5 of 9`), or `up to date (N files)` when nothing changed. The files considered are the schema parts, whether they changed or not, and the wiring and entrypoints this project has.
+The `generated` line reports the files written out of the files considered (`5 of 9`), followed by the path of each file written, one per line, or `up to date (N files)` when nothing changed. The files considered are the schema parts, whether they changed or not, and the wiring and entrypoints this project has. A create-table migration it writes is listed as `created    lib/migrations/<file>.dart`.
 
 `panel.g.dart` and `app.g.dart` exist for a generated `lib/main.dart`, which runs the `BeakApp` in the second. With an authored `lib/main.dart`, or a `panel.entrypoint` in `beak.yaml`, the entrypoint builds its own `BeakPanel`, so `prepare` writes neither, `doctor` does not compare them, and it deletes a pair a generated entrypoint left behind (`removed    lib/beak/panel.g.dart, lib/beak/app.g.dart: nothing imports them`). A file of the project that imports either one, a widget test for `BeakApp` for instance, keeps both.
 
@@ -271,6 +283,13 @@ $ beak prepare
   0 models · 0 resource classes · 0 screens · 0 overrides
   no models yet: add a @Resource class under lib/, or run `beak make:resource Product`, then `beak prepare` again
   generated  7 of 7 files
+             lib/beak/registry.g.dart
+             lib/beak/panel.g.dart
+             lib/beak/app.g.dart
+             lib/beak/server.g.dart
+             lib/main.dart
+             bin/serve.dart
+             bin/migrate.dart
 ```
 
 On a problem it writes no wiring and exits `1`, listing everything at once:
@@ -332,8 +351,9 @@ against Serverpod, and writes:
 The command owns the `*.beak.dart` parts in the definitions package, its
 `lib/src/generated/` and the handler folder. A file whose contents change is
 rewritten; a generated file no input produces is deleted; a file in a generated
-folder without the `// GENERATED BY beak generate — DO NOT EDIT.` header is
-refused rather than deleted. The run also writes an inputs stamp (the
+folder that does not start with `// GENERATED BY` is refused rather than
+deleted. Every file the command writes starts with
+``// GENERATED BY `beak generate` — DO NOT EDIT.`` The run also writes an inputs stamp (the
 definition classes, the Serverpod models, the migrations, `beak.yaml` and the
 label files) that `--check` and `beak doctor` compare.
 
@@ -384,14 +404,14 @@ The panel is not started by `beak dev`: proxying Flutter's interactive console i
 Applies, inspects or rolls back migrations by running the project's generated `bin/migrate.dart`, which is worm's CLI over the same host the server uses. Migrations are never applied on boot, except for an in-memory SQLite database, which no other process could prepare.
 
 ```console
-beak migrate [up|status|down|fresh|refresh] [--pretend] [--step N]
-             [--steps N] [--seed] [--force] [-- <worm args>]
+beak migrate [up|status|down|fresh|refresh] [--pretend] [--steps N]
+             [--seed] [--force] [-- <worm args>]
 ```
 
 The verbs, quoted from the source:
 
-```dart title="packages/beak_cli/lib/src/commands/dev_command.dart"
-/// Apply the pending migrations.
+```dart title="packages/beak_cli/lib/src/commands/migrate_command.dart"
+/// Apply the pending migrations, or the next `--steps` of them.
 up('migrate'),
 
 /// List which migrations are applied and which are pending.
@@ -419,21 +439,21 @@ refresh('migrate:refresh');
 | Flag | Applies to | Meaning |
 | --- | --- | --- |
 | `--pretend` | `up` | Print the SQL, run nothing |
-| `--step=N` | `up` | Apply at most `N` pending migrations |
-| `--steps=N` | `down` | Roll back `N` batches (worm's default is `1`) |
+| `--steps=N` | `up`, `down` | `up`: apply at most `N` pending migrations. `down`: roll back `N` batches (worm's default is `1`). `--step=N` is another spelling |
 | `--seed` | `fresh` | Run the seeders afterwards |
 | `--force` | `fresh`, `refresh` | Required when `WORM_ENV=production` |
 | `-- <args>` | any | Everything after `--` goes to worm untouched |
 
-A flag the verb does not take is a usage error (exit `64`) that names the verb it belongs to, so `beak migrate up --steps 2` says ``--steps applies to `beak migrate down` ``, where it used to reach worm and end in worm's own usage with exit `2`.
+A flag the verb does not take is a usage error (exit `64`) that names the verbs it belongs to, before worm sees it: `beak migrate status --steps 2` says ``--steps applies to `beak migrate up` or `beak migrate down`, not `beak migrate status`, which takes no flags.`` A failure Beak reports itself, such as the production refusal below, is one `error:` line on stderr.
 
 ```console
 $ beak migrate status
 Migration                            | Batch | Status
 -----------------------------------------------------
-[ ] 20260926_000000_beak_commit_receipts | -     | pending
-[ ] 20260927_000000_beak_outbox          | -     | pending
-[ ] 20260929_121618_create_notes_table   | -     | pending
+[ ] 20260926_000000_beak_commit_receipts            | -     | pending
+[ ] 20260927_000000_beak_outbox                     | -     | pending
+[ ] 20261205_000000_beak_commit_receipts_created_at | -     | pending
+[ ] 20260929_121618_create_notes_table              | -     | pending
 
 $ beak migrate --pretend
 -- 20260929_121618_create_notes_table
@@ -444,10 +464,12 @@ Dry run complete — no changes made.
 $ beak migrate
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260929_121618_create_notes_table
 
 $ beak migrate down --steps 1
 reverted  20260929_121618_create_notes_table
+reverted  20261205_000000_beak_commit_receipts_created_at
 reverted  20260927_000000_beak_outbox
 reverted  20260926_000000_beak_commit_receipts
 
@@ -455,7 +477,7 @@ $ WORM_ENV=production beak migrate fresh
 error: refusing to run destructive command in production without --force
 ```
 
-The first two migrations are Beak's own tables for graph-commit receipts and the outbox; they are always in the host. A batch is one `migrate` run, so `down --steps 1` above undid all three. Output from `dart run` may add a `Running build hooks...` line in front of the child's output.
+The first three migrations are Beak's own, for graph-commit receipts, the outbox and a creation-time column on the receipts; they are always in the host. A batch is one `migrate` run, so `down --steps 1` above undid all four. Output from `dart run` may add a `Running build hooks...` line in front of the child's output.
 
 `WORM_ENV` selects `development` (the default), `staging`, `production` or `testing`. `beak migrate fresh` and `refresh` read it the way the server does, from the process environment over the project's `.env`, and refuse in production without `--force` with the message above. `beak seed` resolves it the same way and hands it to worm as `--env`. Worm's own gate and seeder filter, reached by running `dart run bin/migrate.dart` directly, read the process environment only. The database comes from `DATABASE_URL`, see [Configuration and environment](configuration.md#the-server).
 
@@ -466,13 +488,12 @@ Unknown verbs and more than one verb exit `64`. Known limit on SQLite: `migrate:
 > ```console
 > Apply, inspect or roll back migrations.
 >
-> Usage: beak migrate [up|status|down|fresh|refresh] [--pretend] [--step N] [--steps N] [--seed] [--force] [-- <worm args>]
+> Usage: beak migrate [up|status|down|fresh|refresh] [--pretend] [--steps N] [--seed] [--force] [-- <worm args>]
 > -h, --help         Print this usage information.
 >     --pretend      Print the SQL without running it (up).
 >     --seed         Run the seeders afterwards (fresh).
 >     --force        Allow it when WORM_ENV=production (fresh, refresh).
->     --step=<N>     Apply at most this many migrations (up).
->     --steps=<N>    Roll back this many batches (down).
+>     --steps=<N>    Apply at most this many migrations (up), or roll back this many batches (down).
 > ```
 
 ## beak seed
@@ -525,7 +546,12 @@ $ beak make:resource Product --fields name:string!,price:decimal!,active:bool
   created lib/resources/products/models/product.dart
   created lib/resources/products/product_resource.dart
   2 models · 1 resource class · 0 screens · 0 overrides
-  generated  5 of 9 files
+  generated  5 of 10 files
+             lib/resources/products/models/product.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/panel.g.dart
+             lib/beak/server.g.dart
+  created    lib/migrations/create_products_table.dart
 ```
 
 | File | Content |
@@ -571,7 +597,7 @@ The default table name comes from a small pluraliser (`Day` becomes `days`, `Per
 > ```console
 > Scaffold a resource: its schema class and its resource class.
 >
-> Usage: beak make:resource [arguments]
+> Usage: beak make:resource <Name> [--fields name:kind,...]
 > -h, --help      Print this usage information.
 >     --fields    Comma-separated name:kind pairs (string|text|int|decimal|double|bool|datetime).
 >                 (defaults to "")
@@ -901,17 +927,17 @@ beak agents [--skills claude,agents,cursor|none] [--[no-]instructions]
 $ beak agents
   agents   AGENTS.md updated
   docs     Beak 0.9.0
-  skills   .claude/skills: 7 installed
-  skills   .agents/skills: 7 installed
+  skills   .claude/skills: 17 installed
+  skills   .agents/skills: 17 installed
 $ beak agents --check
   docs     Beak 0.9.0
-  skills   .claude/skills: 7 up to date
-  skills   .agents/skills: 7 up to date
+  skills   .claude/skills: 17 up to date
+  skills   .agents/skills: 17 up to date
 $ beak agents --remove --dry-run
   would delete CLAUDE.md
   would strip the block from AGENTS.md
-  skills   .claude/skills: 7 to be removed
-  skills   .agents/skills: 7 to be removed
+  skills   .claude/skills: 17 to be removed
+  skills   .agents/skills: 17 to be removed
 ```
 
 Beak edits `AGENTS.md` only between `<!-- BEGIN:beak-agent-rules -->` and `<!-- END:beak-agent-rules -->` and keeps everything else byte for byte; damaged markers make it stop with exit `1`. A run with nothing to change writes nothing, so `--check` is a CI gate. The skills come from the resolved packages (six in `beak`, one in `beak_frontend`, and `beak-serverpod-setup` in `beak_serverpod`) and carry a `.beak-skill.json`, so an edited skill is kept unless `--force`. The block's wording follows the project kind: standalone, embedded (`panel.entrypoint` names a file other than `lib/main.dart`) or Serverpod admin (a dependency on `beak_serverpod_flutter` and the tunnel to a Serverpod server: a use of `serverpodBeakDataSource`, or a package in the workspace that depends on `beak_serverpod_server`). An app that depends on `beak_serverpod_flutter` for its sign-in screens alone, as the client bridge does, gets the standalone or embedded block. Setup and the block content are on [Set up your agent](../ai/setup.md); the `agents:` keys are in [beak.yaml](beak-yaml.md#agents).
@@ -1002,8 +1028,9 @@ The database check reads a SQLite file or a Postgres server, from `DATABASE_URL`
 ## Source
 
 - `packages/beak_cli/bin/beak.dart` is the entry point and maps usage errors to `64`.
-- `packages/beak_cli/lib/src/cli_runner.dart` registers the commands and holds `make:resource` and `make:migration`.
-- `packages/beak_cli/lib/src/commands/` holds `create`, `init`, `prepare`, `dev` (with `migrate` and `seed`), `introspect`, `eject`, `docs`, `agents` and `doctor`.
+- `packages/beak_cli/lib/src/cli_runner.dart` registers the commands and turns an unreadable `beak.yaml`, a refused Serverpod project and a file error into one `error:` line.
+- `packages/beak_cli/lib/src/cli_environment.dart` holds the seams every command runs against: `out`, `err`, the project root, the clock and the process runners.
+- `packages/beak_cli/lib/src/commands/` holds one file per command: `create`, `init`, `prepare`, `generate`, `dev`, `migrate`, `seed`, `introspect`, `eject`, `docs`, `agents`, `make:resource`, `make:definition`, `make:migration` and `doctor`.
 - `packages/beak_cli/lib/src/field_spec.dart` parses `--fields`; `templates.dart` writes the scaffolds.
 - `packages/beak_cli/lib/src/project/beak_project_config.dart` reads `beak.yaml`.
 - `packages/beak_cli/lib/src/introspect/` reads live schemas and writes the introspected classes.

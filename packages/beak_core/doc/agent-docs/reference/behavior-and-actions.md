@@ -555,7 +555,7 @@ BeakActionPresentation.model(
 | List bulk | Listed in `BeakListDefinition.bulkModelActions` or given as `BeakActionPresentation.model` in `bulkActions`. Asks once, then runs record by record, each saved independently. |
 | Forms | `BeakFormActions(actions:)` places commands, `BeakFormActionInput(action:)` places a command's typed input inline. See [Screens and form layouts](screens-and-layouts.md). |
 
-`BeakModelActionRunner.execute(model:, source:, recordId:, action:, prepare:, principal:, registry:)` runs a command through a form session and returns a `BeakModelActionOutcome`.
+`BeakModelActionRunner.execute(model:, source:, recordId:, action:, prepare:, principal:, registry:, strings:)` runs a command through a form session and returns a `BeakModelActionOutcome`.
 
 | `BeakModelActionOutcome` field | Meaning |
 | --- | --- |
@@ -579,7 +579,7 @@ A second invocation of a command whose outcome is unknown checks the original re
 ## Source
 
 - `packages/beak_core/lib/src/behavior/beak_model_behavior.dart` holds the behavior types and `BeakModelAction`.
-- `packages/beak_backend/lib/src/service/beak_graph_commit_service.dart` prepares behavior and commands on the server.
+- `packages/beak_backend/lib/src/service/commit/beak_graph_commit_service.dart` prepares behavior and commands on the server.
 - `packages/beak_backend/lib/src/auth/beak_action_policy.dart` declares `BeakActionPolicy`.
 - `packages/beak_frontend/lib/src/actions/beak_action.dart` and `built_in_actions.dart` hold the panel actions.
 - `packages/beak_frontend/lib/src/actions/beak_model_action_runner.dart` holds the command runner.

@@ -34,7 +34,7 @@ beak seed
 beak dev
 ```
 
-`.env.example` sets `DATABASE_URL=sqlite:foodio.sqlite`, `PORT=8081`, `HOST=127.0.0.1` and `BEAK_STORAGE_DRIVER=none`. `beak migrate` applies the two framework migrations and 30 of the example's own. The seed prints one line:
+`.env.example` sets `DATABASE_URL=sqlite:foodio.sqlite`, `PORT=8081`, `HOST=127.0.0.1` and `BEAK_STORAGE_DRIVER=none`. `beak migrate` applies the three framework migrations and 30 of the example's own. The seed prints one line:
 
 ```console
 $ beak seed

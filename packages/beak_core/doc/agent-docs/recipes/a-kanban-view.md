@@ -38,9 +38,9 @@ A board is a data block, and a block lives on a page. Put a `BeakKanbanBlock` in
 BeakBlock _board() => BeakKanbanBlock(
   model: const TaskModel(),
   groupField: TaskModel.status,
-  titleField: TaskModel.title.column,
-  subtitleField: TaskModel.category.column,
-  sortField: TaskModel.position.column,
+  titleField: TaskModel.title,
+  subtitleField: TaskModel.category,
+  sortField: TaskModel.position,
   label: 'Chores',
 );
 ```

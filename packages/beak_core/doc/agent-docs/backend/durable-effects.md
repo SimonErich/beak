@@ -219,10 +219,7 @@ final worker = FoodioEffects(buildBeakRegistry()).worker(adapter);
 expect(await worker.drain(), 2);
 expect(await worker.drain(), 0);
 expect(
-  (await client.query(
-    'message_deliveries',
-    const MessageDeliveryModel().query(),
-  )).total,
+  (await client.query(const MessageDeliveryModel().query())).total,
   2,
 );
 ```
@@ -260,7 +257,7 @@ Then send the same save again with the same `saveId`: the receipt comes back, no
 ## Reference
 
 - `packages/beak_backend/lib/src/service/beak_outbox.dart`: `BeakOutbox`, `BeakOutboxWorker`, `BeakOutboxSchedule`, `BeakOutboxLoop`, `BeakOutboxEffect`, `BeakOutboxMigration`.
-- `packages/beak_backend/lib/src/service/beak_revision_timestamp.dart`: `beakRevisionTimestamp`.
+- `packages/beak_backend/lib/src/common/beak_revision_timestamp.dart`: `beakRevisionTimestamp`.
 - `packages/beak_backend/lib/src/server/beak_serve_host.dart`: where `serve()` starts and stops the loop.
 - `examples/foodio-adminpanel/lib/domain/foodio_effects.dart`: the finalizer, the schedule and the demo providers in full.
 

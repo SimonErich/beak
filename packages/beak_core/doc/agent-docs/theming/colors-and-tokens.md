@@ -44,32 +44,43 @@ enum BeakColor {
 | `info` | `info` | `info.base` | secondary button |
 | `muted` | `neutral` | `textMuted` | secondary button |
 
-`secondary` is the one name that differs: it means the theme's `accent` swatch. The badge column is this function, and the direct column is the function under it:
+`secondary` is the one name that differs: it means the theme's `accent` swatch. One extension holds both columns, `badge` for the badge and `resolve` for the direct color:
 
-```dart title="packages/beak_frontend/lib/src/table/column_cell_renderer.dart"
-OiBadgeColor oiBadgeColorFor(BeakColor color) => switch (color) {
-  BeakColor.primary => OiBadgeColor.primary,
-  BeakColor.secondary => OiBadgeColor.accent,
-  BeakColor.success => OiBadgeColor.success,
-  BeakColor.warning => OiBadgeColor.warning,
-  BeakColor.error => OiBadgeColor.error,
-  BeakColor.info => OiBadgeColor.info,
-  BeakColor.muted => OiBadgeColor.neutral,
-};
-```
+```dart title="packages/beak_frontend/lib/src/common/beak_color_theme.dart"
+/// Resolves a semantic [BeakColor] against the obers_ui theme: the one place
+/// a Beak colour name becomes a swatch, a concrete colour or a badge colour.
+///
+/// `secondary` names the theme's `accent` swatch; `muted` has no swatch and
+/// resolves to the muted text colour and the neutral badge.
+extension BeakColorTheme on BeakColor {
+  /// The swatch of [colors] this colour names, or `null` for [BeakColor.muted].
+  OiColorSwatch? swatchOf(OiColorScheme colors) => switch (this) {
+    BeakColor.primary => colors.primary,
+    BeakColor.secondary => colors.accent,
+    BeakColor.success => colors.success,
+    BeakColor.warning => colors.warning,
+    BeakColor.error => colors.error,
+    BeakColor.info => colors.info,
+    BeakColor.muted => null,
+  };
 
-```dart title="packages/beak_frontend/lib/src/blocks/views/beak_record_readers.dart"
-Color? _resolveBeakColor(BuildContext context, BeakColor? color) {
-  final colors = context.colors;
-  return switch (color) {
-    null => null,
-    BeakColor.primary => colors.primary.base,
-    BeakColor.secondary => colors.accent.base,
-    BeakColor.success => colors.success.base,
-    BeakColor.warning => colors.warning.base,
-    BeakColor.error => colors.error.base,
-    BeakColor.info => colors.info.base,
-    BeakColor.muted => colors.textMuted,
+  /// The foreground colour this name stands for in [colors]: its swatch's
+  /// base, or the muted text colour.
+  Color colorOf(OiColorScheme colors) =>
+      swatchOf(colors)?.base ?? colors.textMuted;
+
+  /// [colorOf] the theme of [context].
+  Color resolve(BuildContext context) => colorOf(context.colors);
+
+  /// The badge colour of the same meaning.
+  OiBadgeColor get badge => switch (this) {
+    BeakColor.primary => OiBadgeColor.primary,
+    BeakColor.secondary => OiBadgeColor.accent,
+    BeakColor.success => OiBadgeColor.success,
+    BeakColor.warning => OiBadgeColor.warning,
+    BeakColor.error => OiBadgeColor.error,
+    BeakColor.info => OiBadgeColor.info,
+    BeakColor.muted => OiBadgeColor.neutral,
   };
 }
 ```
@@ -199,7 +210,7 @@ Open the Aviary's Content blocks page, look at the Badges card, and press the th
 
 ```console
 $ cd packages/beak_frontend
-$ flutter test --no-pub test/src/table/column_cell_renderer_test.dart --plain-name "BeakColor"
+$ flutter test --no-pub test/src/table/beak_cell_renderer_test.dart --plain-name "BeakColor"
 enum badges use the configured BeakColor and label
 every BeakColor maps onto an obers badge color
 All tests passed!
@@ -213,7 +224,8 @@ The Gabel package keeps a golden of a small showcase in each mode (`packages/bea
 | --- | --- |
 | `BeakColor` | `primary`, `secondary`, `success`, `warning`, `error`, `info`, `muted`. |
 | `Badges<T>` | Schema annotation: `Map<T, BeakColor>` for an enum field. |
-| `oiBadgeColorFor(BeakColor)` | The badge mapping, exported by `beak_frontend`. |
+| `BeakColorTheme` | Extension on `BeakColor`: `badge`, `resolve(context)`, `colorOf(colors)`, `swatchOf(colors)`. |
+| `oiBadgeColorFor(BeakColor)` | The badge mapping as a function; the same as `color.badge`. |
 | `OiColorSwatch` | `base`, `light`, `dark`, `muted`, `foreground`; `OiColorSwatch.from(base)` derives the rest. |
 | `OiColorScheme.copyWith` | Every slot listed above, plus `chart`. |
 | `OiBadgeThemeData(useSwatchColors:)` | Chooses the soft-badge recipe. |

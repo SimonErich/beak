@@ -29,6 +29,7 @@ final class BeakAuthSessions {
     required this.store,
     required this.users,
     required this.secret,
+    this.onPasswordRehash,
   });
 
   /// Where sessions live.
@@ -39,6 +40,16 @@ final class BeakAuthSessions {
 
   /// The secret behind [hashBeakPassword].
   final String secret;
+
+  /// Called after a successful login whose stored hash is a legacy unsalted
+  /// one, or older than the current iteration default, with a fresh hash of
+  /// the password the user just presented. Persist it where the account's
+  /// hash lives; the sign-in does not wait on a failure here being fixed, but
+  /// it does fail with it. Accounts are configuration, so a host that keeps
+  /// them in code gets the call and may ignore it, and the old hash keeps
+  /// working.
+  final Future<void> Function(BeakUserAccount account, String passwordHash)?
+  onPasswordRehash;
 }
 ```
 
@@ -102,19 +113,30 @@ That is all the panel needs. The default store does the rest:
 
 ```dart title="packages/beak_frontend/lib/src/auth/beak_auth_gate.dart"
 String? redirect(String path) {
-  final authPath = const {'/login', '/register', '/recover'}.contains(path);
+  final authPath = const {
+    BeakRoutes.login,
+    BeakRoutes.register,
+    BeakRoutes.recover,
+  }.contains(path);
   final publicPath =
       authPath ||
-      const {'/500', '/maintenance', '/coming-soon'}.contains(path);
+      const {
+        BeakRoutes.serverError,
+        BeakRoutes.maintenance,
+        BeakRoutes.comingSoon,
+      }.contains(path);
   return switch (adapter.state.value) {
-    BeakAuthGuest() when !publicPath => '/login',
+    BeakAuthGuest() when !publicPath => BeakRoutes.login,
     BeakAuthAuthenticated(:final identity)
-        when !identity.canAccessPanel && !publicPath && path != '/403' =>
-      '/403',
-    BeakAuthAuthenticated() when locked && path != '/lock' => '/lock',
+        when !identity.canAccessPanel &&
+            !publicPath &&
+            path != BeakRoutes.forbidden =>
+      BeakRoutes.forbidden,
+    BeakAuthAuthenticated() when locked && path != BeakRoutes.lock =>
+      BeakRoutes.lock,
     BeakAuthAuthenticated(:final identity)
         when identity.canAccessPanel && authPath =>
-      '/',
+      BeakRoutes.home,
     _ => null,
   };
 }
@@ -145,20 +167,23 @@ List<RouteBase> beakAuthRoutes(
       title: config.title,
       config: auth,
       mode: mode,
-      onSignedIn: () => context.go(mode == BeakAuthMode.login ? '/' : '/login'),
+      onSignedIn: () => context.go(
+        mode == BeakAuthMode.login ? BeakRoutes.home : BeakRoutes.login,
+      ),
       onModeChanged: (next) => context.go(switch (next) {
-        BeakAuthMode.login => '/login',
-        BeakAuthMode.register => '/register',
-        BeakAuthMode.recover => '/recover',
+        BeakAuthMode.login => BeakRoutes.login,
+        BeakAuthMode.register => BeakRoutes.register,
+        BeakAuthMode.recover => BeakRoutes.recover,
       }),
     ),
   );
   return [
-    route('/login', BeakAuthMode.login),
-    if (auth.allowsRegistration) route('/register', BeakAuthMode.register),
-    if (auth.allowsRecovery) route('/recover', BeakAuthMode.recover),
+    route(BeakRoutes.login, BeakAuthMode.login),
+    if (auth.allowsRegistration)
+      route(BeakRoutes.register, BeakAuthMode.register),
+    if (auth.allowsRecovery) route(BeakRoutes.recover, BeakAuthMode.recover),
     GoRoute(
-      path: '/lock',
+      path: BeakRoutes.lock,
       builder: (context, state) => OiAuthPage.lock(
         label: config.title,
         userName: auth.lockUserName ?? config.title,
@@ -167,7 +192,7 @@ List<RouteBase> beakAuthRoutes(
               await (auth.onUnlock?.call(password) ??
                   Future<bool>.value(false));
           if (unlocked) authRefresh?.unlock();
-          if (unlocked && context.mounted) context.go('/');
+          if (unlocked && context.mounted) context.go(BeakRoutes.home);
           return unlocked;
         },
       ),
@@ -285,16 +310,23 @@ auth: BeakAuthConfig(
 
 The timer covers every routed page, a full-screen form included. Pointer down, pointer move, scroll and any key press reset it, in dialogs and sheets too, so typing a long form does not lock the panel mid-sentence. When it fires, the router goes to `/lock`:
 
-```dart title="packages/beak_frontend/lib/src/panel/beak_router.dart"
-class _BeakIdleLock extends HookWidget {
-  const _BeakIdleLock({
+```dart title="packages/beak_frontend/lib/src/panel/beak_idle_lock.dart"
+final class BeakIdleLock extends HookWidget {
+  /// Locks the panel around [child] after [timeout] without activity.
+  const BeakIdleLock({
     required this.timeout,
     required this.authRefresh,
     required this.child,
+    super.key,
   });
 
+  /// How long the panel may sit untouched.
   final Duration timeout;
+
+  /// The router refresh that keeps the panel closed until it is unlocked.
   final BeakAuthRouterRefresh? authRefresh;
+
+  /// The panel under lock.
   final Widget child;
 
   @override
@@ -316,7 +348,7 @@ class _BeakIdleLock extends HookWidget {
             context,
             rootNavigator: true,
           )?.popUntil((route) => route.isFirst);
-          router.go('/lock');
+          router.go(BeakRoutes.lock);
         });
       }
 
@@ -487,7 +519,7 @@ const BeakAuthConfig({
 
 | Symbol | Kind | What it is |
 | --- | --- | --- |
-| `BeakSessionStore` | class | Default adapter. `state`, `session`, `token`, `isSignedIn`, `signIn`, `login`, `logout`, `signOut`. `refresh` does nothing |
+| `BeakSessionStore` | class | Default adapter. `state`, `session`, `token`, `isSignedIn`, `login`, `logout`. `refresh` does nothing |
 | `BeakAuthState` | sealed class | `BeakAuthLoading`, `BeakAuthGuest`, `BeakAuthAuthenticated`, `BeakAuthFailure` |
 | `BeakAuthIdentity` | class | `id`, `displayName`, `canAccessPanel` (default `true`) |
 | `BeakEmailVerificationFlow` | interface | `start`, `verify`, `complete`, `dispose` |
@@ -498,7 +530,7 @@ const BeakAuthConfig({
 | `BeakLogoutButton` | widget | Sign-out button for an adapter |
 | `beakAuthRoutes`, `beakPanelRoutes`, `createBeakRouter` | functions | Routes for a host router, and the full router |
 | `registerBeakDependencies` | function | Registers the client, session store and data source. `externalAuthentication: true` skips the first two |
-| `BeakAuthSessions`, `BeakUserAccount`, `hashBeakPassword` | server | Accounts, and the password hash under a secret |
+| `BeakAuthSessions`, `BeakUserAccount`, `hashBeakPassword` | server | Accounts, and the salted password hash under a secret |
 | `TokenSessionStore`, `InMemoryTokenSessionStore` | server | Where sessions live; the in-memory one takes a `sessionTtl` |
 
 ## Continue reading

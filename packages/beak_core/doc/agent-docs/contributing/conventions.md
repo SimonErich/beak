@@ -56,44 +56,46 @@ sealed class BeakException implements Exception {
   /// Creates an exception carrying a stable [code] and a [message].
   const BeakException({required this.code, required this.message});
 
-  /// The Beak exception for a failure of [category] described by [message].
+  /// The Beak exception of [code] described by [message].
   ///
-  /// The mapping seam for a host whose own exceptions carry a category: map
-  /// each to a [BeakErrorCategory] and let Beak pick the type. [field] attaches
-  /// a validation failure to one column key and is ignored for every other
-  /// category. The [message] reaches the caller, so keep internals out of it.
+  /// The one place a code becomes an exception: the client decodes error
+  /// bodies through it, and a host whose own exceptions carry a category maps
+  /// each to a [BeakErrorCode] and lets Beak pick the type. [fieldErrors]
+  /// travels with a [BeakErrorCode.validation] failure and is ignored for
+  /// every other code. The [message] reaches the caller, so keep internals
+  /// out of it.
   ///
   /// ```dart
-  /// throw BeakException.forCategory(BeakErrorCategory.conflict, 'Taken.');
+  /// throw BeakException.fromCode(BeakErrorCode.conflict, 'Taken.');
   /// ```
-  factory BeakException.forCategory(
-    BeakErrorCategory category,
+  factory BeakException.fromCode(
+    BeakErrorCode code,
     String message, {
-    String? field,
-  }) => switch (category) {
-    BeakErrorCategory.validation => BeakValidationException(
+    Map<String, List<String>> fieldErrors = const {},
+  }) => switch (code) {
+    BeakErrorCode.validation => BeakValidationException(
       message,
-      fieldErrors: field == null
-          ? const {}
-          : {
-              field: [message],
-            },
+      fieldErrors: fieldErrors,
     ),
-    BeakErrorCategory.notFound => BeakNotFoundException(message),
-    BeakErrorCategory.unauthenticated => BeakAuthenticationException(message),
-    BeakErrorCategory.forbidden => BeakAuthorizationException(message),
-    BeakErrorCategory.conflict => BeakConflictException(message),
-    BeakErrorCategory.unexpected => BeakInternalException(message),
+    BeakErrorCode.notFound => BeakNotFoundException(message),
+    BeakErrorCode.authentication => BeakAuthenticationException(message),
+    BeakErrorCode.authorization => BeakAuthorizationException(message),
+    BeakErrorCode.configuration => BeakConfigurationException(message),
+    BeakErrorCode.storage => BeakStorageException(message),
+    BeakErrorCode.conflict => BeakConflictException(message),
+    BeakErrorCode.internal => BeakInternalException(message),
+    BeakErrorCode.payloadTooLarge => BeakPayloadTooLargeException(message),
+    BeakErrorCode.transport => BeakTransportException(message),
   };
 
   /// Stable machine-readable identifier of the failure category.
-  final String code;
+  final BeakErrorCode code;
 
   /// Human-readable description of what went wrong.
   final String message;
 
   @override
-  String toString() => '$runtimeType($code): $message';
+  String toString() => '$runtimeType(${code.wireName}): $message';
 }
 ```
 
@@ -168,7 +170,7 @@ Generated files (`*.g.dart`, `*.beak.dart`) are excluded from coverage (`*.g.dar
 | You changed | Run |
 | --- | --- |
 | A `beak_cli` emitter | `dart run ../../packages/beak_cli/bin/beak.dart prepare` in each example, then commit the output |
-| The scaffold in `packages/beak_cli/lib/src/commands/create_command.dart` | recreate `examples/quickstart`; `quickstart_parity_test.dart` compares the two file by file |
+| The scaffold in `packages/beak_cli/lib/src/commands/create_command.dart` or `packages/beak_cli/lib/src/project/beak_scaffold.dart` | recreate `examples/quickstart`; `quickstart_parity_test.dart` compares the two file by file |
 | `docs/`, a file a docs page quotes with `--8<--`, `CHANGELOG.md`, the templates in `docs/_agents/blocks` | `melos run agent-docs` |
 | `packages/*/skills` | `dart test test/published_skills_test.dart` |
 

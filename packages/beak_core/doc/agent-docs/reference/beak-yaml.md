@@ -18,7 +18,7 @@
 A missing file, an empty file or a file of only comments means the defaults. The root must be a mapping. Unknown keys are errors, not silent no-ops: a typo that does nothing is worse than one that stops generation.
 
 ```dart title="packages/beak_cli/lib/src/project/beak_project_config.dart"
-_rejectUnknownKeys(root, const {
+rejectUnknownYamlKeys(root, const {
   'name',
   'api',
   'server',
@@ -31,33 +31,36 @@ _rejectUnknownKeys(root, const {
   'labels',
 }, '');
 
-final YamlMap? api = _optionalMap(root['api'], 'api');
+final YamlMap? api = optionalYamlMap(root['api'], 'api');
 if (api != null) {
-  _rejectUnknownKeys(api, const {'baseUrl'}, 'api.');
+  rejectUnknownYamlKeys(api, const {'baseUrl'}, 'api.');
 }
-final YamlMap? server = _optionalMap(root['server'], 'server');
+final YamlMap? server = optionalYamlMap(root['server'], 'server');
 if (server != null) {
-  _rejectUnknownKeys(server, const {'port', 'host'}, 'server.');
+  rejectUnknownYamlKeys(server, const {'port', 'host'}, 'server.');
 }
-final YamlMap? panel = _optionalMap(root['panel'], 'panel');
+final YamlMap? panel = optionalYamlMap(root['panel'], 'panel');
 if (panel != null) {
-  _rejectUnknownKeys(panel, const {'entrypoint'}, 'panel.');
+  rejectUnknownYamlKeys(panel, const {'entrypoint'}, 'panel.');
 }
-final YamlMap? agents = _optionalMap(root['agents'], 'agents');
+final YamlMap? agents = optionalYamlMap(root['agents'], 'agents');
 if (agents != null) {
-  _rejectUnknownKeys(agents, const {
+  rejectUnknownYamlKeys(agents, const {
     'instructions',
     'docs',
     'skills',
   }, 'agents.');
 }
-final YamlMap? theme = _optionalMap(root['theme'], 'theme');
+final YamlMap? theme = optionalYamlMap(root['theme'], 'theme');
 if (theme != null) {
-  _rejectUnknownKeys(theme, const {'preset', 'sidebar'}, 'theme.');
+  rejectUnknownYamlKeys(theme, const {'preset', 'sidebar'}, 'theme.');
 }
-final YamlMap? sidebar = _optionalMap(theme?['sidebar'], 'theme.sidebar');
+final YamlMap? sidebar = optionalYamlMap(
+  theme?['sidebar'],
+  'theme.sidebar',
+);
 if (sidebar != null) {
-  _rejectUnknownKeys(sidebar, const {
+  rejectUnknownYamlKeys(sidebar, const {
     'collapsible',
     'startCollapsed',
   }, 'theme.sidebar.');

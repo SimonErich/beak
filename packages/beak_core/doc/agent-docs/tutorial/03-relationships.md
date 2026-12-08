@@ -175,6 +175,12 @@ beak prepare
 $ beak prepare
   3 models · 2 resource classes · screens and overrides not applicable (lib/main.dart is authored)
   generated  6 of 9 files
+             lib/resources/categories/models/category.beak.dart
+             lib/resources/categories/models/category_attribute.beak.dart
+             lib/resources/products/models/product.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/server.g.dart
+  created    lib/migrations/create_category_attributes_table.dart
   agents     up to date · docs Beak 0.9.0, .dart_tool/beak/docs/ai-index.md
 ```
 
@@ -259,6 +265,7 @@ beak migrate
 $ beak migrate
   3 models · 2 resource classes · screens and overrides not applicable (lib/main.dart is authored)
   generated  1 of 8 files
+             lib/beak/server.g.dart
 migrated  20260929_174611_add_category_to_products
 ```
 

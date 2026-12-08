@@ -17,7 +17,7 @@ Three things to know before you read on:
   Beak release.
 - **The obers_ui pin must be fetchable, and current.** `beak`, `beak_frontend`,
   `beak_theme_gabel` and `beak_test_flutter` depend on obers_ui by git commit
-  (`2cecec0f724cfc0b2cdd36aae46396960008f80e`). Any `melos bootstrap`, and any
+  (`2b99629135f1939567fc5e2351824196d86c4c34`). Any `melos bootstrap`, and any
   project that resolves Beak from git, needs that commit to exist on
   `github.com/SimonErich/obers_ui`. It does, and it contains the components the
   panel uses (`OiPageLayout`, `OiFilterChip`, `OiCapacityIndicator`,
@@ -293,8 +293,17 @@ migration table at the end collects the common ones.
 - `BeakServerpodEngine.admitted(...)` composes the registry, policy, write
   bindings and tree rules in one call; `mapException` maps host failures;
   `pruneExpiredReceipts(session)` deletes commit receipts older than 30 days.
-- `BeakException.forCategory` and `BeakServerpod.uuidOf` are the mapping and
-  identity seams a host use case usually needs.
+- `BeakException.fromCode(BeakErrorCode, message)` is the seam that turns a
+  host's own failure category into the exception family, so a use case throws
+  one type the error mapping already understands.
+- `BeakCommitOptions` holds the commit settings in one object: `preparePlan`,
+  `finalizePlan`, `executeOperation`, `writes` (a `BeakWriteBindings`), `trees`,
+  `mapException`, `graphOnly`, `tables` (a `BeakFrameworkTables`) and
+  `maxStagedReceipts`, with `copyWith`. `beakApiRouter`, `BeakServer` and
+  `BeakServerDefaults.build` take it as `options:`. A parameter passed next to
+  it wins over the same field, and `writes` together with `executeOperation`
+  throws a `BeakConfigurationException`. With `writes:` the router validates the
+  bindings against the registry and runs each operation through its handler.
 
 #### Command line
 
@@ -306,8 +315,8 @@ migration table at the end collects the common ones.
   preset in an existing `beak.yaml` needs.
 - `beak init` adds Beak to an existing Flutter app: the dependency, `beak.yaml`,
   an authored entrypoint and a `.gitignore` block. It is idempotent and keeps
-  comments. `--entrypoint`, `--beak-ref`, `--beak-path`, `--example`,
-  `--[no-]pub` and `--dry-run` shape it.
+  comments. `--entrypoint`, `--beak-ref`, `--beak-path`, `--[no-]example` (off by
+  default), `--[no-]pub` and `--dry-run` shape it.
 - `beak introspect --ownership adopt|external` (adopt is the default). Adopt
   writes a baseline migration that changes nothing on the database it was read
   from and builds the tables on an empty one. External marks the resources
@@ -321,8 +330,9 @@ migration table at the end collects the common ones.
 - `beak.yaml` `panel.entrypoint`: `beak prepare` never writes `lib/main.dart`,
   `beak doctor` walks the panel from it, and `beak dev` prints the matching
   `flutter run`.
-- `beak migrate [status|up|down|fresh|refresh]` with `--pretend`, `--step`,
-  `--steps`, `--seed`, `--force` and `-- <worm args>`, and
+- `beak migrate [status|up|down|fresh|refresh]` with `--pretend`, `--steps`,
+  `--seed`, `--force` and `-- <worm args>` (`migrate up --steps N` runs the
+  next N migrations; `--step` stays a hidden alias), and
   `beak seed --class/--env/--force`. Both run the project's own
   `bin/migrate.dart`, show its output and return its exit code
   (`BeakCliEnvironment.runInteractive`).
@@ -400,11 +410,15 @@ migration table at the end collects the common ones.
   tabs flattened, links pinned to the release tag, plus a manifest, `SUMMARY.md`,
   `llms.txt` and this changelog. `melos run check-agent-docs` fails when the
   committed bundle is stale.
-- Eight workflow skills, installed by `beak agents` and versioned with the
-  packages: `beak-add-resource`, `beak-evolve-schema`, `beak-adopt-database`,
-  `beak-add-business-rule`, `beak-secure-api` and `beak-upgrade` (in `beak`),
-  `beak-frontend-build-screens` (in `beak_frontend`) and `beak-serverpod-setup`
-  (in `beak_serverpod`). `tool/published_skills.dart` validates them.
+- Eighteen workflow skills, installed by `beak agents` and versioned with the
+  packages. `beak` ships eight: `beak-add-resource`, `beak-evolve-schema`,
+  `beak-adopt-database`, `beak-add-business-rule`, `beak-secure-api`,
+  `beak-upgrade`, `beak-serverpod-add-model` and `beak-serverpod-bind-write`.
+  `beak_frontend` ships nine: `beak-frontend-build-screens`, `-add-action`,
+  `-add-detail-screen`, `-add-export`, `-add-form`, `-add-list`, `-add-page`,
+  `-add-wizard` and `-theme`. `beak_serverpod` ships `beak-serverpod-setup`. A
+  project that depends on `beak` gets 17; the Serverpod one arrives with
+  `beak_serverpod`. `tool/published_skills.dart` validates them.
 - The repository has its own `AGENTS.md` for contributors, and the examples have
   `AGENTS.md` and `CLAUDE.md`.
 
@@ -434,6 +448,11 @@ migration table at the end collects the common ones.
   `schema.dart` libraries and the Serverpod libraries. CI gains the jobs
   `install-smoke`, `showcase-web`, `foodio-web`, `serverpod-example` and
   `serverpod-admin`.
+- CI sets Flutter, the pub cache, melos and the pub git cache up in one
+  composite action, `.github/actions/setup-beak`, and the three web builds are one
+  matrix job. The docs workflow holds `contents: read` at the top and grants
+  `pages: write` and `id-token: write` to the deploy job only. Dependabot watches
+  the workflow actions weekly, and `.github/CODEOWNERS` names the maintainer.
 
 #### Examples
 
@@ -520,8 +539,38 @@ migration table at the end collects the common ones.
   records on `BeakModel.admission` (writable and hidden columns, restore key,
   translation columns, write binding, the reason a model is read only).
 - `BeakModelBehavior.builtInRows` refuses to delete (and with `lockEdits`, to
-  edit) rows flagged as built in. `BeakException.forCategory` and
-  `BeakErrorCategory` map a host's own failures onto the exception family.
+  edit) rows flagged as built in.
+- `BeakErrorCode` is the one enum of failure categories. Each value carries
+  its `wireName`, the string on the wire, and `BeakErrorCode.fromWireName`
+  returns `null` for a code this version does not know. `BeakException.fromCode`
+  turns a code into the matching exception, and the client and
+  `BeakSaveError.toException()` both go through it, so the code-to-exception
+  mapping lives in one place. `BeakSaveError.code` is a `BeakErrorCode?`, and a
+  code from a newer server decodes to `null`.
+- `BeakOperationReason` names why a save operation was not applied
+  (`BeakOperationResult.reason`). It is serialized by name, so the wire format
+  is unchanged.
+- `BeakQuerySpec.copyWith`, `replacingFilter` and `replacingSearch` change one
+  part of a spec and keep the rest (`withTrashed`, loads, sorts, pagination), so
+  code that scopes or narrows a query no longer rebuilds it by hand.
+- Typed predicates on field refs: `isIn`, `notIn`, `between`, `startsWith` and
+  `endsWith`, next to the existing comparisons. `BeakFieldRef.relationPath`,
+  `relationLoad` and `relationLoadWith(nested)` give the relation loads a field
+  reached through relationships needs.
+- `BeakChildRelationship`, the sealed parent of `BeakHasMany` and `BeakHasOne`,
+  carries `foreignKey` and `owned`, so commit, candidate-graph and duplication
+  code matches one type instead of two.
+- `BeakConditionalWriteDataSource` (`updateIfUnchanged`, `deleteIfUnchanged`):
+  an optional interface for a data source that accepts `expectedUpdatedAt`.
+  A source that implements it turns `commitCapabilities.conditionalWrites` on,
+  and the server no longer tests for `WormDataSource` to decide that.
+  `WormDataSource` implements it.
+- `BeakActiveContent` (`types`, `isActive(mimeType)`): the content types a
+  browser renders as a document or runs as script, shared by the S3 driver and
+  the local uploads router.
+- `BeakPrincipal.fromJson` rejects a non-string role, and `BeakSession` holds a
+  `BeakPrincipal`. `BeakSemantic.percentage(percentageScale:)` takes the
+  scale, and `BeakSemantic.none()` is a column's default.
 
 #### beak_backend
 
@@ -581,6 +630,71 @@ migration table at the end collects the common ones.
 - `BeakOutboxTable`, `BeakFrameworkTables.outbox`, `BeakOutbox.prune`,
   `BeakGraphCommitService.pruneReceipts` and `BeakCommitReceiptTable.createdAtColumn`
   let a project map the outbox onto its own table and prune old rows and receipts.
+- Receipts carry a creation time. The framework migration
+  `20261205_000000_beak_commit_receipts_created_at`
+  (`BeakCommitReceiptsCreatedAtMigration`) is the third one, after the receipts and the outbox. It adds a nullable
+  `created_at` to `_beak_commit_receipts`, fills existing rows with the time it
+  runs and is safe to run twice. `BeakCommitReceiptTable.beak.createdAtColumn` is
+  `'created_at'`, and the commit service stamps it on every receipt it inserts,
+  for any table that names a `createdAtColumn`.
+  `BeakCommitReceiptTable.prune(adapter, olderThan:, now:)` deletes receipts older
+  than a given age and returns how many it removed; a generated host calls it as
+  `BeakCommitReceiptTable.beak.prune(adapter, olderThan: ...)`.
+  `BeakGraphCommitService.pruneReceipts` delegates to it.
+- A stored receipt leaves out the values of password columns
+  (`BeakSemanticKind.password`), in the request and the result, in relations and
+  in a command's input, for durable receipts, their checkpoints and staged
+  receipts. The request hash still covers the full plan, so replaying a save with
+  another password is a `409`.
+- `BeakGraphCommitService(onUnexpectedError:)` reports what a commit catches when
+  the failure is the server's own (storage, configuration, internal, or not a
+  `BeakException`), and `beakApiRouter` passes its listener through.
+- Graph commits no longer queue inside the process on a pooled adapter that
+  declares `AdapterCapabilities.supportsConcurrentTransactions` (worm's Postgres
+  and MySQL adapters do). Two saves of one request are settled by the receipt's
+  primary key, as they are across processes. Every other adapter, and every data
+  source that is not a `WormDataSource`, is still serialized.
+- Salted password hashes. `hashBeakPassword(password, {secret, iterations})`
+  returns `pbkdf2-sha256$<iterations>$<salt>$<hash>`: PBKDF2 over HMAC-SHA256
+  with a random salt per call and `defaultBeakPasswordIterations` (100,000)
+  rounds.
+  `verifyBeakPassword` compares in constant time and answers a
+  `BeakPasswordVerdict` (`invalid`, `valid`, `validNeedsRehash`). A hash from the
+  earlier unsalted HMAC scheme still verifies as `validNeedsRehash`.
+  `hashBeakPasswordInBackground` and login derive in an isolate, and an unknown
+  user pays one derivation too. `BeakAuthSessions(onPasswordRehash:)` receives the
+  account and a fresh hash after a successful sign-in with an old one, so the host
+  can persist it. Nothing throttles login.
+- `DATABASE_URL` honours `sslmode`: `disable`, `allow` and none connect without
+  TLS, `prefer` and `require` encrypt, and `verify-ca` and `verify-full` also
+  verify the certificate chain and host name (`ConnectionConfig.verifyCertificate`
+  in worm). Any other value stops the boot, so a typo cannot turn TLS off.
+  `BeakBackendConfig.databasePoolSize` (default 10) is read from
+  `DATABASE_POOL_SIZE` (1 to 1000, anything else is a `BeakConfigurationException`
+  that names it).
+- A `BeakConfigurationException` reaches a client as `Server configuration
+  error.` with its code, like a storage failure, and the detail goes to
+  `onUnexpectedError`.
+- Upload permissions. An upload is allowed when the principal may create the
+  model or update a record of it. Removing an uploaded file is refused with a
+  `403` when a row outside the principal's scope references its key, and a fresh
+  upload nobody references can still be removed.
+- Active content types (`BeakActiveContent`: HTML, SVG, XML and the JavaScript
+  and ECMAScript types) are neutralised on both upload paths: the S3 driver
+  stores them as `application/octet-stream` with `Content-Disposition:
+  attachment` (`S3ObjectClient.putObject(contentDisposition:)`), and the local
+  uploads router serves them as downloads.
+- `ImageTransformRunner` decodes and transforms in an isolate, so a large image
+  does not block the server's event loop, and runs at most
+  `maxConcurrentTransforms` (default 2) at once.
+- `BeakS3Config.operationTimeout` and `BeakFtpConfig.operationTimeout` bound each
+  S3 request (120 seconds by default) and each FTP operation (30 seconds), through
+  `S3StorageDriver.fromConfig`, `FtpStorageDriver.fromConfig`, `registerS3Storage`
+  and `registerFtpStorage`. `BEAK_S3_OPERATION_TIMEOUT_SECONDS` and
+  `BEAK_FTP_OPERATION_TIMEOUT_SECONDS` set them; a value that is not a whole
+  number of at least 1 stops the boot.
+- `package:beak_backend` ships an `example/` and a test that keeps
+  `beakBackendVersion` equal to the pubspec's version.
 - `BeakTransformRunner.inspect` reads an image's size from its header, and
   `ImageTransformRunner(maxPixelCount:)` (50 megapixels by default) refuses a
   larger bitmap before it is decoded. `BEAK_S3_PUBLIC_BASE_URL` names the
@@ -594,7 +708,12 @@ migration table at the end collects the common ones.
   search through the same filter builder the server uses (`beakSearchFilter`). A
   widget test that filters or searches now sees what the server would return.
 - `runBeakDataSourceContract` has groups for relation loads and for `attach` and
-  `detach`, so a custom data source is held to them too.
+  `detach`, so a custom data source is held to them too. Without `relationModels`
+  it registers no relation group.
+- The in-memory source keeps the type of the primary key it was given (an `int`
+  stays an `int`), and the record factory takes `overrides` as a typed
+  `List<BeakFieldValue>`, and picks valid values by semantic kind first (an email
+  column gets an email).
 
 #### beak_frontend: lists, filters and navigation
 
@@ -626,6 +745,24 @@ migration table at the end collects the common ones.
   resource identifiers into semantic code typography, including breadcrumbs.
   Record breadcrumbs preserve the parent resource hierarchy. Navigation items can
   show authorized destination counts that refresh after writes.
+- `BeakReadViewModel<T>` and `useBeakRead<T>(read, initial:, keys:, source:,
+  table:)` are the one way a widget reads data: the view model holds `data`,
+  `failure`, `isLoading` and `hasData` as signals, keeps the newest answer,
+  keeps the previous data when a read fails and drops answers after dispose; the
+  hook rebuilds on them, loads again when its `keys` or its table's revision
+  change, and offers `retry` and `replace`. The blocks, the relation manager,
+  the attention list, saved views, filter previews and the table capabilities all
+  read through it.
+- `BeakRoutes` names the panel's paths (`home`, `forbidden`, `serverError`,
+  `login`, `register`, `recover`, `lock`, `maintenance`, `comingSoon`) with
+  builders for the parameterised ones, so no screen spells `'/login'`.
+  `BeakQueryState.uriParameter`, `encoded` and `decode` are the one codec for a
+  query in a URL. `BeakNavigationItem.isVisibleTo`, `BeakQueryController.presetOf`
+  and `countOf`, `BeakFilterDef.scalar(field)` and `BeakAuthConfig.resolveAdapter`
+  remove repeated lookups.
+- `BeakColorTheme`, an extension on `BeakColor` with `swatchOf`, `colorOf`,
+  `resolve(context)` and `badge`: one mapping from a semantic colour to the
+  panel's theme, used by tables, blocks, record templates and forms.
 
 #### beak_frontend: forms, wizards and drafts
 
@@ -693,6 +830,26 @@ migration table at the end collects the common ones.
 - Draft uploads, stored image URL resolution, and ordered owned galleries with
   local previews, retry and recovery, and cleanup of definitely uncommitted
   uploads.
+- `BeakDraftRecord.isInteractive(node)`, `canRead(binding)` and
+  `canReadField(field)` are the draft's own answers to what is shown and
+  readable. `BeakFormSession.catalogOptions(...)` holds the paging loop of a
+  catalog picker, and `search` returns a `BeakResult`. `BeakFormSession(strings:)`
+  and the optional `strings:` of `BeakInputCodec.parse`, `BeakDraftUploads`,
+  `beakPickFile`, `launchBeakUri`, `BeakModelActionRunner.execute` and
+  `showBeakActionInput` word their messages in the panel language. About 90
+  `BeakLocalizations` keys (English and German) cover the form inspector, the
+  command menu, the review dialog, the load and retry states, the import and
+  bulk-edit messages, the filter chips and the link and action messages; the
+  wizard heading reads "Step 1 of 2: Basics". `BeakRelationInput.defaultOptionLabel`,
+  `BeakRelationCatalog.searchLabel` and `addLabel` are `String?` and resolve to
+  localized text when left `null`.
+- `BeakFieldExplanation.origin` is a `BeakFieldOrigin`, next to the new
+  `lifecycle` and `manuallyOverridden`. `BeakDraftChange`, `BeakDraftChangeKind`,
+  `BeakDraftConflict`, `BeakFieldExplanation` and `BeakFieldOrigin`, and the
+  batch import and bulk-edit views, are exported.
+- Every unframed form layout (page, rail wizard, unbounded column) builds one
+  footer, with the action bar and the change bar; while the change bar is pinned,
+  Save and Discard appear once.
 
 #### beak_frontend: records, detail pages and layout
 
@@ -997,7 +1154,7 @@ migration table at the end collects the common ones.
 - **Breaking, `beak_cli`: safer commands.** `beak create` refuses a directory
   that is not empty, `beak make:migration` refuses to overwrite a file, and
   `beak introspect` stops at a schema file you edited (`--force` overrides the
-  last two). `beak migrate` checks its flags per verb (`--steps` belongs to `down`,
+  last two). `beak migrate` checks its flags per verb (`--steps` belongs to `up` and `down`,
   `--seed` to `fresh`, `--force` to `fresh` and `refresh`) and exits `64` on one
   that does not fit; `migrate fresh` and `refresh` read `WORM_ENV` from `.env`.
   `--fields decimal`
@@ -1029,8 +1186,8 @@ migration table at the end collects the common ones.
   the installed `dart_style`'s newest version. The examples are regenerated:
   a blank line now separates `package:` imports from relative ones.
 - **Breaking, Dart `^3.12` and Flutter `>=3.44` for the panel packages.**
-  `beak_frontend`, `beak`, `beak_serverpod_flutter`, the `beak create` scaffold and
-  the examples move from `^3.11.0` and `>=3.41.0`, because go_router 18 needs
+  `beak_frontend`, `beak`, `beak_serverpod_flutter`, `beak_theme_gabel`,
+  `beak_test_flutter`, the `beak create` scaffold and the examples move from `^3.11.0` and `>=3.41.0`, because go_router 18 needs
   them. The pure-Dart packages stay at `^3.11.0`. Two constructors
   (`BeakNavigationItem.resource` and `.screen`) and `BeakTableViewModel` take their
   private fields as private named parameters, which Dart 3.12 allows.
@@ -1049,6 +1206,80 @@ migration table at the end collects the common ones.
   `worm_generator` moves to `build ^5`, `source_gen ^4.3.1`, `build_runner ^2.17.1`
   and `analyzer ^14` (were `^2.4`, `^1.5`, `^2.4` and `^6`), and `worm_mongodb` to
   `mongo_dart ^0.10.10` (was `^0.9`).
+
+- **Breaking, `beak_core`: one error vocabulary and typed queries.**
+  `BeakClient.query(spec)`, `aggregate(spec)` and `export(spec, ...)` take the
+  table from the spec instead of a `table` argument, and `BeakTableRef` and
+  `BeakModel.ref` are gone. `BeakSaveError.code` is a `BeakErrorCode?` (it was
+  the string `unknown` for a code the client did not know) and
+  `BeakOperationResult.reason` is a `BeakOperationReason?`; both keep their wire
+  strings. `BeakSemantic`'s unnamed constructor is private (use a named one, or
+  `BeakSemantic.none()`), and `BeakSemantic.percentage` takes `percentageScale:`.
+  `@BelongsToMany` and `BeakBelongsToMany` lose `allowCreate` and `maxAllowed`,
+  which nothing read. `BeakDateTimeColumn.withFormat` is gone.
+- `beak_core`: a JSON number is read as an integer only when it is finite and
+  whole, so `3.7` reads as `null` where it used to read `3`. The staged commit
+  source keeps its last 100 settled saves and forgets older ones, so a duplicate
+  submit of a recent save is still recognised and memory stays bounded.
+- **Breaking, `beak_frontend`: typed block fields.** Block configuration that took
+  a `BeakColumn` takes the typed field instead: a date parameter (`startField`,
+  `endField`, `timeField`, `modifiedField`) a `DateTime` field, a flag
+  (`allDayField`, `featuredField`, `isMineField`, `unreadField`, `readField`,
+  `isFolderField`) a `bool` field, a URL (`imageUrlField`, `urlField`,
+  `posterField`, `thumbnailField`, `logoField`, `avatarField`) a `String` field, a
+  size or map value (`sizeField`, `valueField`, the tile map's latitude and
+  longitude) a `num` field, and titles, names, prices and totals any field. The
+  invoice block's `fromFields`, `toFields`, `metaFields`, `toPartyFields` and
+  `lineItemsForeignKey` take typed fields too. Drop the `.column`.
+- **Breaking, `beak_frontend`: names and exports.** `BeakSessionStore` signs in
+  and out with `login(email:, password:)` (a `BeakResult`) and `logout()`, the
+  `BeakAuthAdapter` pair. `BeakFormLayout` and every layout node take
+  `gapInPixels` (it was `spacing` or `gap`), and `BeakSection.dividerSpacingInPixels` names its divider gap.
+  `BeakFormNode` and `BeakResourceScreen` are sealed, and the layout nodes
+  (`BeakCard`, `BeakRow`, `BeakSection`, `BeakInput`, `BeakTab`, `BeakTabs`,
+  `BeakWizardStep`, `BeakReviewSection`, `BeakRelationInput`, `BeakCalculated`)
+  are final; custom form content is a `BeakFormWidget`. `BeakFormController` and
+  `BeakUploadField` are no longer exported (the barrel keeps `BeakFormValueMode`,
+  `BeakFilePicker` and `beakPickFile`), and the section types
+  `BeakFormSection`, `BeakFormValues` and `BeakFormPredicate` are gone.
+  `BeakFormSession.search` returns a `BeakResult`. `beakSearchLabel`,
+  `beakSearchShortcut`, `BeakHelpButton` and `beakRelationLink` are no longer
+  exported.
+- `beak_frontend`: a cell, detail row or block outside a `BeakFormattingScope`
+  formats with the default `BeakFormatting` policy (local time, locale format)
+  instead of ISO text; the panel mounts a scope, so only widgets you place
+  yourself change. The selection bar reads "3 selected" without the record noun,
+  and a refused notification read shows as a label in the sheet, not a toast.
+  `BeakLabels.language` is panel-wide and process-global, and `BeakLabelLanguage`
+  writes it only when the language code changes.
+- **Breaking, `beak_backend`: password hashes.** `hashBeakPassword` returns a
+  salted `pbkdf2-sha256$...` hash, where it returned unsalted HMAC-SHA256 hex.
+  Stored hashes keep verifying and are handed to `onPasswordRehash` after the next
+  sign-in, so nothing breaks, but a hash you compare yourself no longer equals a
+  fresh `hashBeakPassword` call.
+- **Breaking, `beak_storage_s3`.** `S3ObjectClient.putObject` takes a
+  `contentDisposition`, so a custom client adds the parameter (it stores the header
+  with the object). `HttpS3ObjectClient` does.
+- `beak_backend`: a search that names columns the principal may not read searches
+  the readable ones and is refused only when none is readable, where any
+  unreadable column answered `403`. A summary grouped by the primary key or a
+  unique column is a `422`, since it would return one group per row. Malformed
+  export `columns`, `raw`, `formats` or `formatting` answer `422` with
+  `Malformed spec body: <detail>`. A to-many attach checks that its ids
+  exist with one scoped `batchGet`, not a read per id.
+- **Breaking, `beak_cli`: output and exit codes.** Every command writes its errors
+  to stderr as one `error: ...` line (`BeakCliEnvironment.err`, which defaults to
+  `out` for injected environments, and `fail(message, {hint})`) and exits `1`; an
+  unreadable or unwritable file exits `74`. `beak prepare` lists each path it
+  writes, and each new migration as `created    <path>`. A pubspec without a
+  `name:` is refused by `prepare`, `doctor`, `init` and `make:definition`, and a
+  `beak.yaml` string value must not be empty. `beak prepare` runs the Serverpod
+  generation when the project has `generate:`. `beak init` writes no example by
+  default (`--example` adds one, and `create` still does), and `init` and
+  `create` write the same note.
+  `beak doctor` reports a failed Serverpod generation as a failed check and keeps
+  its `--json` output on stdout alone.
+- `beak_test`: `frameworkTables` is `beakFrameworkTables`.
 
 ### Removed
 
@@ -1446,31 +1677,37 @@ migration table at the end collects the common ones.
   claimed again forever; a handler now has `leaseDuration` to answer (then the
   attempt is `timeout`), and a claim whose attempt never reported is set aside as
   `leaseExpired`.
+- A path segment that is not valid percent-encoding (`%2`, `%zz`, or an escape
+  whose bytes are not UTF-8, such as `%FF`) in a record key, an attach, detach or
+  upload route, or a receipt lookup answers `404`, where it answered `500`.
+- `InMemoryTokenSessionStore.createSession` drops expired sessions, so a server
+  that logs people in for months does not keep every dead session
+  (`sessionCount` reports how many it holds).
+- `beak_frontend`: a bulk action ran twice on a double tap, because the bar had no
+  pending guard (the row actions and the page's guards now share
+  `useBeakPending`). The relation filter's option search dropped `withTrashed`, and
+  so did the form's option search; both keep it now. `onOpenRelation` read the
+  related record's `id`, and now resolves the primary key through the registry, so
+  a model keyed `sku` opens. The relation manager reloaded after a write that
+  finished once its page had been left, and touched a disposed notifier; it checks
+  that it is still mounted. The profile and invoice blocks read again on every
+  rebuild and did not refresh after a write; they read once per record and again
+  after a confirmed write to their table. The summary block keeps its last result
+  while a retry fails.
+- `beak_frontend`: the model action runner, the contact-link action, the link
+  opener and the action-argument dialog worded their messages in English in a
+  German panel; they use the panel's strings. An address that does not parse never
+  reaches the platform's link handler.
+- `beak_cli`: `beak doctor`'s web-safety check read imports with a text search, so
+  a double-quoted import or an `export` directive slipped past it and a doc comment
+  that named the import failed it; it reads the directives. `beak introspect --out`
+  accepted only a relative path; an absolute path inside the project is accepted
+  now, and one that leaves it is still refused.
 
 ### Known issues
 
 These are open at 0.9.0. None is listed as fixed above.
 
-- **Release blocker: the obers_ui pin.** `c956d25` is fetchable but older than
-  the panel. It lacks, among 175 declarations in 14 files: `OiIcon.raw`,
-  `OiPageLayout` and its `padding`, `titleVariant`, `titleContent`, `subtitle`,
-  `actionAlignment`, `compact`, `inverse`, `onDismiss` and `showSelectAll`;
-  `OiWizardLayout`, `OiWizardStepPresentation` and the wizard `labelStyle`,
-  `timeline`, `stepDetails`, `completedColor`, `currentOutlined` and
-  `indicatorSize`; `OiDisclosure` and its `collapsed`, `onCollapsedChanged`,
-  `collapseLeading`, `headerGap`, `inlineTitle` and `trailing`; `OiAddAction`,
-  `OiFilterChip`, `OiFieldLabel`, `OiDatePreset`, `OiRadioTile.card`,
-  `OiRadioTileIndicator`, `OiCapacityIndicator`, `OiBarPattern`,
-  `OiLegendMarkerShape.hatched`, `OiHatchPlaceholder`, `OiSidebarHeader` and
-  `OiSearchTrigger`; the theme fields `OiTextInputThemeData.labelStyle` and
-  `labelGap`, `OiComponentThemes.radio`, `radioTile` and `appShell`,
-  `OiChartThemeData.centerValueStyle` and `OiNavigationRailThemeData.itemHeight`;
-  many input parameters (`showSteppers`, `placeholder`, `suffix`, `presets`,
-  `valueAtEnd`, `labelMarkerColor` and more), the app-shell parameters, table
-  `cellPadding` and `overflowIcon`, badge `counter`, `token`, `borderRadius`,
-  `foregroundColor`, `highlightQuery` and `showDot`, and `style:` on several
-  text widgets. The fix is to commit and push the obers_ui changes and bump the
-  SHA in every pubspec that pins it.
 - **Release blocker: no `v0.9.0` tag.** A default `beak create` scaffold pins
   `ref: v0.9.0`, which does not exist until the release is tagged (use
   `--beak-path` or `--beak-ref` until then). `beak create` and `beak init`
@@ -1487,11 +1724,10 @@ These are open at 0.9.0. None is listed as fixed above.
 - With a custom `auth.adapter` the panel registers no `BeakClient` and no
   `BeakSessionStore`, by design: every model then needs a data source of its own,
   or the panel a `dataSource:`.
-- Hard-coded English strings remain in the panel (the form inspector, the
-  import view's default titles and error messages, the buttons of related-records
-  tables, the messages a form session writes
-  itself, the default titles of `BeakMaintenanceConfig`); they are not in
-  `BeakLocalizations`. The gaps table in the theming docs lists them.
+- Hard-coded English strings remain in the panel (the list Export button, the
+  semantic range control's `Custom` preset, a few block defaults such as the
+  inbox's `Select a message`, the default titles of `BeakMaintenanceConfig`); they
+  are not in `BeakLocalizations`. The gaps table in the theming docs lists them.
 - `HttpBeakDataSource` claims durable receipts, which is true only when the
   server keeps them (a worm-backed server does). Over a server whose receipts
   live in memory, a save interrupted by a server restart reads as never received
@@ -1505,8 +1741,7 @@ These are open at 0.9.0. None is listed as fixed above.
   so a failed revoke cannot be shown. The shop's `Product` is `@Resource()`
   without `timestamps: true`, so its bulk edits run without the `updated_at`
   conflict check.
-- List search sends one query per keystroke (there is no debounce); the latest
-  response wins, so the result is right. `OiChat` clears the typed message before
+- `OiChat` clears the typed message before
   `onSend` finishes, so a refused send leaves only the toast. `BeakClient` sets no
   request timeout of its own. An embedded `BeakDataTable` or `BeakTableBlock`
   with `enableDelete: true` shows delete to a read-only account; the server
@@ -1521,7 +1756,8 @@ These are open at 0.9.0. None is listed as fixed above.
 - A graph commit over a data source that is not a `WormDataSource` on a
   transactional adapter is staged: no rollback, receipts in memory (a restart
   forgets them), and an operation with a version precondition
-  (`expectedUpdatedAt`) is refused. `canDelete` in
+  (`expectedUpdatedAt`) is refused unless the source implements
+  `BeakConditionalWriteDataSource`. `canDelete` in
   `GET /api/{table}/capabilities` is approximate for a per-record policy when the
   request has no `?id=`. A principal who may write a table but not read it can
   create through a commit, but replaying or recovering that receipt answers `403`
@@ -1536,12 +1772,11 @@ These are open at 0.9.0. None is listed as fixed above.
   block, whose `beak migrate` and `beak dev` lines do not apply to it, because
   there is no bridge block yet.
 - A caller who may read a model can list its soft-deleted rows with
-  `"withTrashed": true`; only `restore` asks for `canUpdate`. `DELETE /api/{table}/{column}/upload` does not
-  consult the row scope, because the storage key is the capability and an unsaved
-  upload has no row. An image column checks `allowedTypes` against the declared
+  `"withTrashed": true`; only `restore` asks for `canUpdate`. `DELETE /api/{table}/{column}/upload` is refused
+  only when a row outside the caller's scope references the key; an unsaved
+  upload has no row, so the storage key is the capability. An image column checks `allowedTypes` against the declared
   type when its pipeline is empty, file columns are not sniffed for content, the
-  local uploads router has no `Range` support and `HttpS3ObjectClient` sets no
-  request timeout.
+  local uploads router has no `Range` support.
 - Edits of one record are ordered inside one server process. With several
   instances behind a balancer, only a graph commit's `expectedUpdatedAt` (one SQL
   statement) is an atomic version check.
@@ -1557,14 +1792,21 @@ These are open at 0.9.0. None is listed as fixed above.
   deployment. Nothing prunes `beak_commit_receipt` there, and the engine does not
   hand out the commit service, so old receipts are deleted with the generated
   model (see Limits and next steps in the Serverpod docs).
-- `deploy/Dockerfile.web` cannot build until the obers_ui pin has the APIs the
-  panel uses. `deploy/Dockerfile.server` passes `docker build --check` and its
-  build commands ran on the host, but the image itself was not built in the
-  release review.
+- Neither deploy image was built in the release review. Both Dockerfiles pass
+  `docker build --check`, and the build commands of `deploy/Dockerfile.server`
+  ran on the host.
 
 ### Migrating
 
-From the pre-0.9 line, the renames people meet first:
+Every project that already has Beak's tables runs `beak prepare` and then
+`beak migrate` after the upgrade. Graph commits keep a creation time on their
+receipts now, through the framework migration
+`20261205_000000_beak_commit_receipts_created_at`; until it is applied, a commit
+on a SQL database fails with `no such column created_at`. `beak prepare` lists the
+new migration, and nothing else touches the database. The full table of changes,
+with the ones that do not fail to compile, is
+[Upgrading](docs/start-here/upgrading.md); this is the short version. From the
+pre-0.9 line, the renames people meet first:
 
 | Before | Now |
 | --- | --- |
@@ -1587,6 +1829,14 @@ From the pre-0.9 line, the renames people meet first:
 | `GET /api/search`, `BeakClient.search` | `globalSearchSources` on the resource |
 | `headerGap`, `minColumnWidth`, `dividerSpacing` and the other size and gap parameters | `headerGapInPixels`, `minColumnWidthInPixels`, `dividerSpacingInPixels` |
 | `MinioS3ObjectClient(minio: ...)`, `dependency_overrides: xml` | `HttpS3ObjectClient(httpClient: ...)`, no override |
+| A custom `S3ObjectClient` | Add `String? contentDisposition` to `putObject` |
+| `startField: EventModel.start.column` and the other block `...Field` parameters | `startField: EventModel.start`: drop `.column` |
+| `BeakSessionStore.signIn(username:, password:)`, `signOut()` | `login(email:, password:)`, `logout()` |
+| `spacing:` and `gap:` on the form layout nodes | `gapInPixels:` |
+| `'/login'`, `'/403'` and the other panel paths as strings | `BeakRoutes.login`, `BeakRoutes.forbidden` and the rest |
+| `client.query('orders', spec)` | `client.query(spec)`; `aggregate(spec)` and `export(spec, ...)` likewise |
+| `BeakSemantic.percentage(scale: 100)`, `@BelongsToMany(allowCreate:, maxAllowed:)` | `percentage(percentageScale: 100)`; the two parameters are gone |
+| `frameworkTables` in `beak_test` | `beakFrameworkTables` |
 | A `switch` over `BeakException` | Add arms for `BeakInternalException`, `BeakPayloadTooLargeException` and `BeakTransportException` |
 | `beak make:resource --fields price:decimal` (a `double`) | `price:double` for a `double`; `price:decimal` is a `BeakDecimal` now |
 | `generate: {output:, inventory:, writes:}` and `definitions/resources/*.yaml` | `generate: {definitions:, handlers:}` and one `@Resource` + `@ServerpodModel` class per model, see [Generating the admin from definition classes](docs/serverpod/admin-app/generate.md) |

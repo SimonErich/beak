@@ -59,10 +59,18 @@ beak prepare
 ```text
   1 model · 0 resource classes · 0 screens · 0 overrides
   generated  8 of 9 files
+             lib/resources/notes/models/note.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/panel.g.dart
+             lib/beak/app.g.dart
+             lib/beak/server.g.dart
+             bin/serve.dart
+             bin/migrate.dart
+  created    lib/migrations/create_notes_table.dart
   agents     up to date · docs Beak 0.9.0, .dart_tool/beak/docs/ai-index.md
 ```
 
-The first line is what discovery found, the second how many files changed (Beak leaves a file alone when its text would not change, which keeps Flutter's file watcher quiet), the third the agent files. On a clone that has not run `flutter pub get` yet, the third line says the docs are not materialized and tells you to run it. That does not fail the run. The nine files are the part next to your schema, the four wiring files under `lib/beak/`, three entrypoints and the first migration, all listed on [Generated code](generated-code.md).
+The first line is what discovery found. The `generated` line counts the files written out of the files considered, and the paths under it name each one written (Beak leaves a file alone when its text would not change, which keeps Flutter's file watcher quiet). The new migration gets a `created` line: from now on it is your file, to review and commit. The last line covers the agent files. On a clone that has not run `flutter pub get` yet, it says the docs are not materialized and tells you to run it. That does not fail the run. The nine files are the part next to your schema, the four wiring files under `lib/beak/`, three entrypoints and the first migration, all listed on [Generated code](generated-code.md); `lib/main.dart` is the one left alone, because `beak create` already wrote it.
 
 ## Write the class
 

@@ -295,6 +295,7 @@ A new backend that ships with Beak comes in three parts, laid out exactly as FTP
       required this.password,
       required this.baseDir,
       required this.publicBaseUrl,
+      this.operationTimeout,
     });
     ```
 
@@ -302,24 +303,45 @@ A new backend that ships with Beak comes in three parts, laid out exactly as FTP
 3. **A package `beak_storage_<name>`** depending on `beak_core` and whatever client library the wire needs, with the driver, its transport seam, and a one-line registration function. The factory narrows the sealed config by pattern matching and throws `BeakConfigurationException` for a foreign one, so the id and the config type stay in lockstep:
 
     ```dart title="packages/beak_storage_ftp/lib/src/ftp_storage_driver.dart"
-    /// Creates the driver from its [BeakFtpConfig].
+    /// Creates the driver from its [BeakFtpConfig], talking through a
+    /// [SocketFtpTransport] that waits at most [operationTimeout] for any one
+    /// reply or transfer step, else at most [BeakFtpConfig.operationTimeout],
+    /// else [SocketFtpTransport.defaultOperationTimeout].
     ///
     /// Throws a [BeakConfigurationException] for any other config type; the
     /// signature matches [BeakStorageRegistry.register] on purpose, which is how
     /// [registerFtpStorage] wires this factory in.
-    factory FtpStorageDriver.fromConfig(BeakStorageConfig config) =>
-        switch (config) {
-          BeakFtpConfig() => FtpStorageDriver(config),
-          _ => throw BeakConfigurationException(
-            'FtpStorageDriver requires a BeakFtpConfig, '
-            'got ${config.runtimeType}.',
-          ),
-        };
+    factory FtpStorageDriver.fromConfig(
+      BeakStorageConfig config, {
+      Duration? operationTimeout,
+    }) => switch (config) {
+      BeakFtpConfig() => FtpStorageDriver(
+        config,
+        transport: SocketFtpTransport(
+          config,
+          operationTimeout:
+              operationTimeout ??
+              config.operationTimeout ??
+              SocketFtpTransport.defaultOperationTimeout,
+        ),
+      ),
+      _ => throw BeakConfigurationException(
+        'FtpStorageDriver requires a BeakFtpConfig, '
+        'got ${config.runtimeType}.',
+      ),
+    };
     ```
 
     ```dart title="packages/beak_storage_ftp/lib/src/ftp_storage_driver.dart"
-    void registerFtpStorage(BeakStorageRegistry registry) {
-      registry.register('ftp', FtpStorageDriver.fromConfig);
+    void registerFtpStorage(
+      BeakStorageRegistry registry, {
+      Duration? operationTimeout,
+    }) {
+      registry.register(
+        'ftp',
+        (config) =>
+            FtpStorageDriver.fromConfig(config, operationTimeout: operationTimeout),
+      );
     }
 
     ```

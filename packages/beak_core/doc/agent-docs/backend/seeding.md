@@ -244,7 +244,7 @@ Then edit a seeded row in the panel, run `beak seed` again, and confirm your edi
 ## Reference
 
 - `packages/worm/lib/src/seeder/seeder_base.dart`: `Seeder` with `name`, `environment`, `order`, `muteEvents` and `run`.
-- `packages/beak_cli/lib/src/commands/dev_command.dart`: the `beak seed` command and its flags.
+- `packages/beak_cli/lib/src/commands/seed_command.dart`: the `beak seed` command and its flags.
 - `packages/beak_core/lib/src/data/beak_data_source_writes.dart`: the typed `insert` and `patch`.
 - [CLI commands](../reference/cli-commands.md#beak-seed) lists the flags of `beak seed`.
 

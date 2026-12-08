@@ -81,7 +81,7 @@ late final Object? stockLevel;
 
 A renderer is a `BeakCustomCellBuilder`: a function from the build context, the column and the whole record to a widget.
 
-```dart title="packages/beak_frontend/lib/src/table/column_cell_renderer.dart"
+```dart title="packages/beak_frontend/lib/src/table/beak_cell_renderer.dart"
 typedef BeakCustomCellBuilder =
     Widget Function(BuildContext context, BeakColumn column, BeakRecord record);
 ```
@@ -176,7 +176,7 @@ This file is not in the repository. It compiles against a fresh `beak create` pr
 
 Test the builder in the same place Beak tests its own: pump a cell with a registered tag, and one without.
 
-```dart title="packages/beak_frontend/test/src/table/column_cell_renderer_test.dart"
+```dart title="packages/beak_frontend/test/src/table/beak_cell_renderer_test.dart"
 testWidgets('custom cells delegate to the registered builder', (
   tester,
 ) async {
@@ -219,7 +219,7 @@ Run Beak's own copy of these tests from the package directory:
 
 ```console
 $ cd packages/beak_frontend
-$ flutter test test/src/table/column_cell_renderer_test.dart --plain-name custom
+$ flutter test test/src/table/beak_cell_renderer_test.dart --plain-name custom
 custom cells delegate to the registered builder
 an unregistered custom tag renders a visible placeholder
 custom cells can render eager relations without a scalar value
@@ -239,7 +239,7 @@ The showcase pumps its whole panel with the renderer registered in `setUp`, in `
 | `BeakCustomCellBuilder` | `package:beak/panel.dart` | `Widget Function(BuildContext context, BeakColumn column, BeakRecord record)`. |
 | `BeakCustomRenderers` | `package:beak/panel.dart` | `register(tag, builder)` replaces any earlier builder. `builderFor(tag)` returns it or null. `reset()` clears all. |
 
-Sources: `packages/beak_core/lib/src/columns/beak_custom_column.dart`, `packages/beak_core/lib/src/schema/beak_schema_annotations.dart`, `packages/beak_frontend/lib/src/table/column_cell_renderer.dart`.
+Sources: `packages/beak_core/lib/src/columns/beak_custom_column.dart`, `packages/beak_core/lib/src/schema/beak_schema_annotations.dart`, `packages/beak_frontend/lib/src/table/beak_cell_renderer.dart`.
 
 ## Continue reading
 

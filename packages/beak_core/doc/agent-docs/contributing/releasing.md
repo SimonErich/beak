@@ -38,14 +38,14 @@ packages/beak_core/pubspec.yaml:version: 0.9.0
 ...
 ```
 
-Fourteen files print a line, all of them equal. The pubspecs are not the only place, because the version is also a constant in code:
+Every Beak package prints one line, and all of them are equal. The pubspecs are not the only place, because the version is also a constant in code:
 
 | Where | What to change | Guarded by |
 | --- | --- | --- |
-| `packages/beak*/pubspec.yaml`, fourteen files | `version:` | nothing; compare them with the command above |
-| `packages/beak_core/lib/beak_core.dart`, `beak_backend.dart`, `beak_frontend.dart`, `beak_image.dart`, `beak_storage_s3.dart`, `beak_storage_ftp.dart` | `beak<Package>Version` | a smoke test, except `beak_image` |
+| `packages/beak*/pubspec.yaml`, one per package | `version:` | `test/lockstep_release_test.dart` at the repo root, which also checks every `beak<Package>Version` constant and every package `LICENSE` |
+| `packages/beak_core/lib/beak_core.dart`, `beak_backend.dart`, `beak_frontend.dart`, `beak_image.dart`, `beak_storage_s3.dart`, `beak_storage_ftp.dart` | `beak<Package>Version` | the same root test, plus a test in each package: `beak_image`, `beak_storage_s3` and `beak_storage_ftp` compare the constant with their pubspec |
 | `packages/beak_cli/lib/src/version.dart` | `beakCliVersion`, which also sets the tag `beakReleaseRef` | `version_test.dart`, which compares it with the pubspec |
-| `test/smoke_test.dart` in `beak_core`, `beak_backend`, `beak_frontend`, `beak_storage_s3`, `beak_storage_ftp` | the literal the constant is compared with | they fail until it matches |
+| `test/smoke_test.dart` in `beak_core`, `beak_backend`, `beak_frontend` | the literal the constant is compared with | they fail until it matches |
 
 Do not run a blanket search and replace on `0.9.0`. The CLI's agent tests spell it as fixture data, and doc comments use it as an example.
 
@@ -90,9 +90,9 @@ dart run "$BEAK/packages/beak_cli/bin/beak.dart" create demo2 --beak-ref release
 
 Users get obers_ui from the commit the pubspecs pin, so the release must pin one that GitHub can serve. Before you tag:
 
-- Check the three refs in `packages/beak_frontend/pubspec.yaml` and the three in `packages/beak/pubspec.yaml` name the same commit. `test/obers_ui_pin_test.dart` fails the tree if they diverge.
+- Check that every obers_ui ref names the same commit: three in `packages/beak_frontend/pubspec.yaml`, three in `packages/beak/pubspec.yaml`, and one each in `packages/beak_theme_gabel/pubspec.yaml` and `packages/beak_test_flutter/pubspec.yaml`. `test/obers_ui_pin_test.dart` fails the tree if they diverge.
 - Check that commit is pushed to the obers_ui repository. A SHA that exists only in your local checkout resolves for nobody else.
-- Check that commit is new enough for `beak_frontend` to compile. A pin that resolves but lacks APIs the panel calls passes `pub get` and fails every panel build, so a release cut on it hands users a project that does not compile. `CHANGELOG.md` records whether the current pin has this gap, and the comment at the top of `.github/workflows/ci.yaml` lists the CI jobs that stay red until it is fixed: `static`, `test`, `web`, `showcase-web`, `foodio-web` and `serverpod-admin`. Move the SHA in every pubspec that pins it, and let `test/obers_ui_pin_test.dart` confirm the copies match.
+- Check that commit is new enough for `beak_frontend` to compile. A pin that resolves but lacks APIs the panel calls passes `pub get` and fails every panel build, so a release cut on it hands users a project that does not compile. CI shows it: every job that analyzes or builds the panel goes red. Move the SHA in every pubspec that pins it, and let `test/obers_ui_pin_test.dart` confirm the copies match.
 - Run `melos run unlink-obers-ui`, which unlinks and then bootstraps. The lockfiles of the examples are tracked, and `pub get` writes whatever it resolved into them. A lockfile that records a path into a sibling checkout does not belong in the release commit, and `git grep -ln 'path: "../../../obers_ui' -- '*pubspec.lock'` prints nothing when none does.
 
 [Working with obers_ui](working-with-obers-ui.md) covers the pin and the link tool.
@@ -143,7 +143,7 @@ Published skills check passed.
 - A stale bundle fails `analyze`. `check-agent-docs` is part of `melos run analyze` and of the docs workflow, so a bump, a `CHANGELOG.md` edit or a docs change turns both red until `melos run agent-docs` has regenerated the bundle and you have committed it.
 - The pre-1.0 promise. The package changelogs say the API is not frozen and the wire format is. Breaking an API is allowed, and it goes in `CHANGELOG.md` under the release. Changing the wire format is not.
 - The root changelog names the version in prose too. Its opening notes say the packages share `0.9.0` and that nothing is tagged yet. Update both sentences when you tag.
-- Every package has a changelog. All fourteen `packages/beak*/CHANGELOG.md` files point back to the root one, so step 3 touches fifteen files.
+- Package changelogs point back to the root one. Every `packages/beak*/CHANGELOG.md` does, so step 3 touches the root file and each of those.
 - No pub.dev. Every package is `publish_to: none`, so there is no publish step, dry run or score to check.
 
 ## Verify it

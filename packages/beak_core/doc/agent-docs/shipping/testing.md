@@ -300,7 +300,6 @@ test(
     expect(recovered.identities, result.identities);
 
     final orders = await client.query(
-      'orders',
       const OrderModel().query(
         filter: OrderModel.reference.eq('SHOP-001'),
         relationLoads: const [BeakRelationLoad('items')],
@@ -325,7 +324,7 @@ test(
       ),
       isTrue,
     );
-    final orders = await client.query('orders', const OrderModel().query());
+    final orders = await client.query(const OrderModel().query());
     expect(orders.total, 1);
     expect(orders.items.single.asOrder.id, ShopSeedIds.order);
   },

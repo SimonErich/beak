@@ -428,7 +428,7 @@ final result = editValues != null
           ),
         );
         if (page.items.isEmpty) {
-          throw const BeakNotFoundException('The record no longer exists.');
+          throw BeakNotFoundException(strings().formRecordGone);
         }
         return page.items.first;
       });

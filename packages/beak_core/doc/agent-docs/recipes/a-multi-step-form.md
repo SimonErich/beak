@@ -60,7 +60,7 @@ final class BeakFormSections {
               headingGapInPixels: section.headingGapInPixels,
               gapInPixels: section.gapInPixels,
               divider: section.divider,
-              dividerAfterSpacingInPixels: section.dividerAfterSpacingInPixels,
+              dividerSpacingInPixels: section.dividerSpacingInPixels,
               children: section.children,
             ),
           ],

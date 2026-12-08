@@ -297,7 +297,14 @@ $ beak prepare
 $ rm lib/dashboard.dart
 $ beak prepare
   0 models · 0 resource classes · 1 screen · 0 overrides
+  no models yet: add a @Resource class under lib/, or run `beak make:resource Product`, then `beak prepare` again
   generated  6 of 7 files
+             lib/beak/registry.g.dart
+             lib/beak/panel.g.dart
+             lib/beak/app.g.dart
+             lib/beak/server.g.dart
+             bin/serve.dart
+             bin/migrate.dart
 ```
 
 ## Reference

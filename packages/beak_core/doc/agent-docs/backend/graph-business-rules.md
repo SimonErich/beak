@@ -43,7 +43,7 @@ BeakServer beakServer(BeakServerDefaults defaults) => defaults.build(
 
 Both hooks are plain function types. A preparer returns the plan to execute, and a finalizer returns nothing:
 
-```dart title="packages/beak_backend/lib/src/service/beak_graph_commit_service.dart"
+```dart title="packages/beak_backend/lib/src/service/commit/save_hooks.dart"
 /// Validates and enriches a graph within its database transaction.
 ///
 /// The callback may add derived writes, but must retain the request identity and
@@ -384,7 +384,7 @@ test('a rejected preparation rolls back its writes as well', () async {
   final result = await service.commit(_plan());
   expect(result.complete, isFalse);
   expect(result.hasUnknown, isFalse);
-  expect(result.outcomes.single.error?.code, 'validation');
+  expect(result.outcomes.single.error?.code, BeakErrorCode.validation);
   expect((await service.recover('prepared-note')).toJson(), result.toJson());
   expect((await source.query(const BeakQuerySpec(table: 'notes'))).total, 0);
 });
@@ -406,7 +406,6 @@ test(
     expect(recovered.identities, result.identities);
 
     final orders = await client.query(
-      'orders',
       const OrderModel().query(
         filter: OrderModel.reference.eq('SHOP-001'),
         relationLoads: const [BeakRelationLoad('items')],
@@ -431,7 +430,7 @@ test(
       ),
       isTrue,
     );
-    final orders = await client.query('orders', const OrderModel().query());
+    final orders = await client.query(const OrderModel().query());
     expect(orders.total, 1);
     expect(orders.items.single.asOrder.id, ShopSeedIds.order);
   },
@@ -451,8 +450,8 @@ Assert three things per rule: the accepted graph gets the derived values, the re
 | An untyped exception is a `500` and stores no receipt | Throw `BeakValidationException` for user errors. Retries run the preparer again |
 | A plan that decodes but is invalid (unknown field, cycle, duplicate id) is a `422` | `Invalid save plan: ...` names the problem, before any hook runs. The panel always sends valid plans |
 | Plan size is bounded | `saveId` up to 200 characters, 1000 operations, 10,000 graph nodes |
-| A graph commit needs `BeakCommitReceiptsMigration` applied | Every generated host lists it. Run `beak migrate` before the first save |
-| Receipt retention is explicit | The service's `pruneReceipts` removes receipts strictly older than the configured cutoff. A host may schedule it; no pruning runs automatically. Replaying an expired identity can perform a new write |
+| A graph commit needs `BeakCommitReceiptsMigration` and `BeakCommitReceiptsCreatedAtMigration` applied | Every generated host lists them. Run `beak migrate` before the first save |
+| Receipt retention is explicit | `BeakCommitReceiptTable.prune` (or the service's `pruneReceipts`) removes receipts whose `created_at` is strictly older than the cutoff. A host may schedule it; no pruning runs automatically. Replaying an expired identity can perform a new write |
 
 ## Reuse an existing domain write
 
@@ -461,6 +460,18 @@ Assert three things per rule: the accepted graph gets the derived values, the re
 For trusted bookkeeping that belongs in ordinary persistence, return `BeakSaveOperationWrite.withValues(BeakRecord(...))`. The service merges these scalar values into the prepared create or update. Columns must be registered, scalar rules and row scope still apply, and the primary key cannot change. Relations require ordinary graph operations. Client-supplied read-only values are rejected before this hook runs, so an import lock or version field can be derived on the server without making it writable in the panel.
 
 Handled updates preserve the locked identity and re-read the persisted row. When a legacy use case leaves its timestamp unchanged, Beak advances only the configured update timestamp to protect the next editor's revision guard. Implicit foreign-key existence checks run for new or changed links; unchanged stored links do not require read access to their targets. Explicit record rules keep their declared query requirements.
+
+To hand over every commit setting in one value, pass `options:` to `defaults.build`, `BeakServer` or `beakApiRouter`. A `BeakCommitOptions` carries `preparePlan`, `finalizePlan`, `executeOperation`, `trees`, `mapException`, `graphOnly`, `tables` (where receipts and the outbox live) and `maxStagedReceipts`, plus `writes`: a `BeakWriteBindings` that is validated against the registry at startup and runs every operation through the handler its model's write binding names, so you never write the executor yourself. `writes` and `executeOperation` exclude each other. The individual parameters stay, and one you pass wins over the same field of `options`:
+
+```dart
+BeakServer beakServer(BeakServerDefaults defaults) => defaults.build(
+  options: BeakCommitOptions(
+    writes: shopWrites,
+    trees: [categoryTree],
+    graphOnly: const [OrderModel()],
+  ),
+);
+```
 
 Put models controlled by the executor in `graphOnly`; direct CRUD routes do not invoke this transaction hook. The [Serverpod integration](../serverpod/admin-app/write-bindings.md#implementing-it) explains handing the same transaction into typed ORM use cases.
 
@@ -478,7 +489,8 @@ The first must answer `422`, the second a `200` receipt with `unapplied` and you
 
 ## Reference
 
-- `packages/beak_backend/lib/src/service/beak_graph_commit_service.dart`: `BeakGraphCommitService`, `BeakSavePlanPreparer`, `BeakSavePlanFinalizer`.
+- `packages/beak_backend/lib/src/service/commit/beak_graph_commit_service.dart`: `BeakGraphCommitService`.
+- `packages/beak_backend/lib/src/service/commit/save_hooks.dart`: `BeakSavePlanPreparer`, `BeakSavePlanFinalizer`.
 - `packages/beak_core/lib/src/data/beak_candidate_graph.dart`: `BeakCandidateGraph`, `BeakCandidateNode`.
 - `packages/beak_backend/lib/src/endpoints/beak_resource_router.dart`: which tables `beakApiRouter` closes.
 - `examples/clean_beak_config/lib/domain/shop_graph_preparer.dart` and `examples/foodio-adminpanel/lib/domain/foodio_order_preparer.dart`: two preparers in full.

@@ -121,6 +121,40 @@ enum BeakSaveMode {
   /// Changes committed individually.
   staged,
 }
+
+/// Why an operation's receipt records the status it does. Serialized by
+/// [name].
+enum BeakOperationReason {
+  /// The operation failed; its receipt carries the failure.
+  rejected,
+
+  /// The operation was fine on its own and undone because another operation
+  /// of the atomic plan failed.
+  rolledBack,
+
+  /// The operation was not dispatched.
+  notStarted,
+
+  /// A checkpoint written before the operation ran.
+  inFlight,
+
+  /// The plan needs model behavior and the source cannot commit atomically.
+  unsupportedBehavior,
+
+  /// The commit call failed in a way that cannot prove nothing was written:
+  /// a dropped connection, a timeout, a server error.
+  responseUnavailable,
+
+  /// The receipt lookup proved the plan never arrived.
+  notReceived,
+
+  /// The receipt of a pending save cannot be read again, because the source
+  /// keeps receipts in memory only.
+  receiptLost,
+
+  /// A reload found the stored snapshot of a save in flight.
+  restoredPendingSave,
+}
 ```
 
 `unknown` exists because a lost response is neither a success nor a failure. A `BeakSaveResult` carries `saveId`, `mode`, one `BeakOperationResult` per operation (`status`, `draftId`, `resolvedId`, `table`, `record`, `error`, `reason`) and a `rootOperationId`. `complete` is true only when every operation is `applied`, `hasUnknown` blocks any replay, and `identities` maps draft ids to real ids, but only from applied writes.
@@ -161,9 +195,9 @@ The HTTP status describes the request, not the save. `401` comes from the auth m
 6. Validate the final graph: record rules, unique columns and belongs-to targets on every record the plan touched, plus every record whose rules read from them.
 7. Run `finalizePlan`, then write the final receipt.
 
-```dart title="packages/beak_backend/lib/src/service/beak_graph_commit_service.dart"
+```dart title="packages/beak_backend/lib/src/service/commit/beak_graph_commit_service.dart"
 return await worm.adapter.transaction((adapter) async {
-  await _insertReceipt(adapter, key, encoded, hash, _pending(plan));
+  await _insertReceipt(adapter, key, request, hash, _pending(plan));
   late final WormDataSource transactional;
   transactional = WormDataSource(
     registry,
@@ -187,9 +221,7 @@ return await worm.adapter.transaction((adapter) async {
     await adapter.update(
       UpdateDescriptor(
         table: receipts.table,
-        values: {
-          receipts.requestJsonColumn: jsonEncode(prepared.toJson()),
-        },
+        values: {receipts.requestJsonColumn: _encodeRequest(prepared)},
         where: StringField(receipts.keyColumn).eq(key),
       ),
     );
@@ -219,23 +251,9 @@ return await worm.adapter.transaction((adapter) async {
   );
   try {
     await finalizePlan?.call(prepared, result, transactional, principal);
-  } on BeakException catch (error) {
-    throw _Rollback(
-      BeakSaveResult(
-        saveId: plan.saveId,
-        mode: BeakSaveMode.atomic,
-        outcomes: [
-          for (final operation in prepared.orderedOperations(registry))
-            BeakOperationResult(
-              id: operation.id,
-              status: BeakWriteOutcome.unapplied,
-              error: operation.id == prepared.operations.first.id
-                  ? BeakSaveError.fromException(error)
-                  : null,
-            ),
-        ],
-      ),
-    );
+  } on BeakException catch (error, stackTrace) {
+    _report(error, stackTrace);
+    throw _Rollback(_rejected(prepared, error, BeakSaveMode.atomic));
   }
   await _writeReceipt(adapter, key, result);
   return result;
@@ -244,7 +262,7 @@ return await worm.adapter.transaction((adapter) async {
 
 If anything before the last line fails, the transaction rolls back, pending receipt included. The service then writes a second receipt outside the transaction (none when the policy refused the save, see below), with every operation `unapplied`, `reason` set to `rejected` for the operation that carried the error and `rolledBack` for the rest:
 
-```dart title="packages/beak_backend/lib/src/service/beak_graph_commit_service.dart"
+```dart title="packages/beak_backend/lib/src/service/commit/beak_graph_commit_service.dart"
 final rolledBack = BeakSaveResult(
   saveId: plan.saveId,
   mode: BeakSaveMode.atomic,
@@ -255,13 +273,15 @@ final rolledBack = BeakSaveResult(
         id: result.id,
         status: BeakWriteOutcome.unapplied,
         error: result.error,
-        reason: result.error == null ? 'rolledBack' : 'rejected',
+        reason: result.error == null
+            ? BeakOperationReason.rolledBack
+            : BeakOperationReason.rejected,
       ),
   ],
 );
 if (!_refusedByPolicy(rolledBack)) {
   try {
-    await _insertReceipt(worm.adapter, key, encoded, hash, rolledBack);
+    await _insertReceipt(worm.adapter, key, request, hash, rolledBack);
   } on UniqueConstraintException {
     // A competing process rejected, or saved, this same request while
     // ours ran: its verdict is the one on record.
@@ -273,7 +293,9 @@ if (!_refusedByPolicy(rolledBack)) {
 return rolledBack;
 ```
 
-Two smaller pieces of machinery sit around that. Calls on one adapter are serialized through an in-process queue, because snapshot-based transactions would otherwise interleave. Across processes the receipt's primary key does the same job, including for a rejected save: when two processes reject the same request, the receipt one of them stored stands and the other returns it.
+Two smaller pieces of machinery sit around that. Saves on an adapter whose transactions cannot run side by side (one connection, or the in-memory adapter's snapshot-based transactions) are serialized through an in-process queue. An adapter that reports worm's `supportsConcurrentTransactions` (the Postgres and MySQL pools) runs them concurrently, and the database isolates them. Between concurrent saves, and across processes, the receipt's primary key settles two saves of one request, including a rejected one: when two of them reject the same request, the receipt one stored stands and the other returns it.
+
+A failure an operator has to hear about (a storage, configuration or internal error, or anything that is not a `BeakException`) still ends as a receipt, and also goes to the service's `onUnexpectedError` listener. `BeakServer` passes it the listener its error middleware reports to.
 
 ### Preparing the graph on the server
 
@@ -299,7 +321,7 @@ The behavior pass rejects a locked record (`editableWhen`), a delete that `delet
 
 Domain rules that span records go into the two hooks:
 
-```dart title="packages/beak_backend/lib/src/service/beak_graph_commit_service.dart"
+```dart title="packages/beak_backend/lib/src/service/commit/save_hooks.dart"
 /// Validates and enriches a graph within its database transaction.
 ///
 /// The callback may add derived writes, but must retain the request identity and
@@ -445,11 +467,12 @@ A rule enforced in a graph is worthless if `PATCH /api/orders/<id>` writes aroun
 
 ```dart title="packages/beak_backend/lib/src/endpoints/beak_resource_router.dart"
 final graphOnlyTables = {
-  for (final model in graphOnly) registry.byTableOrThrow(model.table).table,
+  for (final model in commit.graphOnly)
+    registry.byTableOrThrow(model.table).table,
 };
-if ((preparePlan != null ||
-        finalizePlan != null ||
-        executeOperation != null) &&
+if ((commit.preparePlan != null ||
+        commit.finalizePlan != null ||
+        execute != null) &&
     dataSource is! WormDataSource) {
   throw const BeakConfigurationException(
     'Graph preparation requires a Worm data source.',
@@ -473,17 +496,17 @@ A table is closed when any of these holds:
 
 ### Conditional writes
 
-An update or delete can carry `expectedUpdatedAt`, the `updated_at` the editor loaded. The check happens twice, and only the second one counts:
+An update or delete can carry `expectedUpdatedAt`, the `updated_at` the editor loaded. Only a source that can check it and write in one step can keep it: one that implements `BeakConditionalWriteDataSource` from `beak_core`. `WormDataSource` does, and the service runs the write through `updateIfUnchanged` or `deleteIfUnchanged`; a source without the capability gets the operation refused before anything is written. In the worm implementation the check happens twice, and only the second one counts:
 
-```dart title="packages/beak_backend/lib/src/service/beak_graph_commit_service.dart"
-final current = await data.getOne(model.table, id);
+```dart title="packages/beak_backend/lib/src/data/worm/worm_conditional_writes.dart"
+final current = await getOne(model.table, id);
 final stored = switch (current?[model.updatedAtColumnKey]) {
   BeakDateTimeValue(:final value) => value,
   _ => null,
 };
 if (stored == null || !beakRevisionMatches(expected, stored)) {
-  throw const _UnappliedWrite(
-    BeakConflictException('The record changed since it was loaded.'),
+  throw const BeakConflictException(
+    'The record changed since it was loaded.',
   );
 }
 return stored;
@@ -491,13 +514,13 @@ return stored;
 
 The first read gives a clean error and the stored stamp. The mutation itself then carries that stamp in its `WHERE` clause, so a concurrent writer between the read and the write changes zero rows instead of being overwritten:
 
-```dart title="packages/beak_backend/lib/src/service/beak_graph_commit_service.dart"
+```dart title="packages/beak_backend/lib/src/data/worm/worm_conditional_writes.dart"
 // A no-op still checks the exact revision in SQL, so a concurrent change
 // rejects the graph. Retaining the stamp avoids invalidating other editors.
 values[model.updatedAtColumnKey] = unchanged
     ? stored
-    : beakRevisionTimestamp(_now(), previous: stored);
-final affected = await data.adapter.update(
+    : beakRevisionTimestamp(now(), previous: stored);
+final affected = await adapter.update(
   UpdateDescriptor(
     table: model.table,
     values: values,
@@ -532,7 +555,7 @@ Zero affected rows is a conflict (a no-op update gets one more current read firs
 
 The revision is a UTC timestamp with millisecond precision, because a JavaScript `DateTime` holds nothing finer. Each update advances it by at least one millisecond, even when the clock has not moved:
 
-```dart title="packages/beak_backend/lib/src/service/beak_revision_timestamp.dart"
+```dart title="packages/beak_backend/lib/src/common/beak_revision_timestamp.dart"
 /// A server revision that survives JavaScript DateTime serialization exactly.
 DateTime beakRevisionTimestamp(DateTime now, {DateTime? previous}) {
   final millis = now.millisecondsSinceEpoch;
@@ -555,7 +578,7 @@ A model needs a `BeakDateTimeColumn` keyed `updated_at` for this. Without one, a
 
 ### Receipts, replay and recovery
 
-The receipt table has four columns, and the migration that creates it is part of every generated project's `migrations:` list:
+The receipt table has five columns. One migration creates the first four, a second adds `created_at`, which the service stamps on every receipt it writes, and both are part of every generated project's `migrations:` list:
 
 ```dart title="packages/beak_backend/lib/src/service/beak_commit_receipts_migration.dart"
 import 'package:worm/worm.dart';
@@ -592,9 +615,78 @@ final class BeakCommitReceiptsMigration extends Migration {
 }
 ```
 
+```dart title="packages/beak_backend/lib/src/service/beak_commit_receipts_created_at_migration.dart"
+import 'package:worm/worm.dart';
+
+import 'beak_commit_receipts_migration.dart';
+
+/// Adds `created_at` to Beak's own receipt table, so receipts can be aged out
+/// by `BeakCommitReceiptTable.prune`.
+///
+/// The service writes the column whenever it stores a receipt. A receipt
+/// stored before this migration ran has no known age, so the migration stamps
+/// it with the time it runs: it is kept at least as long as a new one.
+final class BeakCommitReceiptsCreatedAtMigration extends Migration {
+  /// Creates the migration; applying it remains the migration runner's job.
+  const BeakCommitReceiptsCreatedAtMigration();
+
+  /// The column holding when a receipt was first stored.
+  static const String column = 'created_at';
+
+  @override
+  String get name => '20261205_000000_beak_commit_receipts_created_at';
+
+  @override
+  List<String> get dependsOn => const ['20260926_000000_beak_commit_receipts'];
+
+  /// Adds the column unless the table has it already, so running this twice
+  /// is harmless, as it is for [BeakCommitReceiptsMigration]. SQLite has no
+  /// `ADD COLUMN IF NOT EXISTS`, so the live schema is asked first.
+  @override
+  Future<void> up(DatabaseAdapter adapter) async {
+    final List<String> existing =
+        (await adapter.introspectSchema())[BeakCommitReceiptsMigration.table] ??
+        const [];
+    if (!existing.contains(column)) {
+      await adapter.executeSchema(
+        const SchemaDescriptor.alterTable(
+          table: BeakCommitReceiptsMigration.table,
+          alterations: [
+            SchemaAddColumn(
+              SchemaColumn(
+                name: column,
+                type: ColumnType.dateTime,
+                nullable: true,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    await adapter.update(
+      UpdateDescriptor(
+        table: BeakCommitReceiptsMigration.table,
+        values: {column: DateTime.now().toUtc()},
+        where: const Field<DateTime>(column).isNull(),
+      ),
+    );
+  }
+
+  @override
+  Future<void> down(DatabaseAdapter adapter) => adapter.executeSchema(
+    const SchemaDescriptor.alterTable(
+      table: BeakCommitReceiptsMigration.table,
+      alterations: [SchemaDropColumn(column)],
+    ),
+  );
+}
+```
+
+Receipts that existed before the column was added get the time the migration ran, so a prune treats them as that old.
+
 The row key is a hash of the principal id and the `saveId`, so two users can both send `save-1`, and one user cannot read another's receipt:
 
-```dart title="packages/beak_backend/lib/src/service/beak_graph_commit_service.dart"
+```dart title="packages/beak_backend/lib/src/service/commit/commit_receipts.dart"
 String _key(String saveId, BeakPrincipal? principal) => sha256
     .convert(utf8.encode(jsonEncode([principal?.id, saveId])))
     .toString();
@@ -602,10 +694,9 @@ String _key(String saveId, BeakPrincipal? principal) => sha256
 
 Every commit starts by comparing the canonical form of the plan (sorted keys, hashed) with what the receipt stored:
 
-```dart title="packages/beak_backend/lib/src/service/beak_graph_commit_service.dart"
-final key = _key(plan.saveId, principal);
-final encoded = jsonEncode(_canonical(plan.toJson()));
-final hash = sha256.convert(utf8.encode(encoded)).toString();
+```dart title="packages/beak_backend/lib/src/service/commit/beak_graph_commit_service.dart"
+final (:key, :hash) = _identify(plan, principal);
+final request = _encodeRequest(plan);
 final existing = await _receipt(worm.adapter, key);
 if (existing != null && existing[receipts.requestHashColumn] != hash) {
   throw const BeakConflictException(
@@ -638,6 +729,8 @@ if (existing != null) {
 | Same key, different content | `BeakConflictException`, HTTP `409`. |
 | Another principal, same `saveId` | A different key, so a fresh save. |
 
+A receipt outlives the request, so it never keeps a password: the values of password columns (`BeakSemanticKind.password`) are left out of the stored plan and of the records the stored result carries. The hash is still taken from the whole plan, so a replay that changes the password is a different request and a `409`.
+
 A rejected atomic save is final for its `saveId`: replaying it returns the same rejection. The panel handles that by minting a new `saveId` per attempt, and a caller that scripts the route has to do the same. A save the policy refused as a whole (every error is `authentication` or `authorization`) is the exception. It reached no data, so no receipt is stored, the same id is decided again, and `GET /api/commits/<saveId>` answers `404`. Storing one per attempt would let anyone who can reach the route fill the receipt table, and push the receipts of real saves out of a staged service's bounded store.
 
 `GET /api/commits/<saveId>` is `recover`. It reads the stored receipt and repeats nothing. It answers `404` for an id the principal never used. Replays and recoveries both re-check access: the caller needs `canView` on every table in the plan, applied records must still be inside the caller's row scope, and the receipt goes through field redaction before it is sent.
@@ -649,9 +742,10 @@ import 'package:beak_core/beak_core.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
+import '../common/path_segment.dart';
 import '../server/middleware/auth_middleware.dart';
 import '../server/middleware/json_middleware.dart';
-import '../service/beak_graph_commit_service.dart';
+import '../service/commit/beak_graph_commit_service.dart';
 
 /// Mounts graph writes and durable receipt lookup before per-resource routes.
 void registerBeakCommitRoutes(Router router, BeakGraphCommitService service) {
@@ -678,18 +772,14 @@ void registerBeakCommitRoutes(Router router, BeakGraphCommitService service) {
 /// [segment] as the client wrote it: the router hands a path segment over
 /// still percent-encoded, and a save id is any string the client minted. One
 /// that is not valid percent-encoding names no receipt.
-String _decodeSaveId(String segment) {
-  try {
-    return Uri.decodeComponent(segment);
-  } on ArgumentError {
-    throw BeakNotFoundException('No receipt for save "$segment".');
-  }
-}
+String _decodeSaveId(String segment) =>
+    decodePathSegment(segment) ??
+    (throw BeakNotFoundException('No receipt for save "$segment".'));
 ```
 
 On the panel, a thrown transport error that cannot prove the server wrote nothing (a dropped connection, a timeout, a 5xx) becomes a receipt with every operation `unknown` and reason `responseUnavailable`, while a typed refusal (422, 413, 401, 403, 404, 409) becomes `unapplied` with the reason `rejected`, and a receipt lookup that answers 404 resolves an unknown save to `unapplied` with the reason `notReceived`, unless the source keeps receipts in memory only and the page was reloaded since the save: that 404 proves nothing, so the save stays `unknown` with the reason `receiptLost`. `BeakFormSession.save` then returns that receipt instead of submitting again, until `recover()` has resolved the save. When drafts are configured, the session also stores a recovery snapshot of the pending plan, so a reload knows a save was in flight. The snapshot is metadata (arguments are left out, values are reduced to a safe draft record), not a request the session can replay.
 
-Nothing deletes receipts or outbox rows on its own. `BeakGraphCommitService` says so in its own documentation: an old idempotency key never becomes a new write. `BeakOutbox.prune` and `BeakGraphCommitService.pruneReceipts` are the two calls that delete them, and both are yours to schedule.
+Nothing deletes receipts or outbox rows on its own. `BeakGraphCommitService` says so in its own documentation: an old idempotency key never becomes a new write. `BeakOutbox.prune` deletes outbox rows, and `BeakCommitReceiptTable.prune` (or `BeakGraphCommitService.pruneReceipts`, the same over the service's adapter) deletes receipts older than an age you choose. Both are yours to schedule; a generated host reaches the receipts through `BeakCommitReceiptTable.beak.prune(defaults.dataSource.adapter, olderThan: ...)`.
 
 A host that owns its schema can map the receipts onto its own table. `beakApiRouter(commitReceipts:)` takes a `BeakCommitReceiptTable`, and `BeakFrameworkTables` groups the mapping. The Serverpod engine passes `beakServerpodFrameworkTables`, which points at the `beak_commit_receipt` model that `serverpod create-migration` owns. See [The data source seam](data-source-seam.md) for that path.
 
@@ -704,7 +794,7 @@ A host that owns its schema can map the receipts onto its own table. `beakApiRou
 | `idempotentReplay` | Resubmitting the same save identity cannot duplicate writes. |
 | `conditionalWrites` | Expected versions are checked within mutations. |
 
-`BeakGraphCommitService` reports `atomicGraph` and `idempotentReplay` from the adapter's `supportsTransactions`, and always reports `durableReceipts` and `conditionalWrites`. Postgres, SQLite, MySQL, the in-memory adapter and the Serverpod session adapter transact. `worm_mongodb` does not.
+Over a `WormDataSource`, `BeakGraphCommitService` reports `atomicGraph` and `idempotentReplay` from the adapter's `supportsTransactions`, and always reports `durableReceipts` and `conditionalWrites`. Over any other source it reports only `conditionalWrites`, and only when the source implements `BeakConditionalWriteDataSource`. Postgres, SQLite, MySQL, the in-memory adapter and the Serverpod session adapter transact. `worm_mongodb` does not.
 
 Without a transaction the service cannot roll back, so it stops pretending. It writes the receipt before each operation (as `unknown`, reason `inFlight`) and after it, and stops at the first operation that does not apply:
 
@@ -715,7 +805,7 @@ for (final op in ordered) {
   results[op.id] = BeakOperationResult(
     id: op.id,
     status: BeakWriteOutcome.unknown,
-    reason: 'inFlight',
+    reason: BeakOperationReason.inFlight,
   );
   // Failure to write a pre-dispatch checkpoint must prevent the mutation.
   await checkpoint?.call(snapshot());
@@ -802,7 +892,7 @@ final claimed = await adapter.update(
     table: table.table,
     where: StringField(table.idColumn)
         .eq(pending.key)
-        .and(StringField(table.statusColumn).eq(pending.status))
+        .and(StringField(table.statusColumn).eq(pending.status.name))
         .and(StringField(table.leaseColumn).eq(pending.lease))
         .and(
           ComparableField<int>(
@@ -810,7 +900,7 @@ final claimed = await adapter.update(
           ).eq(pending.availableAtInMilliseconds),
         ),
     values: {
-      table.statusColumn: 'running',
+      table.statusColumn: _OutboxStatus.running.name,
       table.leaseColumn: lease,
       table.attemptColumn: attempt,
       table.availableAtColumn: now + leaseDuration.inMilliseconds,
@@ -830,15 +920,15 @@ await adapter.update(
     where: owned,
     values: {
       table.statusColumn: attempt >= maxAttempts
-          ? 'failed'
-          : 'pending',
+          ? _OutboxStatus.failed.name
+          : _OutboxStatus.pending.name,
       table.availableAtColumn:
           _now().millisecondsSinceEpoch +
           retryDelay.inMilliseconds * attempt,
       table.lastErrorColumn: switch (error) {
-        BeakException() => error.code,
-        TimeoutException() => 'timeout',
-        _ => 'providerFailure',
+        BeakException() => error.code.wireName,
+        TimeoutException() => _OutboxFailure.timeout.name,
+        _ => _OutboxFailure.providerFailure.name,
       },
     },
   ),
@@ -865,7 +955,7 @@ The alternative is what the staged fallback does: send each operation in turn an
 
 ### The receipt lives in the same transaction as the writes
 
-If it lived anywhere else, a crash between the writes and the receipt would leave a save that happened and cannot be proven. Stored together, "did my save happen" has one answer. The cost is a table that grows by one row per save with no pruning, and a migration every project has to run (`beak prepare` adds it to the generated `server.g.dart`).
+If it lived anywhere else, a crash between the writes and the receipt would leave a save that happened and cannot be proven. Stored together, "did my save happen" has one answer. The cost is a table that grows by one row per save until you prune it, and migrations every project has to run (`beak prepare` adds them to the generated `server.g.dart`).
 
 ### Three outcomes instead of two
 
@@ -901,13 +991,13 @@ A staged save authorizes every operation before the first write (field and table
 | Stop direct edits of a table | `graphOnly`, or give the model `behavior` | At router build time |
 | Detect two editors on one record | An `updated_at` column, which forms send as `expectedUpdatedAt` | In the update's `WHERE` clause |
 | Recover a save whose response was lost | `GET /api/commits/<saveId>`, or `BeakFormSession.recover()` | Reads the receipt only |
-| Test a plan without a server | `BeakGraphCommitService` over an in-memory adapter and `BeakCommitReceiptsMigration().up(adapter)` | See [Testing](../shipping/testing.md) |
+| Test a plan without a server | `BeakGraphCommitService` over an in-memory adapter, after `BeakCommitReceiptsMigration().up(adapter)` and `BeakCommitReceiptsCreatedAtMigration().up(adapter)` | See [Testing](../shipping/testing.md) |
 
 `examples/foodio-adminpanel/lib/server.dart` wires a preparer, a finalizer, an outbox schedule and a `graphOnly` list. `examples/clean_beak_config/lib/server.dart` wires a preparer and a `graphOnly` list.
 
 ### Rules and limits
 
-- Migrations. `BeakCommitReceiptsMigration` (`_beak_commit_receipts`) and `BeakOutboxMigration` (`_beak_outbox`) must be applied before the first commit or the first enqueue. `beak prepare` lists both. Beak applies migrations to a `sqlite::memory:` database when it serves, and never to any other.
+- Migrations. `BeakCommitReceiptsMigration` and `BeakCommitReceiptsCreatedAtMigration` (`_beak_commit_receipts`) and `BeakOutboxMigration` (`_beak_outbox`) must be applied before the first commit or the first enqueue. `beak prepare` lists all three. Beak applies migrations to a `sqlite::memory:` database when it serves, and never to any other.
 - Plan size. `saveId` up to 200 characters, up to 1000 operations, a candidate graph of up to 10,000 nodes.
 - Preparation needs a transaction. Behavior, actions, `preparePlan` and `finalizePlan` are refused on a non-transactional adapter, and `preparePlan`, `finalizePlan` and closed tables need a `WormDataSource`.
 - Field policy and derived operations. Field write access is checked for client-sent operations only.
@@ -915,7 +1005,7 @@ A staged save authorizes every operation before the first write (field and table
 - Dependents are judged whole. A record that only depends on one the plan changed (a rule of its own reads from it) is validated against the stored data, not through the caller's row scope, so editing a shared record does not fail because someone else's dependent is out of view. The asynchronous checks of the records the plan names ask about uniqueness over the whole table and about existence through the caller's read policy.
 - Version conflicts are receipts. They arrive as a `200` with `error.code == 'conflict'`. `409` means the `saveId` was reused with other content, or a staged save is being resumed elsewhere.
 - Malformed plans. A plan the JSON decoder rejects is a `422`, and so is one that decodes but fails `orderedOperations` (unknown field or table, duplicate id, cycle).
-- Retention. Nothing schedules a prune. `BeakOutbox.prune(adapter, olderThan:)` deletes delivered outbox rows (and failed ones with `includeFailed`). `pruneReceipts(olderThan:)` deletes receipts, but only from a table that names a `createdAtColumn`: Beak's own `_beak_commit_receipts` keeps no timestamp, so it throws for it. A pruned key is a new save or a new effect.
+- Retention. Nothing schedules a prune. `BeakOutbox.prune(adapter, olderThan:)` deletes delivered outbox rows (and failed ones with `includeFailed`). `BeakCommitReceiptTable.prune(adapter, olderThan:)` deletes receipts by their `created_at`, and throws for a mapping that names no `createdAtColumn`. `pruneReceipts(olderThan:)` does the same through a service over a `WormDataSource`. A pruned key is a new save or a new effect.
 - Serverpod. Both tables map onto host models through `BeakFrameworkTables` (`receipts` and `outbox`). `beakServerpodFrameworkTables` does it for `beak_commit_receipt` and `beak_outbox`.
 
 ### Where the code is
@@ -925,11 +1015,12 @@ A staged save authorizes every operation before the first write (field and table
 | Plan, operation, receipt, capabilities | `packages/beak_core/lib/src/data/beak_commit.dart` |
 | Candidate graph and node reads | `packages/beak_core/lib/src/data/beak_candidate_graph.dart` |
 | Staged execution and client fallback | `packages/beak_core/lib/src/data/beak_staged_commit_data_source.dart` |
-| Transactional service, hooks, conditional writes | `packages/beak_backend/lib/src/service/beak_graph_commit_service.dart` |
-| Receipt table and its mapping | `packages/beak_backend/lib/src/service/beak_commit_receipts_migration.dart`, `packages/beak_backend/lib/src/service/beak_framework_tables.dart` |
+| Transactional service and hooks | `packages/beak_backend/lib/src/service/commit/` (`beak_graph_commit_service.dart` and its parts) |
+| Conditional writes | `packages/beak_core/lib/src/data/beak_conditional_write_data_source.dart`, `packages/beak_backend/lib/src/data/worm/worm_conditional_writes.dart` |
+| Receipt table and its mapping | `packages/beak_backend/lib/src/service/beak_commit_receipts_migration.dart`, `packages/beak_backend/lib/src/service/beak_commit_receipts_created_at_migration.dart`, `packages/beak_backend/lib/src/service/beak_framework_tables.dart` |
 | Outbox, worker, schedule | `packages/beak_backend/lib/src/service/beak_outbox.dart` |
 | Routes and route closing | `packages/beak_backend/lib/src/endpoints/commit_router.dart`, `packages/beak_backend/lib/src/endpoints/beak_resource_router.dart` |
-| Plan producer | `packages/beak_frontend/lib/src/form/beak_form_session.dart` |
+| Plan producer | `packages/beak_frontend/lib/src/form/beak_form_session.dart`, `packages/beak_frontend/lib/src/form/session/session_saving.dart` |
 
 ## Continue reading
 

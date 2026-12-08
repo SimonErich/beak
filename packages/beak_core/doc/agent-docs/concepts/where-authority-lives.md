@@ -57,7 +57,7 @@ A form save is a `POST /api/commits`, and `BeakGraphCommitService` treats the pl
 
 Steps 3 and 5 are the two worth reading. The authorization comes first on purpose, so application code never runs for a write the principal may not make:
 
-```dart title="packages/beak_backend/lib/src/service/beak_graph_commit_service.dart"
+```dart title="packages/beak_backend/lib/src/service/commit/plan_preparation.dart"
 Future<BeakSavePlan> _prepare(
   BeakSavePlan plan,
   WormDataSource transactional,
@@ -74,41 +74,26 @@ Future<BeakSavePlan> _prepare(
       prepared,
       transactional,
       registry,
-      principal,
     );
     try {
       return await preparePlan?.call(shaped, transactional, principal) ??
           shaped;
     } on Object catch (error, stackTrace) {
-      throw _mapped(plan, error, stackTrace);
+      throw _mapped(error, stackTrace);
     }
-  } on BeakException catch (error) {
+  } on BeakException catch (error, stackTrace) {
+    _report(error, stackTrace);
     // The transaction has not dispatched the prepared graph. Persist a
     // definite rejection so the client can edit instead of treating it as an
     // ambiguous network write and locking its draft for recovery.
-    throw _Rollback(
-      BeakSaveResult(
-        saveId: plan.saveId,
-        mode: BeakSaveMode.atomic,
-        outcomes: [
-          for (final operation in plan.orderedOperations(registry))
-            BeakOperationResult(
-              id: operation.id,
-              status: BeakWriteOutcome.unapplied,
-              error: operation.id == plan.operations.first.id
-                  ? BeakSaveError.fromException(error)
-                  : null,
-            ),
-        ],
-      ),
-    );
+    throw _Rollback(_rejected(plan, error, BeakSaveMode.atomic));
   }
 }
 ```
 
 And the two hooks you can supply:
 
-```dart title="packages/beak_backend/lib/src/service/beak_graph_commit_service.dart"
+```dart title="packages/beak_backend/lib/src/service/commit/save_hooks.dart"
 /// Validates and enriches a graph within its database transaction.
 ///
 /// The callback may add derived writes, but must retain the request identity and
@@ -250,11 +235,12 @@ A model that declares behavior, or whose validation rules read related rows, is 
 
 ```dart title="packages/beak_backend/lib/src/endpoints/beak_resource_router.dart"
 final graphOnlyTables = {
-  for (final model in graphOnly) registry.byTableOrThrow(model.table).table,
+  for (final model in commit.graphOnly)
+    registry.byTableOrThrow(model.table).table,
 };
-if ((preparePlan != null ||
-        finalizePlan != null ||
-        executeOperation != null) &&
+if ((commit.preparePlan != null ||
+        commit.finalizePlan != null ||
+        execute != null) &&
     dataSource is! WormDataSource) {
   throw const BeakConfigurationException(
     'Graph preparation requires a Worm data source.',
@@ -475,29 +461,25 @@ final class BeakAccessCapabilities {
     'canDelete': canDelete,
   };
 
-  /// Decodes a server access description, rejecting malformed allowlists.
-  factory BeakAccessCapabilities.fromJson(Map<String, Object?> json) =>
-      BeakAccessCapabilities(
-        readableFields: _fields(json['readableFields']),
-        writableFields: _fields(json['writableFields']),
-        executableActions: _fields(json['executableActions']),
-        canCreate: _permission(json['canCreate']),
-        canDelete: _permission(json['canDelete']),
-      );
-
-  // An older server reports nothing, which allows the operation.
-  static bool _permission(Object? value) => switch (value) {
-    null => true,
-    final bool allowed => allowed,
-    _ => throw const FormatException('Create and delete must be booleans.'),
-  };
-
-  static Set<String>? _fields(Object? value) {
-    if (value == null) return null;
-    if (value is! List<Object?> || value.any((key) => key is! String)) {
-      throw const FormatException('Field capabilities must be string lists.');
-    }
-    return Set.unmodifiable(value.whereType<String>());
+  /// Decodes a server access description.
+  ///
+  /// An absent permission allows the operation and an absent allowlist allows
+  /// every entry. Throws a [BeakConfigurationException] for a permission that
+  /// is not a boolean or an allowlist that is not a list of strings.
+  factory BeakAccessCapabilities.fromJson(Map<String, Object?> json) {
+    const context = 'BeakAccessCapabilities';
+    Set<String>? allowlist(String key) =>
+        switch (optionalJsonStringList(json, key, context)) {
+          null => null,
+          final List<String> keys => Set.unmodifiable(keys),
+        };
+    return BeakAccessCapabilities(
+      readableFields: allowlist('readableFields'),
+      writableFields: allowlist('writableFields'),
+      executableActions: allowlist('executableActions'),
+      canCreate: optionalJsonBool(json, 'canCreate', context, orElse: true),
+      canDelete: optionalJsonBool(json, 'canDelete', context, orElse: true),
+    );
   }
 }
 ```

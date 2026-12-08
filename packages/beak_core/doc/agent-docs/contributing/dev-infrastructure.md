@@ -89,7 +89,10 @@ To run a second, separate stack next to the first, give it a project name with `
 The committed `.env.example` records the connection settings the stack exposes:
 
 ```bash
-# The demo backend's HTTP port (8180 — 8080-8082 are commonly taken by Serverpod-style stacks).
+# Connection settings for the dev services in docker-compose.yml. A Beak server
+# reads .env from the directory it runs in, so copy this file there as .env.
+# PORT is that server's HTTP port; 8180 stays clear of the examples' APIs on
+# 8080 to 8082.
 PORT=8180
 DATABASE_URL=postgres://beak:beak@localhost:25432/beak
 BEAK_STORAGE_DRIVER=s3

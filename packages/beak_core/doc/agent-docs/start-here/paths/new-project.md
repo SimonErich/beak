@@ -27,7 +27,7 @@ beak migrate
 beak dev
 ```
 
-`--beak-path` is the pre-release workaround from [Installation](../installation.md#the-release-is-not-tagged-yet), and the panel needs its `pubspec_overrides.yaml` until the obers_ui pin moves. Drop both once `v0.9.0` is tagged.
+`--beak-path` is the pre-release workaround from [Installation](../installation.md#the-release-is-not-tagged-yet). Drop it once `v0.9.0` is tagged.
 
 ## Database: SQLite first, Postgres when it stops fitting
 
@@ -63,6 +63,10 @@ $ beak make:resource Product --fields name:string!,price:decimal!
   created lib/resources/products/product_resource.dart
   1 model · 1 resource class · screens and overrides not applicable (lib/main.dart is authored)
   generated  4 of 7 files
+             lib/resources/products/models/product.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/server.g.dart
+  created    lib/migrations/create_products_table.dart
 
   lib/main.dart is yours; register the resource there:
     import 'resources/products/product_resource.dart';

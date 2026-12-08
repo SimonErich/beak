@@ -30,7 +30,7 @@ No Docker and no database server. A new project uses a SQLite file.
 
 > **Warning: Pre-release**
 >
-> Until `v0.9.0` is tagged you create the project with `--beak-path`, and until the obers_ui pin moves the panel needs a `pubspec_overrides.yaml`. Both are on [Installation](installation.md#the-release-is-not-tagged-yet). The commands below assume you did that; the API steps work without the override.
+> Until `v0.9.0` is tagged you create the project with `--beak-path`, as [Installation](installation.md#the-release-is-not-tagged-yet) shows. The commands below assume you did that.
 
 ## Run it
 
@@ -55,6 +55,14 @@ Resolving dependencies...
 Changed 142 dependencies!
   1 model · 0 resource classes · 0 screens · 0 overrides
   generated  8 of 9 files
+             lib/resources/notes/models/note.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/panel.g.dart
+             lib/beak/app.g.dart
+             lib/beak/server.g.dart
+             bin/serve.dart
+             bin/migrate.dart
+  created    lib/migrations/create_notes_table.dart
   agents     AGENTS.md updated · docs Beak 0.9.0, .dart_tool/beak/docs/ai-index.md
 
   next:
@@ -110,10 +118,11 @@ $ beak migrate
   generated  up to date (8 files)
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260929_161500_create_notes_table
 ```
 
-Two of the three are Beak's own tables (save receipts and the outbox). The third is yours: `lib/migrations/create_notes_table.dart`, written by `beak prepare` from the `Note` class. The database is `beak.db` beside `pubspec.yaml`. Beak never alters a database on its own, which is why this step exists at all.
+Three of the four are Beak's own (save receipts, the outbox and a creation-time column on the receipts). The fourth is yours: `lib/migrations/create_notes_table.dart`, written by `beak prepare` from the `Note` class. The database is `beak.db` beside `pubspec.yaml`. Beak never alters a database on its own, which is why this step exists at all.
 
 ### 3. Serve the API
 
@@ -184,6 +193,7 @@ Add `priority` to `Note`, right under `pinned`:
 $ beak prepare
   1 model · 0 resource classes · 0 screens · 0 overrides
   generated  1 of 8 files
+             lib/resources/notes/models/note.beak.dart
 $ beak doctor
   ...
   WARN notes.priority is declared by Note.priority but missing from the database
@@ -226,7 +236,6 @@ Check each line before you move on.
 | `beak migrate status` lists every migration as `applied`. | Run `beak migrate`. |
 | The panel lists `Notes` and `Products` in the sidebar. | Run `beak prepare`, restart `beak dev`, then hot restart the panel (`R` in the `flutter run` terminal). |
 | The list shows an error card with `Retry` instead of rows. | The panel cannot reach the API at `api.baseUrl` in `beak.yaml`. Start `beak dev`, or point `--dart-define=BEAK_API_BASE_URL=http://localhost:9090` at the port you chose. |
-| `flutter run` fails inside `beak_frontend` with `No named parameter`. | The obers_ui pin is behind the code. Add the `pubspec_overrides.yaml` from [Installation](installation.md#link-obers_ui-until-the-pin-moves). |
 
 ## Continue reading
 

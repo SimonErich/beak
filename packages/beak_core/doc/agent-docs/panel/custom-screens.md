@@ -250,9 +250,16 @@ In a scratch project (`beak create dash --no-pub --no-example`) with `lib/screen
 ```console
 $ beak prepare
   0 models · 0 resource classes · 1 screen · 0 overrides
+  no models yet: add a @Resource class under lib/, or run `beak make:resource Product`, then `beak prepare` again
   generated  6 of 7 files
+             lib/beak/registry.g.dart
+             lib/beak/panel.g.dart
+             lib/beak/app.g.dart
+             lib/beak/server.g.dart
+             bin/serve.dart
+             bin/migrate.dart
 $ grep -n "pages" lib/beak/panel.g.dart
-22:    pages: [overview],
+23:    pages: [overview],
 ```
 
 Routing, sidebar placement and the custom resource screens are tested in the frontend package:

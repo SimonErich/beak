@@ -103,7 +103,7 @@ List<RouteBase> _maintenanceRoutes(BeakMaintenanceConfig? maintenance) {
   }
   return [
     GoRoute(
-      path: '/maintenance',
+      path: BeakRoutes.maintenance,
       builder: (context, state) => OiMaintenancePage(
         label: maintenance.maintenanceTitle,
         title: maintenance.maintenanceTitle,
@@ -113,7 +113,7 @@ List<RouteBase> _maintenanceRoutes(BeakMaintenanceConfig? maintenance) {
       ),
     ),
     GoRoute(
-      path: '/coming-soon',
+      path: BeakRoutes.comingSoon,
       builder: (context, state) => OiMaintenancePage(
         label: maintenance.comingSoonTitle,
         title: maintenance.comingSoonTitle,

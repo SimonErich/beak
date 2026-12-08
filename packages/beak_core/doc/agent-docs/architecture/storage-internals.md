@@ -69,8 +69,15 @@ BeakStorageRegistry createDefaultStorageRegistry() {
 Driver packages are deliberately absent. If `beak_backend` depended on `beak_storage_s3`, the S3 driver and its HTTP and signing code would ship with every Beak server, uploads or not. Your app adds the driver it uses in `lib/server.dart` by returning a registry from `beakStorageRegistry()`, which the generated host passes on as `storageRegistry`. The host uses the registry you return in place of the default one, so start it from `createDefaultStorageRegistry()` to keep `local`. The registration itself is one line per driver package:
 
 ```dart title="packages/beak_storage_s3/lib/src/s3_storage_driver.dart"
-void registerS3Storage(BeakStorageRegistry registry) {
-  registry.register('s3', S3StorageDriver.fromConfig);
+void registerS3Storage(
+  BeakStorageRegistry registry, {
+  Duration? operationTimeout,
+}) {
+  registry.register(
+    's3',
+    (config) =>
+        S3StorageDriver.fromConfig(config, operationTimeout: operationTimeout),
+  );
 }
 ```
 
@@ -157,12 +164,15 @@ For S3 the seam is `S3ObjectClient`, five raw object operations:
 
 ```dart title="packages/beak_storage_s3/lib/src/s3_object_client.dart"
 abstract interface class S3ObjectClient {
-  /// Uploads [bytes] to [bucket] under [key] with [contentType] set.
+  /// Uploads [bytes] to [bucket] under [key] with [contentType] set, and
+  /// stores [contentDisposition] with the object when one is given (S3
+  /// returns it on every `GET`).
   Future<void> putObject({
     required String bucket,
     required String key,
     required Uint8List bytes,
     required String contentType,
+    String? contentDisposition,
   });
 
   /// Downloads the object stored in [bucket] under [key], or `null` when no
@@ -193,19 +203,33 @@ S3StorageDriver(BeakS3Config config, {S3ObjectClient? client})
   : _config = config,
     _client = client ?? HttpS3ObjectClient(config);
 
-/// Creates the driver from its [BeakS3Config].
+/// Creates the driver from its [BeakS3Config], talking through a
+/// [HttpS3ObjectClient] whose requests time out after [operationTimeout],
+/// else after [BeakS3Config.operationTimeout], else after
+/// [HttpS3ObjectClient.defaultOperationTimeout].
 ///
 /// Throws a [BeakConfigurationException] for any other config type; the
 /// signature matches [BeakStorageRegistry.register] on purpose, which is how
 /// [registerS3Storage] wires this factory in.
-factory S3StorageDriver.fromConfig(BeakStorageConfig config) =>
-    switch (config) {
-      BeakS3Config() => S3StorageDriver(config),
-      _ => throw BeakConfigurationException(
-        'S3StorageDriver requires a BeakS3Config, '
-        'got ${config.runtimeType}.',
-      ),
-    };
+factory S3StorageDriver.fromConfig(
+  BeakStorageConfig config, {
+  Duration? operationTimeout,
+}) => switch (config) {
+  BeakS3Config() => S3StorageDriver(
+    config,
+    client: HttpS3ObjectClient(
+      config,
+      operationTimeout:
+          operationTimeout ??
+          config.operationTimeout ??
+          HttpS3ObjectClient.defaultOperationTimeout,
+    ),
+  ),
+  _ => throw BeakConfigurationException(
+    'S3StorageDriver requires a BeakS3Config, '
+    'got ${config.runtimeType}.',
+  ),
+};
 ```
 
 Every operation runs inside a `_guard` that lets Beak's own exceptions through and wraps any client or transport error in a `BeakStorageException`, so no raw S3 error crosses the driver boundary:
@@ -226,13 +250,17 @@ Future<T> _guard<T>(
 }
 ```
 
+Neither transport waits forever. `HttpS3ObjectClient` aborts a request that has not fully answered within its `operationTimeout` (two minutes by default), and `SocketFtpTransport` gives up on any one reply or transfer step after its own (thirty seconds); `registerS3Storage` and `registerFtpStorage` take the value. The `TimeoutException` goes through the same `_guard` and leaves the driver as a `BeakStorageException`.
+
+The S3 driver also decides the content type the bucket serves. The type an upload declares is the client's word, so a type a browser would run (HTML, XHTML, SVG, XML, JavaScript) is stored as `application/octet-stream` with `Content-Disposition: attachment`, and the bucket, or a CDN in front of it, hands it out as a download.
+
 The FTP driver mirrors this with a four-method `FtpTransport` (`SocketFtpTransport` speaks plain FTP over a socket, and the package's tests run against a small in-process FTP server), an `FtpProtocolException` that carries the reply code, and a guard that reads a `550` reply as "no such file". FTP has no expiring links, so its `url` ignores `expiresIn` and serves from the configured public base. A driver is therefore the same small exercise each time: implement five methods, hide the wire behind an interface, map every failure to `BeakStorageException`.
 
 ### Keys are validated, and never chosen by the client
 
 Storage keys are the security surface, so `BeakStorageKeys.validate` is strict. It rejects empty keys, backslashes, control characters, absolute paths, and any empty, `.` or `..` segment, which closes path traversal (a line break in a key would end an FTP command early, and a NUL byte ends a file name at the operating system):
 
-```dart title="packages/beak_core/lib/src/storage/beak_storage_key.dart"
+```dart title="packages/beak_core/lib/src/storage/beak_storage_keys.dart"
 static void validate(String key) {
   if (key.isEmpty) {
     throw const BeakStorageException('Storage keys must not be empty.');
@@ -275,7 +303,7 @@ Future<Response> upload(Request request, String columnKey) async {
   final column = _uploadColumn(columnKey);
   _fields(request).requireWrite(model, [column.key]);
   enforcePolicyDecision(
-    allowed: policy.canCreate(beakPrincipal(request), model),
+    allowed: _mayWriteFiles(beakPrincipal(request)),
     principal: beakPrincipal(request),
     action: 'upload to',
     model: model,
@@ -383,6 +411,8 @@ abstract interface class BeakTransformRunner {
 ```
 
 The concrete runner is `ImageTransformRunner` in `beak_image`, built on `package:image`. It accepts PNG, JPEG, WebP and GIF, runs the steps in declaration order, cover-crops thumbnails to their exact size, encodes each thumbnail in the format the pipeline has reached at that point, and rejects two thumbnails with the same name. WebP output uses the lossless encoder, so a quality setting applies to JPEG only. A GIF keeps its first frame, and only that frame is decoded, so a many-frame animation costs one bitmap. A damaged file is a `BeakValidationException`, never a raw codec error.
+
+The runner reads the header on the caller's isolate and does everything else (decode, steps, encode) in a short-lived one started with `Isolate.run`, so a large photo does not stop the server answering other requests. At most `maxConcurrentTransforms` transforms (two by default) run at once and the rest wait, which caps the memory parallel uploads can claim at that many decoded bitmaps.
 
 ### Reading a file back
 

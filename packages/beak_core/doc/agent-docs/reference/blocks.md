@@ -245,6 +245,7 @@ const BeakCardBlock({
   this.subtitle,
   this.headerGapInPixels = 16,
   this.footer,
+  this.link,
   super.span,
 });
 ```
@@ -256,6 +257,7 @@ const BeakCardBlock({
 | `subtitle` | `String?` | `null` | Header subtitle text, shown under `title`. |
 | `headerGapInPixels` | `double` | `16` | Space after the header; ignored when no header is declared. |
 | `footer` | `BeakBlock?` | `null` | Footer content, separated from the body. |
+| `link` | `BeakBlockLink?` | `null` | A link in the header's trailing corner, such as "View all" to the list the card previews. `BeakBlockLink({required label, required route})` takes the visible text and the panel location, for example `BeakRoutes.list(...)`. |
 
 ### BeakSectionBlock
 
@@ -695,6 +697,8 @@ const BeakTableBlock({
   this.actions = const [],
   this.onRowTap,
   this.heightInPixels = 360,
+  this.paginated = true,
+  this.shrinkWrap = false,
   super.span,
 });
 ```
@@ -712,6 +716,8 @@ const BeakTableBlock({
 | `actions` | `List<BeakTableAction>` | `const []` | Extra per-row actions. |
 | `onRowTap` | `void Function(BeakRecord record)?` | `null` | Invoked when a row is tapped. |
 | `heightInPixels` | `double` | `360` | Bounded render height, so the table lays out inside a grid cell or card (which otherwise impose no vertical bound). |
+| `paginated` | `bool` | `true` | Whether page controls and the row count show under the rows. A short preview of the newest rows turns them off and links to the full list. |
+| `shrinkWrap` | `bool` | `false` | Sizes the table to its rows instead of `heightInPixels`, for a preview that shows one page. |
 
 ### BeakMetricBlock
 
@@ -728,6 +734,10 @@ const BeakMetricBlock({
   this.unit,
   this.previous,
   this.target,
+  this.comparisonLabel,
+  this.caption,
+  this.featured = false,
+  this.route,
   super.span,
 }) : assert(scale >= 0 && scale <= 12, 'scale must be between 0 and 12'),
      assert(
@@ -749,6 +759,10 @@ const BeakMetricBlock({
 | `unit` | `String?` | `null` | An optional unit shown after the value and `target`, separated by a space (`'kg'` renders `12 kg`). |
 | `previous` | `BeakAggregateSpec?` | `null` | The prior period's aggregate; when set, the card shows the percentage change from it to `aggregate`. |
 | `target` | `num?` | `null` | An optional goal in the aggregate's own units, drawn as a progress track. |
+| `comparisonLabel` | `String?` | `null` | What the change is measured against, shown after it in muted ink (`'vs last month'`). Only shown with `previous`. |
+| `caption` | `String?` | `null` | A supporting line under the value when there is no change to show, such as what the figure covers. |
+| `featured` | `bool` | `false` | Lifts the card onto the theme's soft highlight, for the one figure a dashboard leads with. |
+| `route` | `String?` | `null` | The location the card opens when tapped, typically the list the figure counts. |
 
 ### BeakSummaryBlock
 
@@ -773,6 +787,9 @@ const BeakSummaryBlock({
   this.divisions,
   this.capacity,
   this.legend = const [],
+  this.groupRelation,
+  this.emptyGroupLabel,
+  this.rankedRows = 6,
   super.span,
 });
 ```
@@ -796,6 +813,9 @@ const BeakSummaryBlock({
 | `divisions` | `int?` | `null` | Number of equal divisions on the value axis. |
 | `capacity` | `BeakSummaryCapacity?` | `null` | Required when `presentation` is `BeakSummaryPresentation.capacity`. |
 | `legend` | `List<BeakSummaryLegend>` | `const []` | Optional chart key displayed above the data. |
+| `groupRelation` | `BeakRelationship?` | `null` | Names the groups through this relation when the summary groups by its foreign key: the related records are loaded once and shown by their display text. |
+| `emptyGroupLabel` | `String?` | `null` | The label of the group without a value, such as invoices without an organization. |
+| `rankedRows` | `int` | `6` | How many groups `BeakSummaryPresentation.ranking` lists before folding the rest into one row. |
 
 #### BeakSummaryValue
 
@@ -870,7 +890,7 @@ const BeakSummaryGroupStyle({
 ```dart title="packages/beak_frontend/lib/src/blocks/beak_summary_block.dart"
 const BeakSummaryLegend({
   required this.label,
-  required this.color,
+  this.color,
   this.hatched = false,
 });
 ```
@@ -878,7 +898,7 @@ const BeakSummaryLegend({
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `label` | `String` | required | Human-readable meaning. |
-| `color` | `Color` | required | Marker color from the application theme. |
+| `color` | `Color?` | `null` | Marker color from the application theme; `null` uses the theme's primary, the color a series without its own takes. |
 | `hatched` | `bool` | `false` | Diagonal pattern, also used by forecast bars and free capacity tracks. |
 
 ### BeakTimelineBlock
@@ -897,8 +917,8 @@ const BeakTimelineBlock({
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `query` | `BeakQuerySpec` | required | The query producing one row per event. |
-| `titleField` | `BeakColumn` | required | The column holding each event's title. |
-| `timeField` | `BeakColumn` | required | The column holding each event's timestamp. |
+| `titleField` | `BeakScalarField<Object>` | required | The field holding each event's title. |
+| `timeField` | `BeakScalarField<DateTime>` | required | The field holding each event's timestamp. |
 
 ### BeakGalleryBlock
 
@@ -917,8 +937,8 @@ const BeakGalleryBlock({
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `query` | `BeakQuerySpec` | required | The query producing one row per image. |
-| `imageUrlField` | `BeakColumn` | required | The column holding each image's URL. |
-| `captionField` | `BeakColumn?` | `null` | The column holding each image's caption, if any. |
+| `imageUrlField` | `BeakScalarField<String>` | required | The field holding each image's URL. |
+| `captionField` | `BeakScalarField<Object>?` | `null` | The field holding each image's caption, if any. |
 | `columns` | `int` | `4` | The number of columns. |
 
 ### BeakCarouselBlock
@@ -939,8 +959,8 @@ const BeakCarouselBlock({
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `query` | `BeakQuerySpec` | required | The query producing one row per slide. |
-| `imageUrlField` | `BeakColumn` | required | The column holding each slide's image URL. |
-| `captionField` | `BeakColumn?` | `null` | The column holding each slide's caption, if any. |
+| `imageUrlField` | `BeakScalarField<String>` | required | The field holding each slide's image URL. |
+| `captionField` | `BeakScalarField<Object>?` | `null` | The field holding each slide's caption, if any. |
 | `heightInPixels` | `double` | `320` | Rendered height. |
 | `autoplay` | `bool` | `true` | Whether the carousel advances on its own. |
 
@@ -963,8 +983,8 @@ const BeakVideoBlock({
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `query` | `BeakQuerySpec` | required | The query whose first row supplies the video. |
-| `urlField` | `BeakColumn` | required | The column holding the video source URL. |
-| `posterField` | `BeakColumn?` | `null` | The column holding an optional poster image URL. |
+| `urlField` | `BeakScalarField<String>` | required | The field holding the video source URL. |
+| `posterField` | `BeakScalarField<String>?` | `null` | The field holding an optional poster image URL. |
 | `title` | `String?` | `null` | An accessible label / caption for the player. |
 | `autoPlay` | `bool` | `false` | Whether the video starts playing automatically. |
 | `loop` | `bool` | `false` | Whether the video loops. |
@@ -1165,8 +1185,8 @@ BeakBlock _choropleth() => BeakCardBlock(
   child: BeakMapBlock(
     title: 'Capacity by country',
     query: const HabitatModel().query(pagination: chartPage),
-    regionCodeField: HabitatModel.countryCode.column,
-    valueField: HabitatModel.capacity.column,
+    regionCodeField: HabitatModel.countryCode,
+    valueField: HabitatModel.capacity,
     valueLabel: 'Capacity',
   ),
 );
@@ -1192,8 +1212,8 @@ const BeakMapBlock({
 | --- | --- | --- | --- |
 | `title` | `String` | required | The card heading. |
 | `query` | `BeakQuerySpec` | required | The query producing one row per region. |
-| `regionCodeField` | `BeakColumn` | required | The column holding each row's ISO 3166-1 alpha-2 region code. |
-| `valueField` | `BeakColumn` | required | The column holding each row's value (drives the shade). |
+| `regionCodeField` | `BeakScalarField<Object>` | required | The field holding each row's ISO 3166-1 alpha-2 region code. |
+| `valueField` | `BeakScalarField<num>` | required | The field holding each row's value (drives the shade). |
 | `valueLabel` | `String` | `'Value'` | The tooltip/legend caption for the value. |
 | `heightInPixels` | `double` | `320` | Rendered height (the map needs bounded constraints). |
 
@@ -1221,9 +1241,9 @@ const BeakTileMapBlock({
 | --- | --- | --- | --- |
 | `title` | `String` | required | The card heading. |
 | `query` | `BeakQuerySpec` | required | The query supplying the marker rows. |
-| `latitudeField` | `BeakColumn` | required | The column holding each marker's latitude. |
-| `longitudeField` | `BeakColumn` | required | The column holding each marker's longitude. |
-| `labelField` | `BeakColumn?` | `null` | The column labelling each marker, if any. |
+| `latitudeField` | `BeakScalarField<num>` | required | The field holding each marker's latitude. |
+| `longitudeField` | `BeakScalarField<num>` | required | The field holding each marker's longitude. |
+| `labelField` | `BeakScalarField<Object>?` | `null` | The field labelling each marker, if any. |
 | `centerLatitude` | `double?` | `null` | The starting center latitude; defaults to the first marker. |
 | `centerLongitude` | `double?` | `null` | The starting center longitude; defaults to the first marker. |
 | `zoom` | `int` | `3` | The starting zoom level. |
@@ -1309,10 +1329,10 @@ Module blocks bind a whole model (or one record) to a richer obers_ui widget thr
 ```dart title="examples/showcase/lib/pages/module_blocks.dart"
 BeakBlock _chat() => BeakChatBlock(
   model: const MessageModel(),
-  authorField: MessageModel.sender.column,
-  bodyField: MessageModel.body.column,
-  timeField: MessageModel.sentAt.column,
-  isMineField: MessageModel.isMine.column,
+  authorField: MessageModel.sender,
+  bodyField: MessageModel.body,
+  timeField: MessageModel.sentAt,
+  isMineField: MessageModel.isMine,
   composeRecord: (String body) => const MessageModel().record([
     MessageModel.sender.to('You'),
     MessageModel.subject.to('Chat'),
@@ -1348,11 +1368,11 @@ const BeakCalendarBlock({
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `model` | `BeakModel` | required | The model whose records become events. |
-| `titleField` | `BeakColumn` | required | Column supplying each event's title. |
-| `startField` | `BeakColumn` | required | Column supplying each event's start instant. |
-| `endField` | `BeakColumn?` | `null` | Column supplying each event's end instant; falls back to `startField`. |
-| `allDayField` | `BeakColumn?` | `null` | Boolean column flagging all-day events, when bound. |
-| `categoryField` | `BeakColumn?` | `null` | Column categorizing events; a `BeakEnumColumn` here tints each event with its value's badge color. |
+| `titleField` | `BeakScalarField<Object>` | required | Field supplying each event's title. |
+| `startField` | `BeakScalarField<DateTime>` | required | Field supplying each event's start instant. |
+| `endField` | `BeakScalarField<DateTime>?` | `null` | Field supplying each event's end instant; falls back to `startField`. |
+| `allDayField` | `BeakScalarField<bool>?` | `null` | Boolean field flagging all-day events, when bound. |
+| `categoryField` | `BeakScalarField<Object>?` | `null` | Field categorizing events; a `BeakEnumColumn` here tints each event with its value's badge color. |
 | `mode` | `OiCalendarMode` | `OiCalendarMode.month` | The initial calendar mode (day/week/month). |
 | `label` | `String` | `'Calendar'` | Accessibility label for the calendar. |
 | `onEventTap` | `void Function(BeakRecord record)?` | `null` | Invoked with the tapped event's record. |
@@ -1382,9 +1402,9 @@ const BeakKanbanBlock({
 | --- | --- | --- | --- |
 | `model` | `BeakModel` | required | The model whose records become cards. |
 | `groupField` | `BeakScalarField<Enum>` | required | The enum field whose values define the board's columns. |
-| `titleField` | `BeakColumn` | required | Column supplying each card's title. |
-| `subtitleField` | `BeakColumn?` | `null` | Column supplying each card's subtitle, when bound. |
-| `sortField` | `BeakColumn?` | `null` | Column ordering the cards within each column, when bound. Without it the card order is whatever the data source returns. |
+| `titleField` | `BeakScalarField<Object>` | required | Field supplying each card's title. |
+| `subtitleField` | `BeakScalarField<Object>?` | `null` | Field supplying each card's subtitle, when bound. |
+| `sortField` | `BeakScalarField<Object>?` | `null` | Field ordering the cards within each column, when bound. Without it the card order is whatever the data source returns. |
 | `sortDescending` | `bool` | `false` | Whether `sortField` orders descending. |
 | `label` | `String` | `'Board'` | Accessibility label for the board. |
 | `onCardMove` | `void Function(BeakRecord record)?` | `null` | Invoked with a card's record after it is dropped in a new column and the server has accepted the move. |
@@ -1411,10 +1431,10 @@ const BeakChatBlock({
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `model` | `BeakModel` | required | The model whose records become messages. |
-| `authorField` | `BeakColumn` | required | Column supplying each message's author name. |
-| `bodyField` | `BeakColumn` | required | Column supplying each message's body text. |
-| `timeField` | `BeakColumn` | required | Column supplying each message's timestamp; also the sort key. |
-| `isMineField` | `BeakColumn?` | `null` | Boolean column marking outgoing (own) messages, when bound. |
+| `authorField` | `BeakScalarField<Object>` | required | Field supplying each message's author name. |
+| `bodyField` | `BeakScalarField<Object>` | required | Field supplying each message's body text. |
+| `timeField` | `BeakScalarField<DateTime>` | required | Field supplying each message's timestamp; also the sort key. |
+| `isMineField` | `BeakScalarField<bool>?` | `null` | Boolean field marking outgoing (own) messages, when bound. |
 | `composeRecord` | `BeakRecord Function(String body)?` | `null` | Builds the record persisted when the user sends `body` from the composer, fill in the FKs and defaults a new message needs. When unbound the transcript is read-only and no composer is shown. |
 | `label` | `String` | `'Chat'` | Accessibility label for the transcript. |
 | `filter` | `BeakFilter?` | `null` | Narrows the rows the block lists. The block reads one page of at most 200 rows and says so beneath itself when the query matches more. |
@@ -1450,14 +1470,14 @@ const BeakInboxBlock({
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `model` | `BeakModel` | required | The model whose records become message rows. |
-| `senderField` | `BeakColumn` | required | Column supplying each row's sender. |
-| `subjectField` | `BeakColumn` | required | Column supplying each row's subject. |
-| `previewField` | `BeakColumn?` | `null` | Column supplying each row's preview snippet, when bound. |
-| `timeField` | `BeakColumn?` | `null` | Column supplying each row's received time, when bound. |
-| `unreadField` | `BeakColumn?` | `null` | Boolean column that is `true` on unread rows, when bound. |
-| `readField` | `BeakColumn?` | `null` | Boolean column that is `true` on read rows, when bound, the inverse convention of `unreadField`, for models that store `is_read`. |
+| `senderField` | `BeakScalarField<Object>` | required | Field supplying each row's sender. |
+| `subjectField` | `BeakScalarField<Object>` | required | Field supplying each row's subject. |
+| `previewField` | `BeakScalarField<Object>?` | `null` | Field supplying each row's preview snippet, when bound. |
+| `timeField` | `BeakScalarField<DateTime>?` | `null` | Field supplying each row's received time, when bound. |
+| `unreadField` | `BeakScalarField<bool>?` | `null` | Boolean field that is `true` on unread rows, when bound. |
+| `readField` | `BeakScalarField<bool>?` | `null` | Boolean field that is `true` on read rows, when bound, the inverse convention of `unreadField`, for models that store `is_read`. |
 | `folderRelation` | `BeakToOneField?` | `null` | The to-one field from a message to its folder; when bound (with `folderLabelField`) the rail is data-driven and filters the list. |
-| `folderLabelField` | `BeakColumn?` | `null` | The related folder model's label column backing the rail entries. |
+| `folderLabelField` | `BeakScalarField<Object>?` | `null` | The related folder model's label field backing the rail entries. |
 | `folders` | `List<String>` | `const ['Inbox']` | The folder labels shown in the left rail when `folderRelation` is unbound (static, non-filtering), or, when it is bound, the preferred ordering of the data-driven rail. |
 | `label` | `String` | `'Inbox'` | Accessibility label for the layout. |
 | `leftWidthInPixels` | `double` | `220` | Initial width of the folder rail. |
@@ -1486,11 +1506,11 @@ const BeakFileManagerBlock({
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `model` | `BeakModel` | required | The model whose records become file/folder entries. |
-| `nameField` | `BeakColumn` | required | Column supplying each entry's name. |
-| `isFolderField` | `BeakColumn?` | `null` | Boolean column marking folder entries, when the table has both. |
-| `sizeField` | `BeakColumn?` | `null` | Integer column supplying each file's size in bytes, when bound. |
-| `modifiedField` | `BeakColumn?` | `null` | Column supplying each entry's last-modified instant, when bound. |
-| `thumbnailField` | `BeakColumn?` | `null` | Column supplying each file's thumbnail URL, when bound. |
+| `nameField` | `BeakScalarField<Object>` | required | Field supplying each entry's name. |
+| `isFolderField` | `BeakScalarField<bool>?` | `null` | Boolean field marking folder entries, when the table has both. |
+| `sizeField` | `BeakScalarField<num>?` | `null` | Integer field supplying each file's size in bytes, when bound. |
+| `modifiedField` | `BeakScalarField<DateTime>?` | `null` | Field supplying each entry's last-modified instant, when bound. |
+| `thumbnailField` | `BeakScalarField<String>?` | `null` | Field supplying each file's thumbnail URL, when bound. |
 | `label` | `String` | `'Files'` | Accessibility label for the manager. |
 | `onOpen` | `void Function(BeakRecord record)?` | `null` | Invoked with the opened entry's record. |
 | `filter` | `BeakFilter?` | `null` | Narrows the rows the block lists. The block reads one page of at most 200 rows and says so beneath itself when the query matches more. |
@@ -1526,18 +1546,18 @@ const BeakInvoiceBlock({
 | `model` | `BeakModel` | required | The invoice header/totals model. |
 | `recordId` | `Object` | required | Primary key of the invoice record. |
 | `lineItemsModel` | `BeakModel` | required | The line-items model listed in the itemized table. |
-| `totalField` | `BeakColumn` | required | Column supplying the grand total. |
-| `logoField` | `BeakColumn?` | `null` | Column supplying the header logo URL, when bound. |
-| `fromFields` | `List<BeakColumn>` | `const []` | Columns rendered in the "from" (issuer) block, in order. |
-| `toFields` | `List<BeakColumn>` | `const []` | Columns rendered in the "to" (recipient) block, in order. |
-| `metaFields` | `List<BeakColumn>` | `const []` | Invoice columns rendered in a "Details" block (number, status, dates), distinct from the recipient, which `toFields`/`toPartyFields` name. |
+| `totalField` | `BeakScalarField<Object>` | required | Field supplying the grand total. |
+| `logoField` | `BeakScalarField<String>?` | `null` | Field supplying the header logo URL, when bound. |
+| `fromFields` | `List<BeakScalarField<Object>>` | `const []` | Columns rendered in the "from" (issuer) block, in order. |
+| `toFields` | `List<BeakScalarField<Object>>` | `const []` | Columns rendered in the "to" (recipient) block, in order. |
+| `metaFields` | `List<BeakScalarField<Object>>` | `const []` | Invoice columns rendered in a "Details" block (number, status, dates), distinct from the recipient, which `toFields`/`toPartyFields` name. |
 | `toRelation` | `BeakBelongsTo?` | `null` | The belongs-to relation to the billed party; when bound (with `toPartyFields`) the "To" block renders the related record's fields. |
-| `toPartyFields` | `List<BeakColumn>` | `const []` | The related party model's columns rendered in the "To" block. |
-| `lineItemsForeignKey` | `BeakColumn?` | `null` | The line-items foreign key scoping the itemized table to this invoice, when bound. |
-| `subtotalField` | `BeakColumn?` | `null` | Column supplying the pre-adjustment subtotal, when bound. |
-| `discountField` | `BeakColumn?` | `null` | Column supplying the discount total, when bound. |
-| `shippingField` | `BeakColumn?` | `null` | Column supplying the shipping total, when bound. |
-| `taxField` | `BeakColumn?` | `null` | Column supplying the tax total, when bound. |
+| `toPartyFields` | `List<BeakScalarField<Object>>` | `const []` | The related party model's columns rendered in the "To" block. |
+| `lineItemsForeignKey` | `BeakScalarField<Object>?` | `null` | The line-items foreign key scoping the itemized table to this invoice, when bound. |
+| `subtotalField` | `BeakScalarField<Object>?` | `null` | Field supplying the pre-adjustment subtotal, when bound. |
+| `discountField` | `BeakScalarField<Object>?` | `null` | Field supplying the discount total, when bound. |
+| `shippingField` | `BeakScalarField<Object>?` | `null` | Field supplying the shipping total, when bound. |
+| `taxField` | `BeakScalarField<Object>?` | `null` | Field supplying the tax total, when bound. |
 | `title` | `String` | `'Invoice'` | The document heading. |
 
 ### BeakProfileBlock
@@ -1562,11 +1582,11 @@ const BeakProfileBlock({
 | --- | --- | --- | --- |
 | `model` | `BeakModel` | required | The model the profile record belongs to. |
 | `recordId` | `Object` | required | Primary key of the profile record. |
-| `nameField` | `BeakColumn` | required | Column supplying the display name. |
-| `emailField` | `BeakColumn?` | `null` | Column supplying the email, when bound. |
-| `roleField` | `BeakColumn?` | `null` | Column supplying the role/subtitle, when bound. |
-| `avatarField` | `BeakColumn?` | `null` | Column supplying the avatar URL, when bound. |
-| `bioField` | `BeakColumn?` | `null` | Column supplying the bio, when bound. |
+| `nameField` | `BeakScalarField<Object>` | required | Field supplying the display name. |
+| `emailField` | `BeakScalarField<Object>?` | `null` | Field supplying the email, when bound. |
+| `roleField` | `BeakScalarField<Object>?` | `null` | Field supplying the role/subtitle, when bound. |
+| `avatarField` | `BeakScalarField<String>?` | `null` | Field supplying the avatar URL, when bound. |
+| `bioField` | `BeakScalarField<Object>?` | `null` | Field supplying the bio, when bound. |
 | `label` | `String` | `'Profile'` | Accessibility label for the page. |
 
 ### BeakPricingBlock
@@ -1595,15 +1615,15 @@ const BeakPricingBlock({
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `model` | `BeakModel` | required | The plans model whose records become pricing cards. |
-| `nameField` | `BeakColumn` | required | Column supplying each plan's name. |
-| `priceField` | `BeakColumn` | required | Column supplying each plan's monthly price. |
-| `yearlyPriceField` | `BeakColumn?` | `null` | Column supplying each plan's annual price, when bound. |
-| `featuredField` | `BeakColumn?` | `null` | Boolean column flagging the recommended plan, when bound. |
-| `descriptionField` | `BeakColumn?` | `null` | Column supplying each plan's description, when bound. |
-| `ctaField` | `BeakColumn?` | `null` | Column supplying each plan's call-to-action label, when bound. |
+| `nameField` | `BeakScalarField<Object>` | required | Field supplying each plan's name. |
+| `priceField` | `BeakScalarField<Object>` | required | Field supplying each plan's monthly price. |
+| `yearlyPriceField` | `BeakScalarField<Object>?` | `null` | Field supplying each plan's annual price, when bound. |
+| `featuredField` | `BeakScalarField<bool>?` | `null` | Boolean field flagging the recommended plan, when bound. |
+| `descriptionField` | `BeakScalarField<Object>?` | `null` | Field supplying each plan's description, when bound. |
+| `ctaField` | `BeakScalarField<Object>?` | `null` | Field supplying each plan's call-to-action label, when bound. |
 | `featuresRelation` | `BeakRelationship?` | `null` | The relation whose eager-loaded records list each plan's features. |
-| `featureLabelField` | `BeakColumn?` | `null` | Column read for each feature record's bullet label. |
-| `sortField` | `BeakColumn?` | `null` | Column ordering the plans left-to-right, when bound. |
+| `featureLabelField` | `BeakScalarField<Object>?` | `null` | Field read for each feature record's bullet label. |
+| `sortField` | `BeakScalarField<Object>?` | `null` | Field ordering the plans left-to-right, when bound. |
 | `label` | `String` | `'Pricing'` | Accessibility label for the table. |
 | `currencySymbol` | `String` | `r'$'` | Currency prefix shown on prices. |
 | `filter` | `BeakFilter?` | `null` | Narrows the rows the block lists. The block reads one page of at most 200 rows and says so beneath itself when the query matches more. |
@@ -1628,10 +1648,10 @@ const BeakFaqBlock({
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `model` | `BeakModel` | required | The model whose records become FAQ entries. |
-| `questionField` | `BeakColumn` | required | Column supplying each entry's question. |
-| `answerField` | `BeakColumn` | required | Column supplying each entry's answer (Markdown supported). |
-| `categoryField` | `BeakColumn?` | `null` | Column grouping entries into categories, when bound. |
-| `sortField` | `BeakColumn?` | `null` | Column ordering the entries, when bound. |
+| `questionField` | `BeakScalarField<Object>` | required | Field supplying each entry's question. |
+| `answerField` | `BeakScalarField<Object>` | required | Field supplying each entry's answer (Markdown supported). |
+| `categoryField` | `BeakScalarField<Object>?` | `null` | Field grouping entries into categories, when bound. |
+| `sortField` | `BeakScalarField<Object>?` | `null` | Field ordering the entries, when bound. |
 | `label` | `String` | `'Help'` | Accessibility label for the help center. |
 | `filter` | `BeakFilter?` | `null` | Narrows the rows the block lists. The block reads one page of at most 200 rows and says so beneath itself when the query matches more. |
 

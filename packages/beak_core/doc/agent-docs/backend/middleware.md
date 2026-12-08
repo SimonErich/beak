@@ -164,26 +164,22 @@ Middleware beakErrorMappingMiddleware({
       try {
         return await inner(request);
       } on BeakException catch (exception, stackTrace) {
-        if (exception is BeakStorageException) {
-          // A driver's message quotes the failure of the system behind it
-          // (an endpoint, a bucket, a host). The operator gets all of it; the
-          // caller learns only that storage failed.
-          onUnexpectedError?.call(exception, stackTrace);
-          return _jsonResponse(500, {
-            'code': exception.code,
-            'message': 'File storage failed.',
-            ..._requestIdEntry(request),
-          });
+        if (!beakIsUnexpectedError(exception)) {
+          return _exceptionResponse(exception, request);
         }
-        if (exception is BeakInternalException) {
-          onUnexpectedError?.call(exception, stackTrace);
-          return _jsonResponse(500, {
-            'code': exception.code,
-            'message': 'Internal server error.',
-            ..._requestIdEntry(request),
-          });
-        }
-        return _exceptionResponse(exception, request);
+        // The message of these quotes the system behind a driver, names how
+        // the server is wired or describes a broken invariant: the operator
+        // gets all of it, the caller only its code and a generic line.
+        onUnexpectedError?.call(exception, stackTrace);
+        return _jsonResponse(500, {
+          'code': exception.code.wireName,
+          'message': switch (exception) {
+            BeakStorageException() => 'File storage failed.',
+            BeakConfigurationException() => 'Server configuration error.',
+            _ => 'Internal server error.',
+          },
+          ..._requestIdEntry(request),
+        });
       } catch (error, stackTrace) {
         onUnexpectedError?.call(error, stackTrace);
         return _jsonResponse(500, {
@@ -214,7 +210,7 @@ final int statusCode = switch (exception) {
 
 Every body carries `code`, `message`, `requestId` and, for validation, `fieldErrors`. The table of what raises each one is in [Exceptions](../reference/exceptions.md), and how the client rebuilds them is [Results and errors](../concepts/results-and-errors.md).
 
-Untyped failures are opaque, and so is one typed failure: a `BeakStorageException`. A driver's message quotes the system behind it (an endpoint, a bucket, a host), so the caller gets `File storage failed.` and `onUnexpectedError` gets the exception with its full message. The other typed `500`, `BeakConfigurationException`, goes out as written, which is convenient for a misconfiguration.
+Untyped failures are opaque, and so are three typed ones. A `BeakStorageException` message quotes the system behind the driver (an endpoint, a bucket, a host), so the caller gets `File storage failed.`. A `BeakConfigurationException` message names tables, hooks and data sources, so the caller gets `Server configuration error.`. A `BeakInternalException` describes a broken invariant, so the caller gets `Internal server error.`. Each keeps its `code`, and `onUnexpectedError` gets the exception with its full message.
 
 `onUnexpectedError` receives the error and its stack trace and defaults to printing both to stderr. It also receives the failure a `503` from `/readyz` hides. Point it at your error tracker:
 
@@ -357,7 +353,7 @@ The response still passes through your middleware, error mapping and CORS. `Rout
 | Your middleware also sees `/healthz` and `/readyz` | Beak's own guard skips them, but a guard or a switch of yours can still take the probes down. Let them through |
 | `corsOrigin` is one origin | Several front ends need a proxy or a middleware that reflects an allowed origin |
 | A client-supplied `x-request-id` is reused when it is a plain token | Fine for correlation, useless for trust. A value with other characters, or over 128 of them, is replaced |
-| A `BeakConfigurationException` sends its message | The body is visible to the caller. A `BeakStorageException` does not: the caller gets `File storage failed.` |
+| A `BeakConfigurationException` is opaque to the caller | The body says `Server configuration error.` with the `configuration` code, and the detail goes to `onUnexpectedError`. Read that log to find the wiring mistake |
 | The pipeline is built once, on first use | You cannot reorder the built-in layers, only add to them |
 | Unexpected errors go to stderr by default | Set `onUnexpectedError` in production, or an incident leaves a stack trace nowhere you look |
 

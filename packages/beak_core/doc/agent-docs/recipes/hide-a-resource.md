@@ -66,6 +66,7 @@ Run `beak prepare` and the resource is gone from `lib/beak/panel.g.dart`, while 
 $ beak prepare
   3 models · 0 resource classes · 0 screens · 0 overrides
   generated  1 of 10 files
+             lib/beak/panel.g.dart
 $ grep -n "Model()" lib/beak/panel.g.dart
 24:        model: const NoteModel(),
 $ grep -n "TagModel" lib/beak/registry.g.dart

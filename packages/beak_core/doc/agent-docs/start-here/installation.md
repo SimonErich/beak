@@ -1,16 +1,16 @@
 # Installation
 
-> Install the beak command and create a project, including the two pre-release workarounds for the missing v0.9.0 tag and the obers_ui pin.
+> Install the beak command and create a project, including the pre-release workaround for the missing v0.9.0 tag.
 
 After this page you have the `beak` command on your path and a project it created, resolved and generated. The [Quickstart](quickstart.md) picks up from there.
 
-Two things are not finished yet, and this page says so where they bite: Beak `0.9.0` is not tagged, and the obers_ui commit Beak pins is older than the code. Both go away at release. Until then the steps below are the ones that work.
+One thing is not finished yet, and this page says so where it bites: Beak `0.9.0` is not tagged. That goes away at release. Until then the steps below are the ones that work.
 
 ## At a glance
 
 | You need | Version | Why |
 | --- | --- | --- |
-| Dart SDK | `^3.11` | The CLI and the server half. |
+| Dart SDK | `^3.12` | The CLI and the server half. |
 | Flutter | `3.44` or newer | The panel. `beak create` calls `flutter pub get` and `flutter create`. |
 | git | any | The CLI and the obers_ui pin come from git. |
 
@@ -21,7 +21,6 @@ That is the whole list. A new project's database is a SQLite file Beak creates o
 | Get the code | `git clone https://github.com/SimonErich/beak.git` |
 | Install the CLI | `dart pub global activate --source path beak/packages/beak_cli` |
 | Create a project | `beak create acme_admin --beak-path "$PWD/beak"` |
-| Point the panel at a working obers_ui | `pubspec_overrides.yaml`, [below](#link-obers_ui-until-the-pin-moves) |
 
 ## Install the CLI
 
@@ -71,7 +70,8 @@ $ beak create demo
   ...
 Resolving dependencies...
 Because demo depends on beak from git which doesn't exist (Could not find git ref 'v0.9.0' ...), version solving failed.
-  `flutter pub get` failed (exit 69). Fix what it reports, then run `flutter pub get` and `beak prepare` in demo.
+error: `flutter pub get` failed (exit 69)
+  fix what it reports, then run `flutter pub get` and `beak prepare` in demo
 ```
 
 The files are written, so nothing is lost, but the project is not resolved. Tell `create` where Beak is instead. The two flags are alternatives, and passing both is a usage error.
@@ -88,35 +88,6 @@ beak create acme_admin --beak-path "$PWD/beak"
 ```
 
 Move the checkout and `flutter pub get` breaks, which is one more reason to switch to the tag when it exists.
-
-## Link obers_ui until the pin moves
-
-Beak's panel is built on obers_ui, and `beak` pins it by git commit, not by version. Two consequences follow.
-
-- **The pinned commit has to be fetchable.** Every `flutter pub get`, and every `melos bootstrap` in a clone of Beak, downloads it from `github.com/SimonErich/obers_ui`. It exists today. If that repository or the commit ever disappears, resolution fails and nothing on this page helps.
-- **The pinned commit is older than the code.** `beak_frontend` uses obers_ui APIs the pinned commit does not have. A project resolved from the pin fails when it compiles the panel:
-
-```console
-$ flutter test
-.../beak_frontend/lib/src/blocks/beak_block_host.dart:242:5: Error: No named parameter with the name 'headerGap'.
-.../beak_frontend/lib/src/blocks/views/beak_summary_block_view.dart:226:38: Error: Member not found: 'OiIcon.raw'.
-```
-
-Until the pin catches up, give the project a checkout of obers_ui to resolve against. Clone [obers_ui](https://github.com/SimonErich/obers_ui) next to the project and add a `pubspec_overrides.yaml` beside `pubspec.yaml`:
-
-```yaml title="acme_admin/pubspec_overrides.yaml"
-dependency_overrides:
-  obers_ui:
-    path: ../obers_ui
-  obers_ui_autoforms:
-    path: ../obers_ui/packages/obers_ui_autoforms
-  obers_ui_charts:
-    path: ../obers_ui/packages/obers_ui_charts
-```
-
-Then run `flutter pub get` again. With that file a freshly created project passes its own `flutter test`. The API half (`beak migrate`, `beak dev`) never touches obers_ui, so it works without the file.
-
-Inside a clone of the Beak repository `melos run link-obers-ui` does the same for every package and example. [Working with obers_ui](../contributing/working-with-obers-ui.md) covers it.
 
 ## Create a project
 
@@ -170,7 +141,6 @@ A schema class imports `beak.dart` and `schema.dart` and nothing else. `beak.dar
 - `beak create` refuses a directory that already has files. It exits `1` and writes nothing; an empty directory is fine. To add Beak to a Flutter app you already have, use [`beak init`](paths/existing-flutter-app.md) instead.
 - `beak prepare`, `dev` and `migrate` run from the project root. In a directory with a `pubspec.yaml` that does not depend on Beak they stop with `no Beak dependency here; run beak init`, and in one without a pubspec with a message that starts `no pubspec.yaml here`. Both exit `1` and write nothing.
 - A `--beak-path` dependency is local. The scaffold records the checkout's path, so it is a convenience for your machine and not something to commit for a team.
-- The panel does not compile against the pinned obers_ui yet. See [Link obers_ui](#link-obers_ui-until-the-pin-moves) above; the API and the migrations are unaffected.
 
 ## Verify it
 
@@ -197,8 +167,6 @@ Then run the project's own test, which boots the panel against an in-memory data
 flutter test
 ```
 
-It passes once obers_ui resolves against a checkout that has the newer APIs, and fails to compile the panel before that.
-
 ## Reference
 
 `beak create <name>` takes exactly one argument, a `lower_snake_case` package name.
@@ -208,7 +176,7 @@ It passes once obers_ui resolves against a checkout that has the newer APIs, and
 | `--beak-path <repo root>` | none | Depend on a local checkout. The CLI appends `packages/beak`. |
 | `--beak-ref <ref>` | `v0.9.0` (derived from the CLI version) | The git ref of the git dependency. Mutually exclusive with `--beak-path`. |
 | `--authored` | off | Write a `lib/main.dart` the project owns, listing a `NoteResource`. |
-| `--[no-]example` | on | Write the `Note` schema class. `--no-example` starts empty; add the first resource with `beak make:resource`. |
+| `--[no-]example` | on | Write the `Note` schema class. `--no-example` starts empty; add the first resource with `beak make:resource`. On here, off in `beak init`. |
 | `--[no-]pub` | on | Run `flutter pub get`, `beak prepare` and the agent files. `--no-pub` stops after writing files. |
 | `--skills claude,agents,cursor\|none` | the agent folders the project has, then `claude` and `agents` | Where to install the workflow skills. |
 

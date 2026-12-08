@@ -28,7 +28,7 @@ Each situation has three pages worth reading next, in this order.
 | An existing backend | [Model-owned transports](../../extending/model-transports.md) | [Custom data sources](../../extending/custom-data-sources.md) | [Testing](../../shipping/testing.md) |
 | Contributing | [Contributing](../../contributing/index.md) | [Code guardrails](../../contributing/code-guardrails.md) | [Architecture](../../architecture/index.md) |
 
-Two things apply to every path today. A default `beak create` or `beak init` pins `ref: v0.9.0`, which does not exist until the release is tagged, and the panel needs a working obers_ui checkout until the pinned commit catches up. Both are on [Installation](../installation.md), with the workaround.
+One thing applies to every path today. A default `beak create` or `beak init` pins `ref: v0.9.0`, which does not exist until the release is tagged. [Installation](../installation.md) has the workaround.
 
 Coming from an older Beak checkout is not a path of its own. Read [Upgrading](../upgrading.md).
 

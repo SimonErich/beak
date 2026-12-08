@@ -60,7 +60,7 @@ A block is `const` configuration. It carries no widget code and no callbacks, ex
     final BeakColumnBlock column => _column(context, column),
     final BeakRowBlock row => _row(context, row),
     final BeakGridBlock grid => _grid(context, grid),
-    final BeakCardBlock card => _card(card),
+    final BeakCardBlock card => _card(context, card),
     final BeakSectionBlock section => _section(context, section),
     final BeakTabsBlock tabs => _BeakTabsHost(block: tabs),
     // ...
@@ -226,16 +226,32 @@ class BeakRecordScope extends InheritedWidget {
 
 #### The panel's data source
 
-Table, metric, chart, kanban, calendar and the other data blocks resolve `beakDependencies(context)<BeakDataSource>()` themselves and hold their loading and error state in hooks. The table refetches on its view model's change stream, and every other data block refetches when `useBeakDataRevision` reports a write to a table it reads. The board, calendar, chat, inbox, pricing, FAQ and file manager blocks share one hook, `_useModuleRows`, which also reports how many rows the query matched so the block can say it shows only the first page. The chart, map, gallery, carousel, timeline and video blocks share `_useBlockRead`, which maps each answer once. Both keep the last good data when a read fails and hand the failure to `_withFailure`, which draws the generic error line and Retry above the block. This is the metric block's state:
+Table, metric, chart, kanban, calendar and the other data blocks resolve `beakDependencies(context)<BeakDataSource>()` themselves. The table drives a `BeakTableViewModel` and refetches on its change stream. Every other data block reads through `useBeakRead`, a hook over a `BeakReadViewModel` that exposes the last answer, the last failure and a loading flag as `ReadonlySignal`s, reads again when its keys change or `useBeakDataRevision` reports a write to the table it reads, and drops an answer that a newer read has overtaken. The board, calendar, chat, inbox, pricing, FAQ and file manager blocks go through `_useModuleRows`, which also reports how many rows the query matched so the block can say it shows only the first page. The chart, map, gallery, carousel, timeline and video blocks go through `_useBlockRead`, which maps each answer once. Both keep the last good data when a read fails and hand the failure to `_withFailure`, which draws the generic error line and Retry above the block. This is the metric block's state:
 
 ```dart title="packages/beak_frontend/lib/src/blocks/views/beak_metric_block_view.dart"
 final dataSource = beakDependencies(context)<BeakDataSource>();
-final loaded = useState<({num value, num? previous})?>(null);
-final loading = useState(true);
-final error = useState<BeakException?>(null);
-final attempt = useState(0);
-final revision = useBeakDataRevision(
-  dataSource,
+final priorTable = block.previous?.table;
+final priorRevision = useBeakDataRevision(
+  priorTable == null || priorTable == block.aggregate.table
+      ? null
+      : dataSource,
+  table: priorTable,
+);
+// Both numbers come from one guarded read: a failure of either is the
+// metric's failure, and a write to either table reads both again.
+final metric = useBeakRead<({num value, num? previous})?>(
+  () => BeakResourceRepository(dataSource).run(
+    () async => (
+      value: await dataSource.aggregate(block.aggregate),
+      previous: switch (block.previous) {
+        final BeakAggregateSpec prior => await dataSource.aggregate(prior),
+        null => null,
+      },
+    ),
+  ),
+  initial: null,
+  keys: [dataSource, block.aggregate, block.previous, priorRevision],
+  source: dataSource,
   table: block.aggregate.table,
 );
 ```
@@ -331,7 +347,7 @@ final class BeakFormSections {
               headingGapInPixels: section.headingGapInPixels,
               gapInPixels: section.gapInPixels,
               divider: section.divider,
-              dividerAfterSpacingInPixels: section.dividerAfterSpacingInPixels,
+              dividerSpacingInPixels: section.dividerSpacingInPixels,
               children: section.children,
             ),
           ],

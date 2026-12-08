@@ -114,6 +114,7 @@ At least one of `models` and `types` is required. Otherwise the command stops wi
 | `--config` | `beak_serverpod.yaml` | The config file |
 | `--root` | The directory of the config file | The consumer package, when you run from elsewhere |
 | `--client` | `client:` from the config, else `Client` | The client class the library exports |
+| `--help`, `-h` | | Prints the usage and exits with 0 |
 
 Exit code 1 and a `Companion generation failed: ...` line on stderr mean the generation stopped.
 
@@ -123,12 +124,14 @@ The function behind the command, verbatim:
 Future<String> generateServerpodCompanions({
   required String packageRoot,
   required String library,
-  required List<String> types,
+  List<String> types = const [],
   List<String> models = const [],
   String client = 'Client',
   Version? languageVersion,
-}) {
+}) async {
 ```
+
+Called with neither `models` nor `types`, it throws an `ArgumentError`.
 
 `languageVersion` is the Dart language version the output is formatted for. It defaults to 3.13, so the same input gives the same file whichever `dart_style` a project resolves. From 3.13 the formatter separates `package:` imports from relative ones with a blank line and keeps a long string on its argument's line, so pass the language version of the package that holds the output when that package declares an older one.
 

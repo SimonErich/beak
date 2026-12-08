@@ -30,44 +30,46 @@ sealed class BeakException implements Exception {
   /// Creates an exception carrying a stable [code] and a [message].
   const BeakException({required this.code, required this.message});
 
-  /// The Beak exception for a failure of [category] described by [message].
+  /// The Beak exception of [code] described by [message].
   ///
-  /// The mapping seam for a host whose own exceptions carry a category: map
-  /// each to a [BeakErrorCategory] and let Beak pick the type. [field] attaches
-  /// a validation failure to one column key and is ignored for every other
-  /// category. The [message] reaches the caller, so keep internals out of it.
+  /// The one place a code becomes an exception: the client decodes error
+  /// bodies through it, and a host whose own exceptions carry a category maps
+  /// each to a [BeakErrorCode] and lets Beak pick the type. [fieldErrors]
+  /// travels with a [BeakErrorCode.validation] failure and is ignored for
+  /// every other code. The [message] reaches the caller, so keep internals
+  /// out of it.
   ///
   /// ```dart
-  /// throw BeakException.forCategory(BeakErrorCategory.conflict, 'Taken.');
+  /// throw BeakException.fromCode(BeakErrorCode.conflict, 'Taken.');
   /// ```
-  factory BeakException.forCategory(
-    BeakErrorCategory category,
+  factory BeakException.fromCode(
+    BeakErrorCode code,
     String message, {
-    String? field,
-  }) => switch (category) {
-    BeakErrorCategory.validation => BeakValidationException(
+    Map<String, List<String>> fieldErrors = const {},
+  }) => switch (code) {
+    BeakErrorCode.validation => BeakValidationException(
       message,
-      fieldErrors: field == null
-          ? const {}
-          : {
-              field: [message],
-            },
+      fieldErrors: fieldErrors,
     ),
-    BeakErrorCategory.notFound => BeakNotFoundException(message),
-    BeakErrorCategory.unauthenticated => BeakAuthenticationException(message),
-    BeakErrorCategory.forbidden => BeakAuthorizationException(message),
-    BeakErrorCategory.conflict => BeakConflictException(message),
-    BeakErrorCategory.unexpected => BeakInternalException(message),
+    BeakErrorCode.notFound => BeakNotFoundException(message),
+    BeakErrorCode.authentication => BeakAuthenticationException(message),
+    BeakErrorCode.authorization => BeakAuthorizationException(message),
+    BeakErrorCode.configuration => BeakConfigurationException(message),
+    BeakErrorCode.storage => BeakStorageException(message),
+    BeakErrorCode.conflict => BeakConflictException(message),
+    BeakErrorCode.internal => BeakInternalException(message),
+    BeakErrorCode.payloadTooLarge => BeakPayloadTooLargeException(message),
+    BeakErrorCode.transport => BeakTransportException(message),
   };
 
   /// Stable machine-readable identifier of the failure category.
-  final String code;
+  final BeakErrorCode code;
 
   /// Human-readable description of what went wrong.
   final String message;
 
   @override
-  String toString() => '$runtimeType($code): $message';
+  String toString() => '$runtimeType(${code.wireName}): $message';
 }
 ```
 
@@ -128,21 +130,16 @@ void _ensureSuccess(http.Response response) {
     final String text => text,
     _ => 'HTTP ${response.statusCode}.',
   };
-  throw switch (body['code']) {
-    'validation' => BeakValidationException(
+  throw switch (BeakErrorCode.fromWireName(switch (body['code']) {
+    final String code => code,
+    _ => null,
+  })) {
+    final BeakErrorCode code => BeakException.fromCode(
+      code,
       message,
       fieldErrors: _fieldErrors(body),
     ),
-    'not_found' => BeakNotFoundException(message),
-    'authentication' => BeakAuthenticationException(message),
-    'authorization' => BeakAuthorizationException(message),
-    'conflict' => BeakConflictException(message),
-    'storage' => BeakStorageException(message),
-    'configuration' => BeakConfigurationException(message),
-    'internal' => BeakInternalException(message),
-    'payload_too_large' => BeakPayloadTooLargeException(message),
-    'transport' => BeakTransportException(message),
-    _ => _exceptionForStatus(response.statusCode, message, body),
+    null => _exceptionForStatus(response.statusCode, message, body),
   };
 }
 
@@ -232,12 +229,28 @@ Programming errors (`Error`s, and exceptions nobody mapped) are not results. The
 
 ```dart title="packages/beak_frontend/lib/src/blocks/views/beak_metric_block_view.dart"
 final dataSource = beakDependencies(context)<BeakDataSource>();
-final loaded = useState<({num value, num? previous})?>(null);
-final loading = useState(true);
-final error = useState<BeakException?>(null);
-final attempt = useState(0);
-final revision = useBeakDataRevision(
-  dataSource,
+final priorTable = block.previous?.table;
+final priorRevision = useBeakDataRevision(
+  priorTable == null || priorTable == block.aggregate.table
+      ? null
+      : dataSource,
+  table: priorTable,
+);
+// Both numbers come from one guarded read: a failure of either is the
+// metric's failure, and a write to either table reads both again.
+final metric = useBeakRead<({num value, num? previous})?>(
+  () => BeakResourceRepository(dataSource).run(
+    () async => (
+      value: await dataSource.aggregate(block.aggregate),
+      previous: switch (block.previous) {
+        final BeakAggregateSpec prior => await dataSource.aggregate(prior),
+        null => null,
+      },
+    ),
+  ),
+  initial: null,
+  keys: [dataSource, block.aggregate, block.previous, priorRevision],
+  source: dataSource,
   table: block.aggregate.table,
 );
 ```
@@ -265,7 +278,7 @@ final class BeakValidationException extends BeakException {
   /// Creates a validation failure with an overall [message] and optional
   /// per-field [fieldErrors].
   const BeakValidationException(String message, {this.fieldErrors = const {}})
-    : super(code: 'validation', message: message);
+    : super(code: BeakErrorCode.validation, message: message);
 
   /// Validation messages aggregated per column key.
   final Map<String, List<String>> fieldErrors;
@@ -323,6 +336,40 @@ enum BeakSaveMode {
   /// Changes committed individually.
   staged,
 }
+
+/// Why an operation's receipt records the status it does. Serialized by
+/// [name].
+enum BeakOperationReason {
+  /// The operation failed; its receipt carries the failure.
+  rejected,
+
+  /// The operation was fine on its own and undone because another operation
+  /// of the atomic plan failed.
+  rolledBack,
+
+  /// The operation was not dispatched.
+  notStarted,
+
+  /// A checkpoint written before the operation ran.
+  inFlight,
+
+  /// The plan needs model behavior and the source cannot commit atomically.
+  unsupportedBehavior,
+
+  /// The commit call failed in a way that cannot prove nothing was written:
+  /// a dropped connection, a timeout, a server error.
+  responseUnavailable,
+
+  /// The receipt lookup proved the plan never arrived.
+  notReceived,
+
+  /// The receipt of a pending save cannot be read again, because the source
+  /// keeps receipts in memory only.
+  receiptLost,
+
+  /// A reload found the stored snapshot of a save in flight.
+  restoredPendingSave,
+}
 ```
 
 | Status | Means | The form does |
@@ -376,7 +423,9 @@ final class BeakFormCommitRepository {
               status: rejected
                   ? BeakWriteOutcome.unapplied
                   : BeakWriteOutcome.unknown,
-              reason: rejected ? 'rejected' : 'responseUnavailable',
+              reason: rejected
+                  ? BeakOperationReason.rejected
+                  : BeakOperationReason.responseUnavailable,
               error: _failureFor(error, isRoot: operation.target == plan.root),
             ),
         ],
@@ -419,10 +468,10 @@ final class BeakFormCommitRepository {
               status: proven
                   ? BeakWriteOutcome.unapplied
                   : BeakWriteOutcome.unknown,
-              reason: proven ? 'notReceived' : 'receiptLost',
-              error: proven
-                  ? null
-                  : BeakSaveError(code: 'unknown', message: _receiptLostText),
+              reason: proven
+                  ? BeakOperationReason.notReceived
+                  : BeakOperationReason.receiptLost,
+              error: proven ? null : BeakSaveError(message: _receiptLostText),
             ),
         ],
       );

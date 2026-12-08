@@ -133,10 +133,11 @@ Add the dependency, run `flutter pub get`, then `beak prepare` again:
 ```console
 $ beak prepare
   1 model · 0 resource classes · 0 screens · 0 overrides
-  generated  8 of 8 files
+  generated  1 of 8 files
+             lib/beak/panel.g.dart
 $ grep -n "Gabel" lib/beak/panel.g.dart
 7:import 'package:beak_theme_gabel/beak_theme_gabel.dart' show GabelTheme;
-23:    theme: GabelTheme(),
+24:    theme: GabelTheme(),
 ```
 
 `beak init` repeats the instruction when the `beak.yaml` it finds names a preset whose package the pubspec lacks. A project that ejected `lib/theme.dart` and also sets a preset has two sources for one value, and `beak prepare` refuses it: remove the preset, or return `GabelTheme()` from `beakTheme()`.

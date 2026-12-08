@@ -146,26 +146,22 @@ Middleware beakErrorMappingMiddleware({
       try {
         return await inner(request);
       } on BeakException catch (exception, stackTrace) {
-        if (exception is BeakStorageException) {
-          // A driver's message quotes the failure of the system behind it
-          // (an endpoint, a bucket, a host). The operator gets all of it; the
-          // caller learns only that storage failed.
-          onUnexpectedError?.call(exception, stackTrace);
-          return _jsonResponse(500, {
-            'code': exception.code,
-            'message': 'File storage failed.',
-            ..._requestIdEntry(request),
-          });
+        if (!beakIsUnexpectedError(exception)) {
+          return _exceptionResponse(exception, request);
         }
-        if (exception is BeakInternalException) {
-          onUnexpectedError?.call(exception, stackTrace);
-          return _jsonResponse(500, {
-            'code': exception.code,
-            'message': 'Internal server error.',
-            ..._requestIdEntry(request),
-          });
-        }
-        return _exceptionResponse(exception, request);
+        // The message of these quotes the system behind a driver, names how
+        // the server is wired or describes a broken invariant: the operator
+        // gets all of it, the caller only its code and a generic line.
+        onUnexpectedError?.call(exception, stackTrace);
+        return _jsonResponse(500, {
+          'code': exception.code.wireName,
+          'message': switch (exception) {
+            BeakStorageException() => 'File storage failed.',
+            BeakConfigurationException() => 'Server configuration error.',
+            _ => 'Internal server error.',
+          },
+          ..._requestIdEntry(request),
+        });
       } catch (error, stackTrace) {
         onUnexpectedError?.call(error, stackTrace);
         return _jsonResponse(500, {

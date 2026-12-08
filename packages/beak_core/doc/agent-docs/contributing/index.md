@@ -2,7 +2,7 @@
 
 > Take a fresh clone to a green gate and find the rules, tools and pages that every change to Beak passes through.
 
-You have a clone of Beak and a change in mind. This tab covers what sits between the two: the rules a change has to satisfy, the four commands that check it, and the tools behind those commands. By taking part you agree to the [Code of Conduct](https://github.com/SimonErich/beak/blob/v0.9.0/CODE_OF_CONDUCT.md).
+You have a clone of Beak and a change in mind. This tab covers what sits between the two: the rules a change has to satisfy, the commands that check it, and the tools behind those commands. By taking part you agree to the [Code of Conduct](https://github.com/SimonErich/beak/blob/v0.9.0/CODE_OF_CONDUCT.md).
 
 `CONTRIBUTING.md` at the repo root is the short version of this tab, and `AGENTS.md` next to it is the version for coding agents. Where they disagree with the code, the code wins.
 
@@ -23,7 +23,7 @@ dart pub global activate melos 6.3.3
 melos bootstrap
 ```
 
-`melos bootstrap` resolves every package under `packages/` and `examples/`. obers_ui comes from the commit the pubspecs pin, so nothing else has to sit next to the clone. That commit is behind what `beak_frontend` calls, so the panel does not compile on the pin alone: run `melos run link-obers-ui` first, with a checkout at `../obers_ui`. [Working with obers_ui](working-with-obers-ui.md) has the details. Two trees are outside melos on purpose: the vendored `packages/worm*` packages and the Serverpod workspace in `examples/serverpod`. That workspace pins Serverpod 4, needs Dart 3.12.2 or newer, and is gated by its own two CI jobs.
+`melos bootstrap` resolves every package under `packages/` and `examples/`. obers_ui comes from the commit the pubspecs pin, so nothing else has to sit next to the clone. [Working with obers_ui](working-with-obers-ui.md) covers changing obers_ui and Beak together. Two trees are outside melos on purpose: the vendored `packages/worm*` packages and the Serverpod workspace in `examples/serverpod`. That workspace pins Serverpod 4, needs Dart 3.12.2 or newer, and is gated by its own two CI jobs.
 
 > **Warning: Melos 7 does not bootstrap this repo**
 >
@@ -31,13 +31,15 @@ melos bootstrap
 
 ## The gate
 
-Four commands decide whether a change can merge. Run them from the repo root.
+Six commands decide whether a change can merge. Run them from the repo root; the last two need `melos run up` for Postgres and MinIO, and the vendored worm suites respectively.
 
 ```bash
 melos run analyze
 melos run format-check
 melos run test
 melos run coverage
+melos run test-e2e
+melos run test-worm
 ```
 
 `analyze` is a chain, not one analyzer. The script is the definition:

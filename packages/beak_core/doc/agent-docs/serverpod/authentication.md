@@ -239,7 +239,7 @@ BeakException map(Object error, StackTrace stackTrace) => switch (error) {
   ),
   _ =>
     mapper?.call(error, stackTrace) ??
-        const BeakConfigurationException('Authentication transport failed.'),
+        const BeakInternalException('Authentication transport failed.'),
 };
 ```
 

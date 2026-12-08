@@ -77,15 +77,17 @@ All of these import from `package:beak/panel.dart`. Add `package:beak/ui.dart` w
 | `GabelTheme`, `GabelLight`, `GabelDark`, `gabelNumericMetricStyle`, `gabelIconSources` | `package:beak_theme_gabel/beak_theme_gabel.dart`, an opt-in package | `packages/beak_theme_gabel/lib/src/gabel_theme.dart` | `packages/beak_theme_gabel/test/gabel_theme_test.dart` |
 | `BeakFormatting` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/formatting/beak_formatting.dart` | `packages/beak_frontend/test/src/form/date_input_format_test.dart` |
 | `BeakFormLayout`, `BeakFormSections`, `BeakDraftScope`, `X.name.inputText()` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/form/beak_form_layout.dart` | `packages/beak_frontend/test/src/form/beak_form_layout_test.dart` |
-| `BeakConfiguredForm` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/form/beak_configured_form.dart` | `packages/beak_frontend/test/src/form/beak_configured_form_test.dart` |
-| `BeakFormSession` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/form/beak_form_session.dart` | `packages/beak_frontend/test/src/form/beak_form_session_test.dart` |
-| `BeakImportView` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/form/beak_import_view.dart` | `packages/beak_frontend/test/src/form/beak_import_view_test.dart` |
-| `BeakImportDefinition` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/data/beak_record_batch.dart` | `packages/beak_frontend/test/src/data/beak_record_batch_test.dart` |
+| `BeakConfiguredForm` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/form/beak_configured_form.dart`, its parts in `packages/beak_frontend/lib/src/form/configured/` | `packages/beak_frontend/test/src/form/beak_configured_form_test.dart` |
+| `BeakFormSession` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/form/beak_form_session.dart`, its parts in `packages/beak_frontend/lib/src/form/session/` | `packages/beak_frontend/test/src/form/beak_form_session_test.dart` |
+| `BeakDraftChange`, `BeakDraftConflict`, `BeakFieldExplanation`, `BeakFieldOrigin` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/form/beak_draft_review.dart` | `packages/beak_frontend/test/src/form/review_before_save_test.dart` |
+| `BeakColorTheme` (`BeakColor.resolve`, `.badge`) | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/common/beak_color_theme.dart` | `packages/beak_frontend/test/src/common/beak_color_theme_test.dart` |
+| `BeakImportView` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/form/beak_batch_views.dart` | `packages/beak_frontend/test/src/form/beak_batch_views_test.dart` |
+| `BeakImportDefinition` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/data/beak_import_definition.dart` | `packages/beak_frontend/test/src/data/beak_record_batch_test.dart` |
 | `BeakListDefinition` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/query/beak_list_definition.dart` | `packages/beak_frontend/test/src/panel/beak_composed_list_test.dart` |
 | `BeakQueryController`, `BeakQueryPreset` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/query/beak_query_controller.dart` | `packages/beak_frontend/test/src/table/beak_query_controller_test.dart` |
 | `BeakSavedViews`, `BeakSavedViewStore` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/query/beak_saved_views.dart` | `packages/beak_frontend/test/src/table/beak_saved_views_test.dart` |
 | `BeakDataTable`, `BeakTableViewModel` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/table/beak_data_table.dart` | `packages/beak_frontend/test/src/table/beak_data_table_test.dart` |
-| `BeakSelectFilter` and the other filters, `X.status.selectFilter()` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/filters/beak_filter_widget.dart` | `packages/beak_frontend/test/src/filters/filters_test.dart` |
+| `BeakSelectFilter` and the other filters, `X.status.selectFilter()` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/filters/beak_filter_def.dart` | `packages/beak_frontend/test/src/filters/filters_test.dart` |
 | `BeakRecordAction`, `BeakBulkAction`, `BeakGlobalAction` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/actions/beak_action.dart` | `packages/beak_frontend/test/src/actions/actions_test.dart` |
 | `BeakModelActionRunner` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/actions/beak_model_action_runner.dart` | `packages/beak_frontend/test/src/actions/beak_model_action_runner_test.dart` |
 | `BeakBlock`, `BeakBlockHost` | `package:beak/panel.dart` | `packages/beak_frontend/lib/src/blocks/beak_block_host.dart` | `packages/beak_frontend/test/src/blocks/beak_block_host_test.dart` |
@@ -113,7 +115,7 @@ All of these import from `package:beak/panel.dart`. Add `package:beak/ui.dart` w
 | `BeakAuthGuard`, `TokenSessionAuthGuard` | `package:beak/server.dart` | `packages/beak_backend/lib/src/auth/beak_auth_guard.dart` | `packages/beak_backend/test/src/auth/auth_test.dart` |
 | The REST routes under `/api/{table}` | none, over HTTP | `packages/beak_backend/lib/src/endpoints/beak_resource_router.dart` | `packages/beak_backend/test/src/endpoints/beak_api_router_test.dart` |
 | `POST /api/commits` | none, over HTTP | `packages/beak_backend/lib/src/endpoints/commit_router.dart` | `packages/beak_backend/test/src/endpoints/commit_router_test.dart` |
-| `BeakGraphCommitService`, `BeakSavePlanPreparer` (`preparePlan:`) | `package:beak/server.dart` | `packages/beak_backend/lib/src/service/beak_graph_commit_service.dart` | `packages/beak_backend/test/src/service/beak_graph_commit_service_test.dart` |
+| `BeakGraphCommitService`, `BeakSavePlanPreparer` (`preparePlan:`) | `package:beak/server.dart` | `packages/beak_backend/lib/src/service/commit/beak_graph_commit_service.dart` | `packages/beak_backend/test/src/service/beak_graph_commit_service_test.dart` |
 | `BeakOutbox`, `BeakOutboxSchedule` | `package:beak/server.dart` | `packages/beak_backend/lib/src/service/beak_outbox.dart` | `packages/beak_backend/test/src/service/beak_outbox_test.dart` |
 | `WormDataSource` | `package:beak/server.dart` | `packages/beak_backend/lib/src/data/worm/worm_data_source.dart` | `packages/beak_backend/test/src/data/worm/worm_data_source_test.dart` |
 | The query translation to SQL | none, internal | `packages/beak_backend/lib/src/data/worm/query_translator.dart` | `packages/beak_backend/test/src/data/worm/query_translator_test.dart` |
@@ -142,15 +144,21 @@ The CLI is an executable, so there is no import. Run it as `beak <command>`.
 | Symbol or area | Import | Source | Test |
 | --- | --- | --- | --- |
 | The command runner and exit codes | none, `beak` | `packages/beak_cli/lib/src/cli_runner.dart` | `packages/beak_cli/test/src/cli_test.dart` |
+| `BeakCliEnvironment`: `out`, `err`, `fail`, the file and process seams | `package:beak_cli/beak_cli.dart` | `packages/beak_cli/lib/src/cli_environment.dart` | `packages/beak_cli/test/src/cli_runner_test.dart` |
 | `beak create` and the scaffold text | none, `beak` | `packages/beak_cli/lib/src/commands/create_command.dart` | `packages/beak_cli/test/src/commands/create_command_test.dart` |
 | `beak init` | none, `beak` | `packages/beak_cli/lib/src/commands/init_command.dart` | `packages/beak_cli/test/src/commands/init_command_test.dart` |
+| What `create` and `init` both write (the Beak dependency, the `beak.yaml` opening, the `.gitignore` lines, the `Note` example) | none, `beak` | `packages/beak_cli/lib/src/project/beak_scaffold.dart` | `packages/beak_cli/test/src/project/beak_scaffold_test.dart` |
 | `beak prepare`, discovery, the emitters | none, `beak` | `packages/beak_cli/lib/src/commands/prepare_command.dart` | `packages/beak_cli/test/src/commands/prepare_command_test.dart` |
 | Reading schema classes | none, `beak` | `packages/beak_cli/lib/src/schema/beak_schema_reader.dart` | `packages/beak_cli/test/src/schema/beak_schema_test.dart` |
 | Create-table and drift migrations | none, `beak` | `packages/beak_cli/lib/src/schema/beak_migration_emitter.dart` | `packages/beak_cli/test/src/schema/beak_migration_emitter_test.dart` |
 | `beak.yaml` | none, `beak` | `packages/beak_cli/lib/src/project/beak_project_config.dart` | `packages/beak_cli/test/src/project/beak_project_config_test.dart` |
+| `beak migrate`, `BeakMigrateVerb` | none, `beak` | `packages/beak_cli/lib/src/commands/migrate_command.dart` | `packages/beak_cli/test/src/commands/dev_command_test.dart` |
+| `beak seed` | none, `beak` | `packages/beak_cli/lib/src/commands/seed_command.dart` | `packages/beak_cli/test/src/commands/dev_command_test.dart` |
+| `beak make:resource` | none, `beak` | `packages/beak_cli/lib/src/commands/make_resource_command.dart` | `packages/beak_cli/test/src/cli_test.dart` |
+| `beak make:migration` | none, `beak` | `packages/beak_cli/lib/src/commands/make_migration_command.dart` | `packages/beak_cli/test/src/cli_test.dart` |
 | `beak eject` | none, `beak` | `packages/beak_cli/lib/src/commands/eject_command.dart` | `packages/beak_cli/test/src/commands/eject_command_test.dart` |
 | `beak introspect` | none, `beak` | `packages/beak_cli/lib/src/commands/introspect_command.dart` | `packages/beak_cli/test/src/introspect/introspect_test.dart` |
-| `beak doctor` | none, `beak` | `packages/beak_cli/lib/src/commands/doctor_command.dart` | `packages/beak_cli/test/src/commands/doctor_command_test.dart` |
+| `beak doctor` | none, `beak` | `packages/beak_cli/lib/src/commands/doctor_command.dart`, one library per check family under `packages/beak_cli/lib/src/commands/doctor/` | `packages/beak_cli/test/src/commands/doctor_command_test.dart` |
 | `beak agents`, the managed block | none, `beak` | `packages/beak_cli/lib/src/agents/beak_agent_files.dart` | `packages/beak_cli/test/src/agents/agent_files_test.dart` |
 | The `AGENTS.md` markers | none, `beak` | `packages/beak_cli/lib/src/agents/beak_managed_block.dart` | `packages/beak_cli/test/src/agents/managed_block_test.dart` |
 | The `CLAUDE.md` pairing | none, `beak` | `packages/beak_cli/lib/src/agents/beak_claude_md.dart` | `packages/beak_cli/test/src/agents/claude_md_test.dart` |

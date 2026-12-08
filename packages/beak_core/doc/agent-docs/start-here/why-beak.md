@@ -49,7 +49,7 @@ The backend is a default and not a requirement. The panel talks to a `BeakDataSo
 Three costs to weigh honestly:
 
 - **Pre-1.0.** Breaking changes are normal until `1.0.0`. The changelog says so at the top, and this release removed and renamed a lot.
-- **A rough start today.** A plain `beak create` cannot resolve until the tag exists, and the panel needs a working obers_ui checkout until the pinned commit catches up. [Installation](installation.md) has the workaround. Both go away at release.
+- **A rough start today.** A plain `beak create` cannot resolve until the tag exists. [Installation](installation.md) has the workaround, and it goes away at release.
 - **Known gaps.** The changelog carries a known-issues list. [An existing database](paths/existing-database.md) adds what to expect from a legacy Postgres schema: a `numeric` column arrives as a `double` until you convert it.
 
 The cheapest test is small: create the quickstart project, add the one table you care about most, and see whether the default screens are close enough to shape.

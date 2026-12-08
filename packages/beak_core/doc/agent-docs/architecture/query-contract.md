@@ -74,16 +74,15 @@ test('typed nested references read eager data and preserve query paths', () {
 /// Returns a copy with [filter] AND-merged into the existing predicate:
 /// the first filter is taken as-is, later ones join an ever-growing
 /// conjunction.
-BeakQuerySpec withFilter(BeakFilter filter) => _copy(
-  filter: switch (this.filter) {
-    null => filter,
-    final BeakAndFilter existing => BeakAndFilter([
-      ...existing.filters,
-      filter,
-    ]),
-    final BeakFilter existing => BeakAndFilter([existing, filter]),
-  },
-);
+BeakQuerySpec withFilter(BeakFilter filter) =>
+    replacingFilter(switch (this.filter) {
+      null => filter,
+      final BeakAndFilter existing => BeakAndFilter([
+        ...existing.filters,
+        filter,
+      ]),
+      final BeakFilter existing => BeakAndFilter([existing, filter]),
+    });
 ```
 
 A status filter, a date filter and a third condition therefore produce one `BeakAndFilter` with three children, not a right-leaning tower of them. A search is not a filter: it travels in its own `search` key.

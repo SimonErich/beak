@@ -100,9 +100,9 @@ A `BeakTableBlock` puts the table itself on a screen, beside a board if you like
 BeakBlock _board() => BeakKanbanBlock(
   model: const TaskModel(),
   groupField: TaskModel.status,
-  titleField: TaskModel.title.column,
-  subtitleField: TaskModel.category.column,
-  sortField: TaskModel.position.column,
+  titleField: TaskModel.title,
+  subtitleField: TaskModel.category,
+  sortField: TaskModel.position,
   label: 'Chores',
 );
 ```
@@ -118,11 +118,11 @@ Dropping a card writes the new enum name into `groupField`. It does not renumber
 ```dart title="examples/showcase/lib/pages/data_blocks.dart"
 BeakBlock _calendar() => BeakCalendarBlock(
   model: const TaskModel(),
-  titleField: TaskModel.title.column,
-  startField: TaskModel.startsAt.column,
-  endField: TaskModel.endsAt.column,
-  allDayField: TaskModel.allDay.column,
-  categoryField: TaskModel.category.column,
+  titleField: TaskModel.title,
+  startField: TaskModel.startsAt,
+  endField: TaskModel.endsAt,
+  allDayField: TaskModel.allDay,
+  categoryField: TaskModel.category,
   label: 'Chore calendar',
 );
 ```
@@ -141,8 +141,8 @@ BeakBlock _taskTimeline() => BeakCardBlock(
       sorts: [TaskModel.startsAt.descending()],
       pagination: const BeakPagination(perPage: 8),
     ),
-    titleField: TaskModel.title.column,
-    timeField: TaskModel.startsAt.column,
+    titleField: TaskModel.title,
+    timeField: TaskModel.startsAt,
   ),
 );
 ```
@@ -219,9 +219,9 @@ const BeakKanbanBlock({
 | --- | --- | --- | --- |
 | `model` | `BeakModel` | required | The model whose records become cards |
 | `groupField` | `BeakScalarField<Enum>` | required | Enum field of `model` that defines the columns |
-| `titleField` | `BeakColumn` | required | Card title |
-| `subtitleField` | `BeakColumn?` | `null` | Card subtitle |
-| `sortField` | `BeakColumn?` | `null` | Orders cards inside a column |
+| `titleField` | `BeakScalarField<Object>` | required | Card title |
+| `subtitleField` | `BeakScalarField<Object>?` | `null` | Card subtitle |
+| `sortField` | `BeakScalarField<Object>?` | `null` | Orders cards inside a column |
 | `sortDescending` | `bool` | `false` | Direction of `sortField` |
 | `label` | `String` | `Board` | Accessibility label |
 | `onCardMove` | `void Function(BeakRecord)?` | `null` | Called after a drop the server accepted; a refused drop does not call it |
@@ -247,11 +247,11 @@ const BeakCalendarBlock({
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `model` | `BeakModel` | required | The model whose records become events |
-| `titleField` | `BeakColumn` | required | Event title |
-| `startField` | `BeakColumn` | required | Event start |
-| `endField` | `BeakColumn?` | `null` | Event end. Falls back to the start |
-| `allDayField` | `BeakColumn?` | `null` | Boolean column marking all-day events |
-| `categoryField` | `BeakColumn?` | `null` | An enum column tints events with its badge colors |
+| `titleField` | `BeakScalarField<Object>` | required | Event title |
+| `startField` | `BeakScalarField<DateTime>` | required | Event start |
+| `endField` | `BeakScalarField<DateTime>?` | `null` | Event end. Falls back to the start |
+| `allDayField` | `BeakScalarField<bool>?` | `null` | Boolean field marking all-day events |
+| `categoryField` | `BeakScalarField<Object>?` | `null` | An enum field tints events with its badge colors |
 | `mode` | `OiCalendarMode` | `month` | Opening view: `day`, `week` or `month` |
 | `label` | `String` | `Calendar` | Accessibility label |
 | `onEventTap` | `void Function(BeakRecord)?` | `null` | Called with the tapped event's record |
@@ -270,8 +270,8 @@ const BeakTimelineBlock({
 | Parameter | Type | Meaning |
 | --- | --- | --- |
 | `query` | `BeakQuerySpec` | Produces one row per event |
-| `titleField` | `BeakColumn` | Event title |
-| `timeField` | `BeakColumn` | Event time. A record without one is left out |
+| `titleField` | `BeakScalarField<Object>` | Event title |
+| `timeField` | `BeakScalarField<DateTime>` | Event time. A record without one is left out |
 
 Every block also takes `span`, its width in a grid. The remaining blocks are on [Data blocks](../blocks/data-blocks.md).
 

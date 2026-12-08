@@ -167,10 +167,14 @@ beak migrate
 $ beak migrate
   2 models · 2 resource classes · screens and overrides not applicable (lib/main.dart is authored)
   generated  4 of 8 files
+             lib/resources/products/models/product.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/server.g.dart
+  created    lib/migrations/create_products_table.dart
 migrated  20260929_174339_create_products_table
 ```
 
-Only the products migration ran. The categories one is already in the ledger, and `beak migrate status` would show all four as applied. Start the API again (stop the old one first if it is still running), and the panel in a second terminal:
+Only the products migration ran. The categories one is already in the ledger, and `beak migrate status` would show all five as applied. Start the API again (stop the old one first if it is still running), and the panel in a second terminal:
 
 ```bash
 beak dev

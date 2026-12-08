@@ -86,6 +86,7 @@ $ beak eject theme
 $ beak prepare
   1 model · 0 resource classes · 0 screens · 1 override
   generated  1 of 8 files
+             lib/beak/panel.g.dart
 ```
 
 ```dart title="lib/theme.dart"
@@ -196,20 +197,43 @@ final class BeakThemeController extends ValueNotifier<OiThemeMode> {
 
 ## Reading the theme in your own widgets
 
-Colors, spacing and radii are extensions on `BuildContext`: `context.colors`, `context.spacing`, `context.radius`, and `context.components` for per-component styles. A custom widget that uses them follows the theme and flips with the toggle. Beak's own blocks resolve their semantic colors this way:
+Colors, spacing and radii are extensions on `BuildContext`: `context.colors`, `context.spacing`, `context.radius`, and `context.components` for per-component styles. A custom widget that uses them follows the theme and flips with the toggle. Beak resolves a semantic `BeakColor` in one place, an extension your widgets can use too (`BeakColor.success.resolve(context)`):
 
-```dart title="packages/beak_frontend/lib/src/blocks/views/beak_record_readers.dart"
-Color? _resolveBeakColor(BuildContext context, BeakColor? color) {
-  final colors = context.colors;
-  return switch (color) {
-    null => null,
-    BeakColor.primary => colors.primary.base,
-    BeakColor.secondary => colors.accent.base,
-    BeakColor.success => colors.success.base,
-    BeakColor.warning => colors.warning.base,
-    BeakColor.error => colors.error.base,
-    BeakColor.info => colors.info.base,
-    BeakColor.muted => colors.textMuted,
+```dart title="packages/beak_frontend/lib/src/common/beak_color_theme.dart"
+/// Resolves a semantic [BeakColor] against the obers_ui theme: the one place
+/// a Beak colour name becomes a swatch, a concrete colour or a badge colour.
+///
+/// `secondary` names the theme's `accent` swatch; `muted` has no swatch and
+/// resolves to the muted text colour and the neutral badge.
+extension BeakColorTheme on BeakColor {
+  /// The swatch of [colors] this colour names, or `null` for [BeakColor.muted].
+  OiColorSwatch? swatchOf(OiColorScheme colors) => switch (this) {
+    BeakColor.primary => colors.primary,
+    BeakColor.secondary => colors.accent,
+    BeakColor.success => colors.success,
+    BeakColor.warning => colors.warning,
+    BeakColor.error => colors.error,
+    BeakColor.info => colors.info,
+    BeakColor.muted => null,
+  };
+
+  /// The foreground colour this name stands for in [colors]: its swatch's
+  /// base, or the muted text colour.
+  Color colorOf(OiColorScheme colors) =>
+      swatchOf(colors)?.base ?? colors.textMuted;
+
+  /// [colorOf] the theme of [context].
+  Color resolve(BuildContext context) => colorOf(context.colors);
+
+  /// The badge colour of the same meaning.
+  OiBadgeColor get badge => switch (this) {
+    BeakColor.primary => OiBadgeColor.primary,
+    BeakColor.secondary => OiBadgeColor.accent,
+    BeakColor.success => OiBadgeColor.success,
+    BeakColor.warning => OiBadgeColor.warning,
+    BeakColor.error => OiBadgeColor.error,
+    BeakColor.info => OiBadgeColor.info,
+    BeakColor.muted => OiBadgeColor.neutral,
   };
 }
 ```

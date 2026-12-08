@@ -28,11 +28,9 @@ flowchart LR
 
 The split follows a real boundary. The server is pure Dart and never imports Flutter or obers_ui, so it builds to a self-contained bundle and needs no Flutter in its runtime image. Only the panel needs a Flutter toolchain, and only at build time. `beak doctor` fails when a panel file imports server code, which matters because `dart:io` compiles for the web and only breaks when it runs.
 
-> **Warning: One known failure in the deploy files**
+> **Note: What was checked**
 >
-> `Dockerfile.web` cannot build until the obers_ui pin moves. The pubspecs pin obers_ui by git commit, and at the commit pinned when this page was checked (`c956d25634c9`) the panel does not compile: resolving `beak_frontend` against it gives 175 analyzer errors, such as undefined `OiFieldLabel`, `OiBarPattern` and `headerGap`. The panel is written against a newer obers_ui than the one pinned. See [Working with obers_ui](../contributing/working-with-obers-ui.md) for the pin and how to move it.
->
-> The server steps below were run on the host against Postgres 16, and the commands `Dockerfile.server` runs (`dart build cli` for the server and the migrate CLI) were run on the host as well. The server image itself was not built where this page was checked: `docker build --check` passes for both Dockerfiles, and building the web image would stop on the pin.
+> The server steps below were run on the host against Postgres 16, and the commands `Dockerfile.server` runs (`dart build cli` for the server and the migrate CLI) were run on the host as well. The images themselves were not built where this page was checked: `docker build --check` passes for both Dockerfiles.
 
 ## Build the server
 
@@ -56,8 +54,8 @@ $ dart build cli --target bin/migrate.dart -o build/migrate
 
 The bundle from `bin/migrate.dart` is the same worm CLI that `beak migrate` runs, so it works on a host with no Dart SDK. `beak migrate <verb>` and the compiled CLI map as follows:
 
-```dart title="packages/beak_cli/lib/src/commands/dev_command.dart"
-/// Apply the pending migrations.
+```dart title="packages/beak_cli/lib/src/commands/migrate_command.dart"
+/// Apply the pending migrations, or the next `--steps` of them.
 up('migrate'),
 
 /// List which migrations are applied and which are pending.
@@ -81,6 +79,7 @@ $ export DATABASE_URL=postgres://beak:beak@127.0.0.1:5432/beak
 $ ./build/migrate/bundle/bin/migrate migrate
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260926_201252_create_companies_table
 ...
 migrated  20260927_230000_add_variant_combinations

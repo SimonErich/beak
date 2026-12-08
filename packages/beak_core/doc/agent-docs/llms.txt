@@ -7,7 +7,7 @@
 - [Beak](index.md): Beak builds an admin panel, a REST API and migrations for Dart and Flutter from annotated schema classes and declarative resources you write once.
 - [What is Beak?](start-here/what-is-beak.md): Beak is a Dart and Flutter framework that builds an admin panel, a REST API and migrations from four things you write, and what it is not for.
 - [Why Beak?](start-here/why-beak.md): When declaring an admin panel beats hand-writing one, what it costs, and the cases where a hand-built admin or another tool is the better choice.
-- [Installation](start-here/installation.md): Install the beak command and create a project, including the two pre-release workarounds for the missing v0.9.0 tag and the obers_ui pin.
+- [Installation](start-here/installation.md): Install the beak command and create a project, including the pre-release workaround for the missing v0.9.0 tag.
 - [Quickstart](start-here/quickstart.md): Create a Beak project, migrate its SQLite database, serve the API and open the panel, using the generated bootstrap.
 - [Project structure](start-here/project-structure.md): Where every file of a Beak project lives, which ones you write, which ones beak prepare writes, and how the layout grows from one model to a shop.
 - [Two ways to boot a panel](start-here/generated-or-authored.md): Choose between the generated BeakApp and an authored BeakPanel, what beak.yaml and beak prepare do in each, and how beak eject main switches.

@@ -63,16 +63,15 @@ You build a spec with immutable copy-builders (`withFilter`, `orderBy`, `withRel
 /// Returns a copy with [filter] AND-merged into the existing predicate:
 /// the first filter is taken as-is, later ones join an ever-growing
 /// conjunction.
-BeakQuerySpec withFilter(BeakFilter filter) => _copy(
-  filter: switch (this.filter) {
-    null => filter,
-    final BeakAndFilter existing => BeakAndFilter([
-      ...existing.filters,
-      filter,
-    ]),
-    final BeakFilter existing => BeakAndFilter([existing, filter]),
-  },
-);
+BeakQuerySpec withFilter(BeakFilter filter) =>
+    replacingFilter(switch (this.filter) {
+      null => filter,
+      final BeakAndFilter existing => BeakAndFilter([
+        ...existing.filters,
+        filter,
+      ]),
+      final BeakFilter existing => BeakAndFilter([existing, filter]),
+    });
 ```
 
 This is one built from the bookshop example's `BookModel`, with its real JSON. The expression is illustrative, the output is what `toJson()` printed:
@@ -367,6 +366,40 @@ enum BeakSaveMode {
 
   /// Changes committed individually.
   staged,
+}
+
+/// Why an operation's receipt records the status it does. Serialized by
+/// [name].
+enum BeakOperationReason {
+  /// The operation failed; its receipt carries the failure.
+  rejected,
+
+  /// The operation was fine on its own and undone because another operation
+  /// of the atomic plan failed.
+  rolledBack,
+
+  /// The operation was not dispatched.
+  notStarted,
+
+  /// A checkpoint written before the operation ran.
+  inFlight,
+
+  /// The plan needs model behavior and the source cannot commit atomically.
+  unsupportedBehavior,
+
+  /// The commit call failed in a way that cannot prove nothing was written:
+  /// a dropped connection, a timeout, a server error.
+  responseUnavailable,
+
+  /// The receipt lookup proved the plan never arrived.
+  notReceived,
+
+  /// The receipt of a pending save cannot be read again, because the source
+  /// keeps receipts in memory only.
+  receiptLost,
+
+  /// A reload found the stored snapshot of a save in flight.
+  restoredPendingSave,
 }
 ```
 

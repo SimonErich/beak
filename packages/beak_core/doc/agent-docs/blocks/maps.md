@@ -21,8 +21,8 @@ BeakBlock _choropleth() => BeakCardBlock(
   child: BeakMapBlock(
     title: 'Capacity by country',
     query: const HabitatModel().query(pagination: chartPage),
-    regionCodeField: HabitatModel.countryCode.column,
-    valueField: HabitatModel.capacity.column,
+    regionCodeField: HabitatModel.countryCode,
+    valueField: HabitatModel.capacity,
     valueLabel: 'Capacity',
   ),
 );
@@ -46,9 +46,9 @@ BeakBlock _tileMap() => BeakCardBlock(
   child: BeakTileMapBlock(
     title: 'Habitats',
     query: const HabitatModel().query(pagination: chartPage),
-    latitudeField: HabitatModel.latitude.column,
-    longitudeField: HabitatModel.longitude.column,
-    labelField: HabitatModel.name.column,
+    latitudeField: HabitatModel.latitude,
+    longitudeField: HabitatModel.longitude,
+    labelField: HabitatModel.name,
     centerLatitude: 10,
     centerLongitude: 20,
     zoom: 1,
