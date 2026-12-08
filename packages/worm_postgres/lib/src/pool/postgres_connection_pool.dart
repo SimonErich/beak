@@ -36,8 +36,9 @@ final class PostgresConnectionPool {
   /// [ConnectionConfig.maxTotalConnections] is set, the
   /// per-isolate `poolSize` is clamped so the sum of every pool's
   /// `maxConnectionCount` in the current isolate never exceeds
-  /// `maxTotalConnections`. `useSsl` selects [SslMode.require] /
-  /// [SslMode.disable]. `connectionTimeout` is forwarded to
+  /// `maxTotalConnections`. `useSsl` selects [SslMode.require], or
+  /// [SslMode.verifyFull] with `verifyCertificate`, and [SslMode.disable]
+  /// without it. `connectionTimeout` is forwarded to
   /// [PoolSettings]. A `port` of `0` (worm's sentinel for "unset")
   /// resolves to Postgres' default `5432`.
   factory PostgresConnectionPool.fromConfig(ConnectionConfig config) {
@@ -54,7 +55,7 @@ final class PostgresConnectionPool {
     );
     final settings = PoolSettings(
       maxConnectionCount: effective,
-      sslMode: config.useSsl ? SslMode.require : SslMode.disable,
+      sslMode: sslModeOf(config),
       connectTimeout: config.connectionTimeout,
     );
     final pool = Pool<Object?>.withEndpoints(<Endpoint>[
@@ -134,3 +135,12 @@ final class PostgresConnectionPool {
     await _pool.close();
   }
 }
+
+/// The driver's TLS mode for [config]: no TLS, TLS that accepts any
+/// certificate, or TLS that verifies the certificate chain and host name.
+SslMode sslModeOf(ConnectionConfig config) =>
+    switch ((config.useSsl, config.verifyCertificate)) {
+      (false, _) => SslMode.disable,
+      (true, false) => SslMode.require,
+      (true, true) => SslMode.verifyFull,
+    };

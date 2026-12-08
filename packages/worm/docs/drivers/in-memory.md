@@ -44,7 +44,7 @@ await adapter.executeSchema(const SchemaDescriptor.createTable(
 
 ## Capability profile
 
-The default profile declares seven of the 11 flags:
+The default profile declares seven of the 13 flags:
 
 | Flag | Default | Notes |
 | --- | --- | --- |
@@ -59,6 +59,8 @@ The default profile declares seven of the 11 flags:
 | `supportsJoins` | false | |
 | `supportsPreparedStatements` | false | |
 | `supportsPartialIndexes` | false | |
+| `supportsColumnAlterations` | false | |
+| `supportsConcurrentTransactions` | false | transactions share one in-process store, so concurrent ones would interleave |
 
 `adapterType` is `AdapterType.inMemory`, so neither the `.sql()` nor the `.mongo()` query gate opens. Both throw `AdapterMismatchException`.
 

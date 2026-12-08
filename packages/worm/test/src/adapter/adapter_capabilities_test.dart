@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import 'package:worm/src/adapter/adapter_capabilities.dart';
+import 'package:worm/src/adapter/in_memory_adapter.dart';
 
 void main() {
   group('AdapterCapabilities', () {
@@ -139,6 +140,43 @@ void main() {
       expect(copy.supportsTransactions, isFalse);
       expect(copy.supportsStreaming, isTrue); // untouched
       expect(copy.supportsJoins, isFalse); // untouched
+    });
+
+    group('supportsConcurrentTransactions', () {
+      test('defaults to false, so callers serialize transactions', () {
+        const caps = AdapterCapabilities(supportsTransactions: true);
+        expect(caps.supportsConcurrentTransactions, isFalse);
+        expect(caps.supports('concurrentTransactions'), isFalse);
+      });
+
+      test('is reported by supports() when enabled', () {
+        const caps = AdapterCapabilities(
+          supportsTransactions: true,
+          supportsConcurrentTransactions: true,
+        );
+        expect(caps.supportsConcurrentTransactions, isTrue);
+        expect(caps.supports('concurrentTransactions'), isTrue);
+        expect(caps.supports('transactions'), isTrue);
+      });
+
+      test('survives copyWith and can be overridden by it', () {
+        const caps = AdapterCapabilities(supportsConcurrentTransactions: true);
+        expect(caps.copyWith().supportsConcurrentTransactions, isTrue);
+        expect(
+          caps
+              .copyWith(supportsConcurrentTransactions: false)
+              .supportsConcurrentTransactions,
+          isFalse,
+        );
+      });
+
+      test('the in-memory adapter shares one store, so it does not '
+          'claim it', () {
+        expect(
+          InMemoryAdapter().capabilities.supportsConcurrentTransactions,
+          isFalse,
+        );
+      });
     });
   });
 }

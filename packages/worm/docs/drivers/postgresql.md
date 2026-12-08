@@ -84,6 +84,8 @@ Diagnostics: `PostgresConnectionPool.isolateReservedSlots` reports the current r
 | `supportsAggregations` | `true` |
 | `supportsSchemaIntrospection` | `true` |
 | `supportsExplain` | `true` |
+| `supportsColumnAlterations` | `false` |
+| `supportsConcurrentTransactions` | `true` |
 
 This is the only driver with real `RETURNING` and partial (filtered) index support.
 

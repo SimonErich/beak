@@ -19,9 +19,12 @@ import 'pool/mysql_prepared_statement_cache.dart';
 /// two cannot drift apart. MySQL supports transactions, savepoints,
 /// joins, aggregations, prepared statements, raw queries, schema
 /// introspection, EXPLAIN, and (buffered) streaming. It does **not**
-/// support `RETURNING` or partial indexes.
+/// support `RETURNING` or partial indexes. Every transaction runs on its
+/// own pooled connection, so separate transactions may run at the same
+/// time.
 const AdapterCapabilities mysqlAdapterCapabilities = AdapterCapabilities(
   supportsTransactions: true,
+  supportsConcurrentTransactions: true,
   supportsSavepoints: true,
   supportsStreaming: true,
   supportsRawQuery: true,

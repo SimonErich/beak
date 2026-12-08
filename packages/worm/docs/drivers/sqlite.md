@@ -62,6 +62,8 @@ The adapter declares this `AdapterCapabilities` profile (shared with its transac
 | `supportsAggregations` | `true` |
 | `supportsSchemaIntrospection` | `true` |
 | `supportsExplain` | `true` |
+| `supportsColumnAlterations` | `false` |
+| `supportsConcurrentTransactions` | `false` |
 
 `supportsReturning` is `false` because SQLite writes do not read database-computed values back. `insert()` and `insertMany()` still return rows: they echo the values you supplied, projected to the `returning` columns when you set them. Note that the declared profile leaves `supportsPreparedStatements` off even though the adapter caches prepared statements internally; the flag only answers capability queries, it does not change execution.
 

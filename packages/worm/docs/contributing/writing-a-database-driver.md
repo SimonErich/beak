@@ -96,9 +96,9 @@ Compilers emit positional placeholders and a parameter list. PostgreSQL uses `$1
 
 ## Declare honest capabilities
 
-`AdapterCapabilities` has 11 flags, all defaulting to `false`. Turn on only what you truly deliver:
+`AdapterCapabilities` has 13 flags, all defaulting to `false`. Turn on only what you truly deliver:
 
-`supportsTransactions`, `supportsSavepoints`, `supportsStreaming`, `supportsRawQuery`, `supportsReturning`, `supportsJoins`, `supportsPreparedStatements`, `supportsPartialIndexes`, `supportsAggregations`, `supportsSchemaIntrospection`, `supportsExplain`.
+`supportsTransactions`, `supportsSavepoints`, `supportsStreaming`, `supportsRawQuery`, `supportsReturning`, `supportsJoins`, `supportsPreparedStatements`, `supportsPartialIndexes`, `supportsAggregations`, `supportsSchemaIntrospection`, `supportsExplain`, `supportsColumnAlterations`, `supportsConcurrentTransactions`.
 
 The matrix only describes. It never blocks a call. Enforcement is your job: if a caller reaches an operation you do not support, throw. The runtime reads these flags before it acts. `Worm.transaction` checks `supportsTransactions`, `TransactionContext.savepoint` checks `supportsSavepoints`, and the missing-index warner checks `supportsExplain`. Lying here means the runtime routes work to a method that then fails.
 

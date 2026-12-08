@@ -91,6 +91,8 @@ Both factories set collation `utf8mb4_general_ci`. Live diagnostics: `pool.activ
 | `supportsAggregations` | `true` |
 | `supportsSchemaIntrospection` | `true` |
 | `supportsExplain` | `true` |
+| `supportsColumnAlterations` | `false` |
+| `supportsConcurrentTransactions` | `true` |
 
 MySQL has no partial (filtered) indexes and no `RETURNING` clause.
 

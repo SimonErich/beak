@@ -30,9 +30,9 @@ Parameter binding is always positional and value-safe: PostgreSQL uses `$1, $2, 
 
 ## Capabilities describe, adapters enforce
 
-Every adapter declares an `AdapterCapabilities` matrix. All 11 flags default to `false`, so a driver opts in to exactly what it can deliver:
+Every adapter declares an `AdapterCapabilities` matrix. All 13 flags default to `false`, so a driver opts in to exactly what it can deliver:
 
-`supportsTransactions`, `supportsSavepoints`, `supportsStreaming`, `supportsRawQuery`, `supportsReturning`, `supportsJoins`, `supportsPreparedStatements`, `supportsPartialIndexes`, `supportsAggregations`, `supportsSchemaIntrospection`, `supportsExplain`.
+`supportsTransactions`, `supportsSavepoints`, `supportsStreaming`, `supportsRawQuery`, `supportsReturning`, `supportsJoins`, `supportsPreparedStatements`, `supportsPartialIndexes`, `supportsAggregations`, `supportsSchemaIntrospection`, `supportsExplain`, `supportsColumnAlterations`, `supportsConcurrentTransactions`.
 
 Two rules keep this honest:
 

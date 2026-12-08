@@ -27,6 +27,7 @@ final class AdapterCapabilities {
     this.supportsSchemaIntrospection = false,
     this.supportsExplain = false,
     this.supportsColumnAlterations = false,
+    this.supportsConcurrentTransactions = false,
   });
 
   /// Whether the adapter supports transactions.
@@ -74,6 +75,17 @@ final class AdapterCapabilities {
   /// asserting the column appeared would assert the wrong thing.
   final bool supportsColumnAlterations;
 
+  /// Whether separate `DatabaseAdapter.transaction` calls on the adapter may
+  /// run at the same time, each isolated by the database.
+  ///
+  /// True for an adapter that gives every transaction its own connection
+  /// from a pool, so the database keeps them apart. False for one whose
+  /// transactions share a single connection or a store in process memory:
+  /// interleaving two of them mixes their statements, or lets one roll back
+  /// the other's writes, so a caller that runs transactions concurrently
+  /// serializes them on such an adapter.
+  final bool supportsConcurrentTransactions;
+
   /// Safe existence check for a named capability.
   ///
   /// Returns the matching flag for recognised keys and `false` for
@@ -92,6 +104,7 @@ final class AdapterCapabilities {
     'schemaIntrospection' => supportsSchemaIntrospection,
     'explain' => supportsExplain,
     'columnAlterations' => supportsColumnAlterations,
+    'concurrentTransactions' => supportsConcurrentTransactions,
     _ => false,
   };
 
@@ -109,6 +122,7 @@ final class AdapterCapabilities {
     bool? supportsSchemaIntrospection,
     bool? supportsExplain,
     bool? supportsColumnAlterations,
+    bool? supportsConcurrentTransactions,
   }) => AdapterCapabilities(
     supportsTransactions: supportsTransactions ?? this.supportsTransactions,
     supportsSavepoints: supportsSavepoints ?? this.supportsSavepoints,
@@ -126,5 +140,7 @@ final class AdapterCapabilities {
     supportsExplain: supportsExplain ?? this.supportsExplain,
     supportsColumnAlterations:
         supportsColumnAlterations ?? this.supportsColumnAlterations,
+    supportsConcurrentTransactions:
+        supportsConcurrentTransactions ?? this.supportsConcurrentTransactions,
   );
 }

@@ -172,7 +172,7 @@ Future<void> main() async {
 
 ## Capability matrix
 
-These are the declared `AdapterCapabilities` flags, taken verbatim from each package. All 11 flags default to false; adapters opt in. "yes" means the flag is set to true in the adapter's capability const.
+These are the declared `AdapterCapabilities` flags, taken verbatim from each package. All 13 flags default to false; adapters opt in. "yes" means the flag is set to true in the adapter's capability const.
 
 | Capability flag | In-memory | SQLite | PostgreSQL | MySQL | MongoDB |
 | --- | --- | --- | --- | --- | --- |
@@ -187,6 +187,8 @@ These are the declared `AdapterCapabilities` flags, taken verbatim from each pac
 | `supportsAggregations` | yes | yes | yes | yes | yes |
 | `supportsSchemaIntrospection` | yes | yes | yes | yes | yes |
 | `supportsExplain` | yes | yes | yes | yes | yes |
+| `supportsColumnAlterations` | no | no | no | no | no |
+| `supportsConcurrentTransactions` | no | no | yes | yes | no |
 
 :::note[Flags describe declared support, not raw behavior]
 Flags are conservative. SQLite maintains a real prepared-statement LRU cache and MySQL echoes inserted rows back, yet both declare `supportsPreparedStatements: false` and `supportsReturning: false` respectively where the guarantee is weaker than the flag promises. The per-driver pages explain each nuance.

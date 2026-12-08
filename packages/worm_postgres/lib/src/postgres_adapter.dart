@@ -18,9 +18,11 @@ import 'postgres_transaction_adapter.dart';
 /// the two cannot drift apart silently. Transactions, savepoints,
 /// returning, explain, streaming, aggregations, prepared statements,
 /// raw queries, joins, partial indexes, and schema introspection are
-/// all supported.
+/// all supported. Every transaction runs on its own pooled connection,
+/// so separate transactions may run at the same time.
 const AdapterCapabilities postgresAdapterCapabilities = AdapterCapabilities(
   supportsTransactions: true,
+  supportsConcurrentTransactions: true,
   supportsSavepoints: true,
   supportsStreaming: true,
   supportsRawQuery: true,

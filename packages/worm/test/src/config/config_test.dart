@@ -74,6 +74,7 @@ void main() {
       expect(config.username, isNull);
       expect(config.password, isNull);
       expect(config.useSsl, isFalse);
+      expect(config.verifyCertificate, isFalse);
       expect(config.poolSize, 10);
       expect(config.maxTotalConnections, isNull);
       expect(config.connectionTimeout, const Duration(seconds: 5));
@@ -94,6 +95,7 @@ void main() {
         username: 'worm',
         password: 'secret',
         useSsl: true,
+        verifyCertificate: true,
         poolSize: 25,
         maxTotalConnections: 100,
         connectionTimeout: Duration(seconds: 10),
@@ -105,6 +107,7 @@ void main() {
       expect(config.username, 'worm');
       expect(config.password, 'secret');
       expect(config.useSsl, isTrue);
+      expect(config.verifyCertificate, isTrue);
       expect(config.poolSize, 25);
       expect(config.maxTotalConnections, 100);
       expect(config.connectionTimeout, const Duration(seconds: 10));
@@ -116,6 +119,11 @@ void main() {
       final next = config.copyWith(poolSize: 50);
       expect(next.host, 'a');
       expect(next.poolSize, 50);
+      expect(next.verifyCertificate, isFalse);
+      expect(
+        config.copyWith(verifyCertificate: true).verifyCertificate,
+        isTrue,
+      );
     });
   });
 

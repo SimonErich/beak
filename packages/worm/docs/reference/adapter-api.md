@@ -10,7 +10,7 @@ This page is the full reference for the adapter boundary: the `DatabaseAdapter` 
 | Symbol | One-liner |
 | --- | --- |
 | [`DatabaseAdapter`](#databaseadapter) | The abstract contract every driver implements |
-| [`AdapterCapabilities`](#adaptercapabilities) | Const feature matrix, all 11 flags default `false` |
+| [`AdapterCapabilities`](#adaptercapabilities) | Const feature matrix, all 13 flags default `false` |
 | [`AdapterType`](#adaptertype) | Adapter family enum gating `.sql()` / `.mongo()` contexts |
 | [`QueryDescriptor`](#querydescriptor) | Immutable SELECT description |
 | [`InsertDescriptor` / `InsertManyDescriptor`](#insertdescriptor-and-insertmanydescriptor) | Single-row and multi-row INSERT descriptions |
@@ -125,10 +125,12 @@ const AdapterCapabilities({
   bool supportsAggregations = false,
   bool supportsSchemaIntrospection = false,
   bool supportsExplain = false,
+  bool supportsColumnAlterations = false,
+  bool supportsConcurrentTransactions = false,
 })
 ```
 
-All 11 flags default to `false`: adapters opt in explicitly. The type only describes capability. Enforcement (throwing `UnsupportedOperationException` when an unsupported method is invoked) is each adapter's responsibility.
+All 13 flags default to `false`: adapters opt in explicitly. The type only describes capability. Enforcement (throwing `UnsupportedOperationException` when an unsupported method is invoked) is each adapter's responsibility.
 
 | Flag | `supports()` key | Meaning |
 | --- | --- | --- |
@@ -143,6 +145,8 @@ All 11 flags default to `false`: adapters opt in explicitly. The type only descr
 | `supportsAggregations` | `'aggregations'` | Aggregate functions. |
 | `supportsSchemaIntrospection` | `'schemaIntrospection'` | Live schema introspection. |
 | `supportsExplain` | `'explain'` | Can render an EXPLAIN plan; gates the `MissingIndexWarner`. |
+| `supportsColumnAlterations` | `'columnAlterations'` | `ALTER TABLE` can add and drop columns. `false` for a schemaless store, where a column is not a declaration to change. |
+| `supportsConcurrentTransactions` | `'concurrentTransactions'` | Separate `transaction` calls may run at the same time, each isolated by the database. `true` only for a pooled adapter that gives every transaction its own connection; callers serialize transactions on an adapter where it is `false`. |
 
 Other members:
 

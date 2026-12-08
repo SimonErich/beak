@@ -3,8 +3,8 @@ library;
 
 /// Configuration for a single named database connection.
 ///
-/// Ten fields describe the full surface: five network parameters,
-/// one transport flag, and four pool / lifecycle parameters.
+/// Eleven fields describe the full surface: five network parameters,
+/// two transport flags, and four pool / lifecycle parameters.
 /// Adapter packages consume the subset they require.
 final class ConnectionConfig {
   /// Creates a [ConnectionConfig].
@@ -16,6 +16,7 @@ final class ConnectionConfig {
     this.username,
     this.password,
     this.useSsl = false,
+    this.verifyCertificate = false,
     this.poolSize = 10,
     this.maxTotalConnections,
     this.connectionTimeout = const Duration(seconds: 5),
@@ -46,6 +47,11 @@ final class ConnectionConfig {
   /// Whether to negotiate TLS on the wire.
   final bool useSsl;
 
+  /// Whether a TLS connection also verifies the server's certificate chain
+  /// and host name. Only read when [useSsl] is true; without it TLS
+  /// encrypts the traffic but accepts any certificate.
+  final bool verifyCertificate;
+
   /// Number of connections held open per isolate.
   final int poolSize;
 
@@ -68,6 +74,7 @@ final class ConnectionConfig {
     String? username,
     String? password,
     bool? useSsl,
+    bool? verifyCertificate,
     int? poolSize,
     int? maxTotalConnections,
     Duration? connectionTimeout,
@@ -80,6 +87,7 @@ final class ConnectionConfig {
     username: username ?? this.username,
     password: password ?? this.password,
     useSsl: useSsl ?? this.useSsl,
+    verifyCertificate: verifyCertificate ?? this.verifyCertificate,
     poolSize: poolSize ?? this.poolSize,
     maxTotalConnections: maxTotalConnections ?? this.maxTotalConnections,
     connectionTimeout: connectionTimeout ?? this.connectionTimeout,

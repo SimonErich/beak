@@ -69,6 +69,8 @@ Your models and queries stay database-agnostic. If you insert without an `id`, t
 | `supportsAggregations` | `true` |
 | `supportsSchemaIntrospection` | `true` |
 | `supportsExplain` | `true` |
+| `supportsColumnAlterations` | `false` |
+| `supportsConcurrentTransactions` | `false` |
 
 `supportsReturning` is `true` because `insert()` and `insertMany()` return the stored document (projected to `returning` columns when set), even though MongoDB has no SQL `RETURNING` clause. Joins are unsupported; worm's eager loading does not need them because it batches one query per relation path.
 
