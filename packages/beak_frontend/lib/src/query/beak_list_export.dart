@@ -8,8 +8,8 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:obers_ui/obers_ui.dart';
 
 import '../data/beak_run.dart';
-import '../formatting/beak_formatting.dart';
 import '../formatting/beak_field_format.dart';
+import '../formatting/beak_formatting.dart';
 import '../localization/beak_localizations.dart';
 import 'beak_query_controller.dart';
 

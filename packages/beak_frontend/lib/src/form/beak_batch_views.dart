@@ -7,7 +7,10 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:obers_ui/obers_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
-import '../data/beak_record_batch.dart';
+import '../data/beak_batch_preview.dart';
+import '../data/beak_batch_repository.dart';
+import '../data/beak_bulk_edit.dart';
+import '../data/beak_import_definition.dart';
 import '../data/beak_run.dart';
 import '../di/beak_locator.dart';
 import '../formatting/beak_formatting.dart';
@@ -20,7 +23,7 @@ class BeakImportView extends StatelessWidget {
     required this.definition,
     this.dataSource,
     this.initialCsv = '',
-    this.title = 'Import records',
+    this.title,
     super.key,
   });
 
@@ -33,8 +36,9 @@ class BeakImportView extends StatelessWidget {
   /// Editable source text.
   final String initialCsv;
 
-  /// Heading for the import surface.
-  final String title;
+  /// Heading for the import surface; "Import records" in the panel's language
+  /// when null.
+  final String? title;
   @override
   Widget build(BuildContext context) => _BeakBatchView(
     definition: definition,
@@ -52,7 +56,7 @@ class BeakBulkEditView extends StatelessWidget {
     required this.records,
     required this.changes,
     this.dataSource,
-    this.title = 'Review changes',
+    this.title,
     super.key,
   });
 
@@ -68,8 +72,9 @@ class BeakBulkEditView extends StatelessWidget {
   /// Optional standalone data source.
   final BeakDataSource? dataSource;
 
-  /// Heading for this review surface.
-  final String title;
+  /// Heading for this review surface; "Review changes" in the panel's
+  /// language when null.
+  final String? title;
   @override
   Widget build(BuildContext context) => _BeakBatchView(
     definition: BeakImportDefinition(
@@ -88,7 +93,7 @@ class _BeakBatchView extends HookWidget {
     required this.definition,
     this.dataSource,
     this.initialCsv = '',
-    required this.title,
+    this.title,
     this.records,
     this.changes = const [],
   });
@@ -104,8 +109,8 @@ class _BeakBatchView extends HookWidget {
   /// Optional editable starting text, useful for a downloadable-template preview.
   final String initialCsv;
 
-  /// Heading for this embedded import surface.
-  final String title;
+  /// Heading for this embedded import surface, or null for the default.
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +126,10 @@ class _BeakBatchView extends HookWidget {
       changes,
       initialCsv,
     );
-    final state = useMemoized(() => _ImportState(configuration), const []);
+    final state = useMemoized(
+      () => _ImportState(configuration, strings),
+      const [],
+    )..strings = strings;
     useEffect(() {
       if (state.configure(configuration)) controller.text = initialCsv;
       return null;
@@ -140,7 +148,12 @@ class _BeakBatchView extends HookWidget {
           gap: const OiResponsive(16),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            OiLabel.h3(title),
+            OiLabel.h3(
+              title ??
+                  (records == null
+                      ? strings.importTitle
+                      : strings.formReviewChanges),
+            ),
             if (records == null) ...[
               OiLabel.body(
                 strings.importPasteHint(
@@ -289,8 +302,11 @@ final class _BatchConfiguration {
 
 /// Screen state; repository boundaries convert failures into typed results.
 final class _ImportState {
-  _ImportState(this._configuration);
+  _ImportState(this._configuration, this.strings);
   _BatchConfiguration _configuration;
+
+  /// The panel's language, refreshed on every build.
+  BeakLocalizations strings;
   _BatchConfiguration? _pendingConfiguration;
   BeakImportDefinition get definition => _configuration.definition;
   BeakDataSource get source => _configuration.source;
@@ -423,8 +439,8 @@ final class _ImportState {
         )) {
           throw BeakAuthorizationException(
             records == null
-                ? 'Some import fields are not writable by your account.'
-                : 'Some selected records or fields are not writable by your account.',
+                ? strings.importFieldsNotWritable
+                : strings.bulkEditNotWritable,
           );
         }
         if (records == null) break;
@@ -438,9 +454,7 @@ final class _ImportState {
       if (matches.isEmpty ||
           jsonEncode(matches.single.values.toJson()) !=
               jsonEncode(entry.value.$1.values.toJson())) {
-        throw BeakValidationException(
-          'Row ${entry.key} has already been saved. Keep saved rows unchanged and in their original positions.',
-        );
+        throw BeakValidationException(strings.importRowAlreadySaved(entry.key));
       }
     }
     return BeakBatchPreview(
@@ -456,7 +470,7 @@ final class _ImportState {
     final result = await beakRun(() async {
       final candidate = _preserveSaved(
         records == null
-            ? definition.preview(csv, formatting: formatting)
+            ? definition.preview(csv, formatting: formatting, strings: strings)
             : BeakBulkEdit.preview(
                 model: definition.model,
                 records: records!,
@@ -493,7 +507,7 @@ final class _ImportState {
         final id = definition.model.primaryKeyOf(row.initial!)!;
         final record = await source.getOne(definition.model.table, id);
         if (record == null) {
-          throw BeakNotFoundException('Record $id is no longer available.');
+          throw BeakNotFoundException(strings.recordNoLongerAvailable('$id'));
         }
         refreshed.add(record);
       }
@@ -541,9 +555,7 @@ final class _ImportState {
       await _checkAccess(preview.value!);
       if (_disposed) return <BeakSaveResult>[];
       if (configurationChanged.value) {
-        throw const BeakConfigurationException(
-          'The batch source changed before submission. Start a new review.',
-        );
+        throw BeakConfigurationException(strings.importSourceChanged);
       }
       if (_cancelRequested) return <BeakSaveResult>[];
       if (_plans == null) {
@@ -577,8 +589,7 @@ final class _ImportState {
             .where((outcome) => outcome.status != BeakWriteOutcome.applied);
         if (failures.isNotEmpty) {
           error.value =
-              failures.first.error?.message ??
-              'The current record has not been confirmed saved.';
+              failures.first.error?.message ?? strings.importNotConfirmed;
         }
     }
   }

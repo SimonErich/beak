@@ -137,7 +137,10 @@ void main() {
     expect(source.recoveries, 1);
     expect(session.hasUnknown, isFalse);
     expect(session.error.value, isNull);
-    expect(session.saveResult.value?.outcomes.single.reason, 'notReceived');
+    expect(
+      session.saveResult.value?.outcomes.single.reason,
+      BeakOperationReason.notReceived,
+    );
     expect(session.root.read(_title), 'Lunch');
     await session.discardChanges();
     expect(session.root.read(_title), isNull);

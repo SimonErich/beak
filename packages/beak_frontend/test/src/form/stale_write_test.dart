@@ -39,8 +39,11 @@ final class _StaleSource extends FakeDataSource
           BeakOperationResult(
             id: operation.id,
             status: BeakWriteOutcome.unapplied,
-            reason: 'rejected',
-            error: BeakSaveError(code: 'conflict', message: _staleMessage),
+            reason: BeakOperationReason.rejected,
+            error: BeakSaveError(
+              code: BeakErrorCode.conflict,
+              message: _staleMessage,
+            ),
           ),
       ],
     );
@@ -123,8 +126,11 @@ final class _RefusingSource extends _StaleSource {
         BeakOperationResult(
           id: operation.id,
           status: BeakWriteOutcome.unapplied,
-          reason: 'rejected',
-          error: BeakSaveError(code: 'authorization', message: 'Not allowed.'),
+          reason: BeakOperationReason.rejected,
+          error: BeakSaveError(
+            code: BeakErrorCode.authorization,
+            message: 'Not allowed.',
+          ),
         ),
     ],
   );

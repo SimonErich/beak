@@ -569,7 +569,7 @@ final class _ReceiptSource extends FakeDataSource
               : null,
           error: status == BeakWriteOutcome.unapplied
               ? BeakSaveError(
-                  code: 'validation',
+                  code: BeakErrorCode.validation,
                   message: 'Correct the name',
                   fieldErrors: {
                     'name': ['Correct the name'],

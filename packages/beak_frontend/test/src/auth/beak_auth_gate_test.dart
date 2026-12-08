@@ -7,8 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:obers_ui/obers_ui.dart';
 import 'package:signals/signals.dart';
 
-import 'beak_auth_view_model_test.dart';
 import '../../support/panel_fixtures.dart';
+import 'beak_auth_view_model_test.dart';
 
 void main() {
   test('disposed router refresh stops observing the auth signal', () {

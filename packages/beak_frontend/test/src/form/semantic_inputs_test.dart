@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:beak_core/beak_core.dart';
 import 'package:beak_frontend/beak_frontend.dart';
-import 'package:beak_frontend/src/form/beak_form_controller_builder.dart';
+import 'package:beak_frontend/src/form/beak_form_controller.dart';
 import 'package:beak_frontend/src/form/beak_object_view.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -979,7 +979,7 @@ final class _SemanticFields extends BeakModel {
     key: 'percent',
     label: 'Percent',
     precision: 4,
-    semantic: BeakSemantic.percentage(scale: 1),
+    semantic: BeakSemantic.percentage(percentageScale: 1),
   );
   static const weights = BeakJsonColumn(
     key: 'weights',

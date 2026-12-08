@@ -49,7 +49,7 @@ final class _Server extends FakeDataSource
             id: operation.id,
             status: BeakWriteOutcome.unapplied,
             error: BeakSaveError(
-              code: 'authorization',
+              code: BeakErrorCode.authorization,
               message: 'Ask an administrator to delete this note.',
             ),
           ),

@@ -26,9 +26,18 @@ final class _MediaModel extends BeakModel {
 }
 
 void main() {
-  const url = BeakStringColumn(key: 'url', label: 'Url');
-  const caption = BeakStringColumn(key: 'caption', label: 'Caption');
-  const at = BeakDateTimeColumn(key: 'at', label: 'At');
+  final url = adHocField<String>(
+    'media',
+    const BeakStringColumn(key: 'url', label: 'Url'),
+  );
+  final caption = adHocField<String>(
+    'media',
+    const BeakStringColumn(key: 'caption', label: 'Caption'),
+  );
+  final at = adHocField<DateTime>(
+    'media',
+    const BeakDateTimeColumn(key: 'at', label: 'At'),
+  );
 
   setUp(() {
     final dataSource = FakeDataSource(
@@ -163,8 +172,8 @@ void main() {
     ) async {
       await pump(
         tester,
-        const BeakGalleryBlock(
-          query: BeakQuerySpec(table: 'media'),
+        BeakGalleryBlock(
+          query: const BeakQuerySpec(table: 'media'),
           imageUrlField: url,
           captionField: caption,
           columns: 3,
@@ -183,8 +192,8 @@ void main() {
     ) async {
       await pump(
         tester,
-        const BeakTimelineBlock(
-          query: BeakQuerySpec(table: 'media'),
+        BeakTimelineBlock(
+          query: const BeakQuerySpec(table: 'media'),
           titleField: caption,
           timeField: at,
         ),
@@ -229,8 +238,8 @@ void main() {
       );
       await pump(
         tester,
-        const BeakTimelineBlock(
-          query: BeakQuerySpec(table: 'media'),
+        BeakTimelineBlock(
+          query: const BeakQuerySpec(table: 'media'),
           titleField: caption,
           timeField: at,
         ),

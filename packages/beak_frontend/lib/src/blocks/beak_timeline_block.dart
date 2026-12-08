@@ -16,9 +16,9 @@ final class BeakTimelineBlock extends BeakBlock {
   /// The query producing one row per event.
   final BeakQuerySpec query;
 
-  /// The column holding each event's title.
-  final BeakColumn titleField;
+  /// The field holding each event's title.
+  final BeakScalarField<Object> titleField;
 
-  /// The column holding each event's timestamp.
-  final BeakColumn timeField;
+  /// The field holding each event's timestamp.
+  final BeakScalarField<DateTime> timeField;
 }

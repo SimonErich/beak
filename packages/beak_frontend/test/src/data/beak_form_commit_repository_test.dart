@@ -66,7 +66,7 @@ void main() {
         expect(receipt.outcomes.map((o) => o.id), ['note', 'label']);
         for (final outcome in receipt.outcomes) {
           expect(outcome.status, BeakWriteOutcome.unapplied);
-          expect(outcome.reason, 'rejected');
+          expect(outcome.reason, BeakOperationReason.rejected);
           expect(outcome.error?.code, entry.value.code);
           expect(outcome.error?.message, entry.value.message);
         }
@@ -107,7 +107,7 @@ void main() {
         expect(receipt.hasUnknown, isTrue);
         for (final outcome in receipt.outcomes) {
           expect(outcome.status, BeakWriteOutcome.unknown);
-          expect(outcome.reason, 'responseUnavailable');
+          expect(outcome.reason, BeakOperationReason.responseUnavailable);
         }
       });
     }
@@ -155,7 +155,7 @@ void main() {
       expect(receipt.outcomes.map((o) => o.id), ['note', 'label']);
       for (final outcome in receipt.outcomes) {
         expect(outcome.status, BeakWriteOutcome.unapplied);
-        expect(outcome.reason, 'notReceived');
+        expect(outcome.reason, BeakOperationReason.notReceived);
       }
     });
 
@@ -173,7 +173,7 @@ void main() {
           expect(receipt.hasUnknown, isTrue);
           for (final outcome in receipt.outcomes) {
             expect(outcome.status, BeakWriteOutcome.unknown);
-            expect(outcome.reason, 'receiptLost');
+            expect(outcome.reason, BeakOperationReason.receiptLost);
             expect(outcome.error?.message, contains('memory'));
           }
         },
@@ -186,7 +186,7 @@ void main() {
           sentByThisSession: true,
         );
         expect(receipt.hasUnknown, isFalse);
-        expect(receipt.outcomes.single.reason, 'notReceived');
+        expect(receipt.outcomes.single.reason, BeakOperationReason.notReceived);
       });
     });
 

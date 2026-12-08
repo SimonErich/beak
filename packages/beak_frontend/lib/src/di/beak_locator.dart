@@ -1,17 +1,17 @@
 import 'dart:async';
 
 import 'package:beak_core/beak_core.dart';
-import 'package:get_it/get_it.dart';
 import 'package:flutter/widgets.dart';
+import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 
+import '../actions/beak_model_action_runner.dart';
 import '../auth/beak_auth_adapter.dart';
 import '../auth/beak_session_store.dart';
-import '../actions/beak_model_action_runner.dart';
 import '../data/http_beak_data_source.dart';
 import '../data/model_beak_data_source.dart';
-import '../panel/beak_panel_config.dart';
 import '../panel/beak_panel_access.dart';
+import '../panel/beak_panel_config.dart';
 import '../panel/beak_theme_controller.dart';
 
 /// The panel's dependency container — package-scoped so Beak never

@@ -19,9 +19,7 @@ import 'package:signals/signals.dart';
 ///   ReadonlySignal<List<BeakRecord>> get products => _products;
 ///
 ///   Future<void> load() async {
-///     final result = await _repository.query(
-///       const BeakQuerySpec(table: 'products'),
-///     );
+///     final result = await _repository.query(const ProductModel().query());
 ///     if (result case BeakOk(:final value)) _products.value = value.items;
 ///   }
 /// }

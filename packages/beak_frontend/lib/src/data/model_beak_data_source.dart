@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'beak_data_changes.dart';
-
 import 'package:beak_core/beak_core.dart';
 import 'package:http/http.dart' as http;
+
+import 'beak_data_changes.dart';
 
 /// Routes panel operations to model-owned transports, with one error boundary.
 ///
@@ -513,18 +513,8 @@ final class ModelBeakDataSource
         .map((outcome) => outcome.error)
         .nonNulls
         .firstOrNull;
-    throw switch (error?.code) {
-      'validation' => BeakValidationException(
-        error!.message,
-        fieldErrors: error.fieldErrors,
-      ),
-      'authorization' => BeakAuthorizationException(error!.message),
-      'authentication' => BeakAuthenticationException(error!.message),
-      'not_found' => BeakNotFoundException(error!.message),
-      'configuration' => BeakConfigurationException(error!.message),
-      'storage' => BeakStorageException(error!.message),
-      _ => BeakConflictException(error?.message ?? failed),
-    };
+    throw error?.toException() ??
+        BeakConflictException(error?.message ?? failed);
   }
 
   /// The receipt of [plan]'s save, or the plan sent again when the server has

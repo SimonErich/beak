@@ -75,12 +75,12 @@ void main() {
           }),
         },
         'mail': {
-          'e1': BeakRecord.fromRow(const {
+          'e1': BeakRecord.fromRow({
             'id': 'e1',
             'sender': 'billing@acme.test',
             'subject': 'Invoice due',
             'preview': 'Your invoice is ready',
-            'received_at': '2026-07-06',
+            'received_at': day,
             'unread': true,
           }),
         },
@@ -224,11 +224,11 @@ void main() {
         tester,
         const BeakCalendarBlock(
           model: MeetingModel(),
-          titleField: MeetingColumns.title,
-          startField: MeetingColumns.startsAt,
-          endField: MeetingColumns.endsAt,
-          allDayField: MeetingColumns.allDay,
-          categoryField: MeetingColumns.status,
+          titleField: MeetingFields.title,
+          startField: MeetingFields.startsAt,
+          endField: MeetingFields.endsAt,
+          allDayField: MeetingFields.allDay,
+          categoryField: MeetingFields.status,
         ),
       );
 
@@ -278,8 +278,8 @@ void main() {
         tester,
         const BeakCalendarBlock(
           model: MeetingModel(),
-          titleField: MeetingColumns.title,
-          startField: MeetingColumns.startsAt,
+          titleField: MeetingFields.title,
+          startField: MeetingFields.startsAt,
         ),
       );
 
@@ -295,9 +295,9 @@ void main() {
         tester,
         BeakCalendarBlock(
           model: const MeetingModel(),
-          titleField: MeetingColumns.title,
-          startField: MeetingColumns.startsAt,
-          endField: MeetingColumns.endsAt,
+          titleField: MeetingFields.title,
+          startField: MeetingFields.startsAt,
+          endField: MeetingFields.endsAt,
           onEventTap: (record) => tapped = record,
         ),
       );
@@ -368,9 +368,9 @@ void main() {
             home: const BeakBlockHost(
               block: BeakCalendarBlock(
                 model: MeetingModel(),
-                titleField: MeetingColumns.title,
-                startField: MeetingColumns.startsAt,
-                endField: MeetingColumns.endsAt,
+                titleField: MeetingFields.title,
+                startField: MeetingFields.startsAt,
+                endField: MeetingFields.endsAt,
               ),
             ),
           ),
@@ -458,10 +458,10 @@ void main() {
         tester,
         const BeakChatBlock(
           model: MessageModel(),
-          authorField: MessageColumns.author,
-          bodyField: MessageColumns.body,
-          timeField: MessageColumns.sentAt,
-          isMineField: MessageColumns.fromMe,
+          authorField: MessageFields.author,
+          bodyField: MessageFields.body,
+          timeField: MessageFields.sentAt,
+          isMineField: MessageFields.fromMe,
         ),
       );
 
@@ -474,8 +474,8 @@ void main() {
         tester,
         const BeakTimelineBlock(
           query: BeakQuerySpec(table: 'messages'),
-          titleField: MessageColumns.body,
-          timeField: MessageColumns.sentAt,
+          titleField: MessageFields.body,
+          timeField: MessageFields.sentAt,
         ),
       );
 
@@ -491,8 +491,8 @@ void main() {
         const BeakKanbanBlock(
           model: TaskModel(),
           groupField: TaskModel.status,
-          titleField: TaskColumns.title,
-          subtitleField: TaskColumns.assignee,
+          titleField: TaskFields.title,
+          subtitleField: TaskFields.assignee,
         ),
       );
 
@@ -514,7 +514,7 @@ void main() {
           BeakKanbanBlock(
             model: const TaskModel(),
             groupField: field,
-            titleField: TaskColumns.title,
+            titleField: TaskFields.title,
           );
       expect(
         boardGroupedBy(TaskModel.status).groupColumn,
@@ -548,7 +548,7 @@ void main() {
         BeakKanbanBlock(
           model: const TaskModel(),
           groupField: TaskModel.status,
-          titleField: TaskColumns.title,
+          titleField: TaskFields.title,
           onCardMove: (record) => moved = record,
         ),
       );
@@ -578,10 +578,10 @@ void main() {
         tester,
         const BeakChatBlock(
           model: MessageModel(),
-          authorField: MessageColumns.author,
-          bodyField: MessageColumns.body,
-          timeField: MessageColumns.sentAt,
-          isMineField: MessageColumns.fromMe,
+          authorField: MessageFields.author,
+          bodyField: MessageFields.body,
+          timeField: MessageFields.sentAt,
+          isMineField: MessageFields.fromMe,
         ),
       );
 
@@ -603,10 +603,10 @@ void main() {
         tester,
         const BeakInboxBlock(
           model: MailModel(),
-          senderField: MailColumns.sender,
-          subjectField: MailColumns.subject,
-          previewField: MailColumns.preview,
-          timeField: MailColumns.receivedAt,
+          senderField: MailFields.sender,
+          subjectField: MailFields.subject,
+          previewField: MailFields.preview,
+          timeField: MailFields.receivedAt,
           folders: ['Inbox', 'Archive'],
         ),
       );
@@ -632,10 +632,10 @@ void main() {
         tester,
         const BeakFileManagerBlock(
           model: AssetModel(),
-          nameField: AssetColumns.name,
-          isFolderField: AssetColumns.isFolder,
-          sizeField: AssetColumns.sizeInBytes,
-          modifiedField: AssetColumns.updatedAt,
+          nameField: AssetFields.name,
+          isFolderField: AssetFields.isFolder,
+          sizeField: AssetFields.sizeInBytes,
+          modifiedField: AssetFields.updatedAt,
         ),
       );
 
@@ -657,13 +657,13 @@ void main() {
         const BeakInvoiceBlock(
           model: InvoiceModel(),
           recordId: 'inv1',
-          fromFields: [InvoiceColumns.fromName],
-          toFields: [InvoiceColumns.toName],
+          fromFields: [InvoiceFields.fromName],
+          toFields: [InvoiceFields.toName],
           lineItemsModel: InvoiceLineModel(),
-          lineItemsForeignKey: InvoiceLineColumns.invoiceId,
-          subtotalField: InvoiceColumns.subtotal,
-          taxField: InvoiceColumns.tax,
-          totalField: InvoiceColumns.total,
+          lineItemsForeignKey: InvoiceLineFields.invoiceId,
+          subtotalField: InvoiceFields.subtotal,
+          taxField: InvoiceFields.tax,
+          totalField: InvoiceFields.total,
         ),
       );
 
@@ -682,11 +682,11 @@ void main() {
         const BeakInvoiceBlock(
           model: InvoiceModel(),
           recordId: 'inv1',
-          fromFields: [InvoiceColumns.fromName],
-          toFields: [InvoiceColumns.toName],
+          fromFields: [InvoiceFields.fromName],
+          toFields: [InvoiceFields.toName],
           lineItemsModel: InvoiceLineModel(),
-          lineItemsForeignKey: InvoiceLineColumns.invoiceId,
-          totalField: InvoiceColumns.total,
+          lineItemsForeignKey: InvoiceLineFields.invoiceId,
+          totalField: InvoiceFields.total,
         ),
       );
 
@@ -701,8 +701,8 @@ void main() {
         tester,
         const BeakFileManagerBlock(
           model: AssetModel(),
-          nameField: AssetColumns.name,
-          isFolderField: AssetColumns.isFolder,
+          nameField: AssetFields.name,
+          isFolderField: AssetFields.isFolder,
         ),
       );
 
@@ -718,10 +718,10 @@ void main() {
         const BeakProfileBlock(
           model: ProfileModel(),
           recordId: 'p1',
-          nameField: ProfileColumns.name,
-          emailField: ProfileColumns.email,
-          roleField: ProfileColumns.role,
-          bioField: ProfileColumns.bio,
+          nameField: ProfileFields.name,
+          emailField: ProfileFields.email,
+          roleField: ProfileFields.role,
+          bioField: ProfileFields.bio,
         ),
       );
 
@@ -732,6 +732,65 @@ void main() {
       expect(page.profile.role, 'Rear Admiral');
       expect(page.profile.bio, 'Compiler pioneer.');
     });
+
+    testWidgets('a rebuilt block reads once, and again after a write', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1400, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final rebuild = ValueNotifier(0);
+      addTearDown(rebuild.dispose);
+      await tester.pumpWidget(
+        OiApp(
+          theme: OiThemeData.light(),
+          home: ValueListenableBuilder<int>(
+            valueListenable: rebuild,
+            // A new block object on every rebuild, as a screen that builds
+            // its block tree in `build` hands over.
+            builder: (_, round, _) => BeakBlockHost(
+              block: BeakColumnBlock(
+                children: [
+                  BeakProfileBlock(
+                    model: const ProfileModel(),
+                    recordId: 'p1',
+                    label: 'Profile $round',
+                    nameField: ProfileFields.name,
+                    emailField: ProfileFields.email,
+                  ),
+                  BeakInvoiceBlock(
+                    model: const InvoiceModel(),
+                    recordId: 'i1',
+                    title: 'Invoice $round',
+                    totalField: InvoiceFields.total,
+                    lineItemsModel: const InvoiceLineModel(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      int reads(String table) =>
+          dataSource.getOneCalls.where((call) => call.$1 == table).length;
+      expect((reads('profiles'), reads('invoices')), (1, 1));
+
+      rebuild.value++;
+      await tester.pumpAndSettle();
+      expect((reads('profiles'), reads('invoices')), (1, 1));
+
+      await beakLocator<BeakDataSource>().update(
+        'profiles',
+        'p1',
+        BeakRecord(
+          values: {ProfileColumns.name.key: const BeakStringValue('Amazing')},
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(reads('profiles'), 2);
+      final page = tester.widget<OiProfilePage>(find.byType(OiProfilePage));
+      expect(page.profile.name, 'Amazing');
+    });
   });
 
   group('BeakPricingBlock', () {
@@ -740,12 +799,12 @@ void main() {
         tester,
         const BeakPricingBlock(
           model: PlanModel(),
-          nameField: PlanColumns.name,
-          priceField: PlanColumns.monthlyPrice,
-          featuredField: PlanColumns.recommended,
-          descriptionField: PlanColumns.description,
+          nameField: PlanFields.name,
+          priceField: PlanFields.monthlyPrice,
+          featuredField: PlanFields.recommended,
+          descriptionField: PlanFields.description,
           featuresRelation: PlanRelations.features,
-          featureLabelField: FeatureColumns.label,
+          featureLabelField: FeatureFields.label,
         ),
       );
 
@@ -766,9 +825,9 @@ void main() {
         tester,
         const BeakFaqBlock(
           model: FaqModel(),
-          questionField: FaqColumns.question,
-          answerField: FaqColumns.answer,
-          categoryField: FaqColumns.category,
+          questionField: FaqFields.question,
+          answerField: FaqFields.answer,
+          categoryField: FaqFields.category,
         ),
       );
 
@@ -788,8 +847,8 @@ void main() {
         const BeakKanbanBlock(
           model: TaskModel(),
           groupField: TaskModel.status,
-          titleField: TaskColumns.title,
-          sortField: TaskColumns.title,
+          titleField: TaskFields.title,
+          sortField: TaskFields.title,
         ),
       );
 
@@ -806,7 +865,7 @@ void main() {
         const BeakKanbanBlock(
           model: TaskModel(),
           groupField: TaskModel.status,
-          titleField: TaskColumns.title,
+          titleField: TaskFields.title,
         ),
       );
 
@@ -839,11 +898,11 @@ void main() {
         tester,
         const BeakPricingBlock(
           model: PlanModel(),
-          nameField: PlanColumns.name,
-          priceField: PlanColumns.monthlyPrice,
+          nameField: PlanFields.name,
+          priceField: PlanFields.monthlyPrice,
           featuresRelation: PlanRelations.features,
-          featureLabelField: FeatureColumns.label,
-          sortField: PlanColumns.monthlyPrice,
+          featureLabelField: FeatureFields.label,
+          sortField: PlanFields.monthlyPrice,
         ),
       );
 
@@ -860,9 +919,9 @@ void main() {
         tester,
         const BeakChatBlock(
           model: MessageModel(),
-          authorField: MessageColumns.author,
-          bodyField: MessageColumns.body,
-          timeField: MessageColumns.sentAt,
+          authorField: MessageFields.author,
+          bodyField: MessageFields.body,
+          timeField: MessageFields.sentAt,
         ),
       );
 
@@ -879,9 +938,9 @@ void main() {
         tester,
         BeakChatBlock(
           model: const MessageModel(),
-          authorField: MessageColumns.author,
-          bodyField: MessageColumns.body,
-          timeField: MessageColumns.sentAt,
+          authorField: MessageFields.author,
+          bodyField: MessageFields.body,
+          timeField: MessageFields.sentAt,
           composeRecord: (body) => BeakRecord.fromRow({
             'author': 'Me',
             'body': body,
@@ -904,7 +963,10 @@ void main() {
     testWidgets('inbox filters by the selected data-driven folder', (
       tester,
     ) async {
-      const folderLabel = BeakStringColumn(key: 'label', label: 'Folder');
+      const folderLabel = BeakScalarField<String>(
+        model: MailFolderModel(),
+        column: BeakStringColumn(key: 'label', label: 'Folder'),
+      );
       BeakRecord mail(
         String id,
         String subject,
@@ -950,9 +1012,9 @@ void main() {
         tester,
         const BeakInboxBlock(
           model: MailModel(),
-          senderField: MailColumns.sender,
-          subjectField: MailColumns.subject,
-          unreadField: MailColumns.unread,
+          senderField: MailFields.sender,
+          subjectField: MailFields.subject,
+          unreadField: MailFields.unread,
           folderRelation: MailModel.folder,
           folderLabelField: folderLabel,
         ),
@@ -988,8 +1050,8 @@ void main() {
         const BeakProfileBlock(
           model: ProfileModel(),
           recordId: 'p1',
-          nameField: ProfileColumns.name,
-          emailField: ProfileColumns.email,
+          nameField: ProfileFields.name,
+          emailField: ProfileFields.email,
         ),
       );
 
@@ -1006,10 +1068,9 @@ void main() {
 
     testWidgets('invoice renders details, related bill-to, and formatted '
         'totals', (tester) async {
-      const money = BeakDecimalColumn(
-        key: 'total',
-        label: 'Total',
-        prefix: r'$',
+      const money = BeakScalarField<double>(
+        model: InvoiceModel(),
+        column: BeakDecimalColumn(key: 'total', label: 'Total', prefix: r'$'),
       );
       const billedParty = InvoiceRelations.user;
       final invoiceSource = FakeDataSource(
@@ -1061,11 +1122,11 @@ void main() {
         const BeakInvoiceBlock(
           model: InvoiceModel(),
           recordId: 'inv1',
-          metaFields: [InvoiceColumns.fromName],
+          metaFields: [InvoiceFields.fromName],
           toRelation: billedParty,
-          toPartyFields: [ProfileColumns.name, ProfileColumns.email],
+          toPartyFields: [ProfileFields.name, ProfileFields.email],
           lineItemsModel: InvoiceLineModel(),
-          lineItemsForeignKey: InvoiceLineColumns.invoiceId,
+          lineItemsForeignKey: InvoiceLineFields.invoiceId,
           totalField: money,
         ),
       );
@@ -1086,9 +1147,9 @@ void main() {
         tester,
         const BeakFaqBlock(
           model: FaqModel(),
-          questionField: FaqColumns.question,
-          answerField: FaqColumns.answer,
-          sortField: FaqColumns.question,
+          questionField: FaqFields.question,
+          answerField: FaqFields.answer,
+          sortField: FaqFields.question,
         ),
       );
 
@@ -1163,7 +1224,7 @@ void main() {
         BeakKanbanBlock(
           model: const TaskModel(),
           groupField: TaskModel.status,
-          titleField: TaskColumns.title,
+          titleField: TaskFields.title,
           onCardMove: (record) => moved = record,
         ),
       );
@@ -1209,7 +1270,7 @@ void main() {
         BeakKanbanBlock(
           model: const TaskModel(),
           groupField: TaskModel.status,
-          titleField: TaskColumns.title,
+          titleField: TaskFields.title,
           onCardMove: (_) => moves++,
         ),
       );
@@ -1250,7 +1311,7 @@ void main() {
         BeakKanbanBlock(
           model: const TaskModel(),
           groupField: TaskModel.status,
-          titleField: TaskColumns.title,
+          titleField: TaskFields.title,
           onCardMove: (_) => moves++,
         ),
       );
@@ -1279,9 +1340,9 @@ void main() {
         refusing(),
         BeakCalendarBlock(
           model: const MeetingModel(),
-          titleField: MeetingColumns.title,
-          startField: MeetingColumns.startsAt,
-          endField: MeetingColumns.endsAt,
+          titleField: MeetingFields.title,
+          startField: MeetingFields.startsAt,
+          endField: MeetingFields.endsAt,
           onEventMove: (_, _, _) => moves++,
         ),
       );
@@ -1305,9 +1366,9 @@ void main() {
         refusing(),
         BeakChatBlock(
           model: const MessageModel(),
-          authorField: MessageColumns.author,
-          bodyField: MessageColumns.body,
-          timeField: MessageColumns.sentAt,
+          authorField: MessageFields.author,
+          bodyField: MessageFields.body,
+          timeField: MessageFields.sentAt,
           composeRecord: (body) => BeakRecord.fromRow({
             'author': 'Me',
             'body': body,
@@ -1336,7 +1397,7 @@ void main() {
         BeakKanbanBlock(
           model: const TaskModel(),
           groupField: TaskModel.status,
-          titleField: TaskColumns.title,
+          titleField: TaskFields.title,
           filter: filter,
         ),
       );
@@ -1352,8 +1413,8 @@ void main() {
         tester,
         BeakCalendarBlock(
           model: const MeetingModel(),
-          titleField: MeetingColumns.title,
-          startField: MeetingColumns.startsAt,
+          titleField: MeetingFields.title,
+          startField: MeetingFields.startsAt,
           filter: meetings,
         ),
       );
@@ -1369,9 +1430,9 @@ void main() {
         tester,
         BeakChatBlock(
           model: const MessageModel(),
-          authorField: MessageColumns.author,
-          bodyField: MessageColumns.body,
-          timeField: MessageColumns.sentAt,
+          authorField: MessageFields.author,
+          bodyField: MessageFields.body,
+          timeField: MessageFields.sentAt,
           filter: mine,
         ),
       );
@@ -1412,7 +1473,7 @@ void main() {
         const BeakKanbanBlock(
           model: TaskModel(),
           groupField: TaskModel.status,
-          titleField: TaskColumns.title,
+          titleField: TaskFields.title,
         ),
       );
 
@@ -1454,7 +1515,7 @@ void main() {
         const BeakKanbanBlock(
           model: TaskModel(),
           groupField: TaskModel.status,
-          titleField: TaskColumns.title,
+          titleField: TaskFields.title,
         ),
       );
 
@@ -1527,8 +1588,8 @@ void main() {
         const BeakProfileBlock(
           model: ProfileModel(),
           recordId: 'p1',
-          nameField: ProfileColumns.name,
-          emailField: ProfileColumns.email,
+          nameField: ProfileFields.name,
+          emailField: ProfileFields.email,
         ),
       );
 
@@ -1553,9 +1614,9 @@ void main() {
         const BeakInvoiceBlock(
           model: InvoiceModel(),
           recordId: 'inv1',
-          fromFields: [InvoiceColumns.fromName],
+          fromFields: [InvoiceFields.fromName],
           lineItemsModel: InvoiceLineModel(),
-          totalField: InvoiceColumns.total,
+          totalField: InvoiceFields.total,
         ),
       );
 
@@ -1622,12 +1683,12 @@ void main() {
         const BeakKanbanBlock(
           model: TaskModel(),
           groupField: TaskModel.status,
-          titleField: TaskColumns.title,
+          titleField: TaskFields.title,
         ),
         const BeakCalendarBlock(
           model: MeetingModel(),
-          titleField: MeetingColumns.title,
-          startField: MeetingColumns.startsAt,
+          titleField: MeetingFields.title,
+          startField: MeetingFields.startsAt,
         ),
       ];
       final tables = ['tasks', 'tasks', 'meetings'];
@@ -1872,7 +1933,7 @@ abstract final class MailColumns {
   static const preview = BeakStringColumn(key: 'preview', label: 'Preview');
 
   /// Received timestamp.
-  static const receivedAt = BeakStringColumn(
+  static const receivedAt = BeakDateTimeColumn(
     key: 'received_at',
     label: 'Received',
   );
@@ -2230,4 +2291,358 @@ final class FaqModel extends BeakModel {
 
   @override
   List<BeakColumn> get columns => FaqColumns.values;
+}
+
+/// A features fixture model.
+final class FeatureModel extends BeakModel {
+  /// Creates the model.
+  const FeatureModel();
+
+  @override
+  String get table => 'features';
+
+  @override
+  String get displayColumnKey => 'label';
+
+  @override
+  List<BeakColumn> get columns => const [FeatureColumns.label];
+}
+
+/// Typed fields of the [MeetingModel] fixture, as a generated model declares them.
+abstract final class MeetingFields {
+  /// The `id` field.
+  static const id = BeakScalarField<String>(
+    model: MeetingModel(),
+    column: MeetingColumns.id,
+  );
+
+  /// The `title` field.
+  static const title = BeakScalarField<String>(
+    model: MeetingModel(),
+    column: MeetingColumns.title,
+  );
+
+  /// The `startsAt` field.
+  static const startsAt = BeakScalarField<DateTime>(
+    model: MeetingModel(),
+    column: MeetingColumns.startsAt,
+  );
+
+  /// The `endsAt` field.
+  static const endsAt = BeakScalarField<DateTime>(
+    model: MeetingModel(),
+    column: MeetingColumns.endsAt,
+  );
+
+  /// The `allDay` field.
+  static const allDay = BeakScalarField<bool>(
+    model: MeetingModel(),
+    column: MeetingColumns.allDay,
+  );
+
+  /// The `status` field.
+  static const status = BeakScalarField<TaskStatus>(
+    model: MeetingModel(),
+    column: MeetingColumns.status,
+  );
+}
+
+/// Typed fields of the [TaskModel] fixture, as a generated model declares them.
+abstract final class TaskFields {
+  /// The `id` field.
+  static const id = BeakScalarField<String>(
+    model: TaskModel(),
+    column: TaskColumns.id,
+  );
+
+  /// The `title` field.
+  static const title = BeakScalarField<String>(
+    model: TaskModel(),
+    column: TaskColumns.title,
+  );
+
+  /// The `assignee` field.
+  static const assignee = BeakScalarField<String>(
+    model: TaskModel(),
+    column: TaskColumns.assignee,
+  );
+
+  /// The `status` field.
+  static const status = BeakScalarField<TaskStatus>(
+    model: TaskModel(),
+    column: TaskColumns.status,
+  );
+}
+
+/// Typed fields of the [MessageModel] fixture, as a generated model declares them.
+abstract final class MessageFields {
+  /// The `id` field.
+  static const id = BeakScalarField<String>(
+    model: MessageModel(),
+    column: MessageColumns.id,
+  );
+
+  /// The `author` field.
+  static const author = BeakScalarField<String>(
+    model: MessageModel(),
+    column: MessageColumns.author,
+  );
+
+  /// The `body` field.
+  static const body = BeakScalarField<String>(
+    model: MessageModel(),
+    column: MessageColumns.body,
+  );
+
+  /// The `sentAt` field.
+  static const sentAt = BeakScalarField<DateTime>(
+    model: MessageModel(),
+    column: MessageColumns.sentAt,
+  );
+
+  /// The `fromMe` field.
+  static const fromMe = BeakScalarField<bool>(
+    model: MessageModel(),
+    column: MessageColumns.fromMe,
+  );
+}
+
+/// Typed fields of the [MailModel] fixture, as a generated model declares them.
+abstract final class MailFields {
+  /// The `id` field.
+  static const id = BeakScalarField<String>(
+    model: MailModel(),
+    column: MailColumns.id,
+  );
+
+  /// The `sender` field.
+  static const sender = BeakScalarField<String>(
+    model: MailModel(),
+    column: MailColumns.sender,
+  );
+
+  /// The `subject` field.
+  static const subject = BeakScalarField<String>(
+    model: MailModel(),
+    column: MailColumns.subject,
+  );
+
+  /// The `preview` field.
+  static const preview = BeakScalarField<String>(
+    model: MailModel(),
+    column: MailColumns.preview,
+  );
+
+  /// The `receivedAt` field.
+  static const receivedAt = BeakScalarField<DateTime>(
+    model: MailModel(),
+    column: MailColumns.receivedAt,
+  );
+
+  /// The `unread` field.
+  static const unread = BeakScalarField<bool>(
+    model: MailModel(),
+    column: MailColumns.unread,
+  );
+}
+
+/// Typed fields of the [AssetModel] fixture, as a generated model declares them.
+abstract final class AssetFields {
+  /// The `id` field.
+  static const id = BeakScalarField<String>(
+    model: AssetModel(),
+    column: AssetColumns.id,
+  );
+
+  /// The `name` field.
+  static const name = BeakScalarField<String>(
+    model: AssetModel(),
+    column: AssetColumns.name,
+  );
+
+  /// The `isFolder` field.
+  static const isFolder = BeakScalarField<bool>(
+    model: AssetModel(),
+    column: AssetColumns.isFolder,
+  );
+
+  /// The `sizeInBytes` field.
+  static const sizeInBytes = BeakScalarField<int>(
+    model: AssetModel(),
+    column: AssetColumns.sizeInBytes,
+  );
+
+  /// The `updatedAt` field.
+  static const updatedAt = BeakScalarField<DateTime>(
+    model: AssetModel(),
+    column: AssetColumns.updatedAt,
+  );
+}
+
+/// Typed fields of the [InvoiceModel] fixture, as a generated model declares them.
+abstract final class InvoiceFields {
+  /// The `id` field.
+  static const id = BeakScalarField<String>(
+    model: InvoiceModel(),
+    column: InvoiceColumns.id,
+  );
+
+  /// The `fromName` field.
+  static const fromName = BeakScalarField<String>(
+    model: InvoiceModel(),
+    column: InvoiceColumns.fromName,
+  );
+
+  /// The `toName` field.
+  static const toName = BeakScalarField<String>(
+    model: InvoiceModel(),
+    column: InvoiceColumns.toName,
+  );
+
+  /// The `subtotal` field.
+  static const subtotal = BeakScalarField<String>(
+    model: InvoiceModel(),
+    column: InvoiceColumns.subtotal,
+  );
+
+  /// The `tax` field.
+  static const tax = BeakScalarField<String>(
+    model: InvoiceModel(),
+    column: InvoiceColumns.tax,
+  );
+
+  /// The `total` field.
+  static const total = BeakScalarField<String>(
+    model: InvoiceModel(),
+    column: InvoiceColumns.total,
+  );
+}
+
+/// Typed fields of the [InvoiceLineModel] fixture, as a generated model declares them.
+abstract final class InvoiceLineFields {
+  /// The `id` field.
+  static const id = BeakScalarField<String>(
+    model: InvoiceLineModel(),
+    column: InvoiceLineColumns.id,
+  );
+
+  /// The `invoiceId` field.
+  static const invoiceId = BeakScalarField<String>(
+    model: InvoiceLineModel(),
+    column: InvoiceLineColumns.invoiceId,
+  );
+
+  /// The `description` field.
+  static const description = BeakScalarField<String>(
+    model: InvoiceLineModel(),
+    column: InvoiceLineColumns.description,
+  );
+
+  /// The `amount` field.
+  static const amount = BeakScalarField<String>(
+    model: InvoiceLineModel(),
+    column: InvoiceLineColumns.amount,
+  );
+}
+
+/// Typed fields of the [ProfileModel] fixture, as a generated model declares them.
+abstract final class ProfileFields {
+  /// The `id` field.
+  static const id = BeakScalarField<String>(
+    model: ProfileModel(),
+    column: ProfileColumns.id,
+  );
+
+  /// The `name` field.
+  static const name = BeakScalarField<String>(
+    model: ProfileModel(),
+    column: ProfileColumns.name,
+  );
+
+  /// The `email` field.
+  static const email = BeakScalarField<String>(
+    model: ProfileModel(),
+    column: ProfileColumns.email,
+  );
+
+  /// The `role` field.
+  static const role = BeakScalarField<String>(
+    model: ProfileModel(),
+    column: ProfileColumns.role,
+  );
+
+  /// The `bio` field.
+  static const bio = BeakScalarField<String>(
+    model: ProfileModel(),
+    column: ProfileColumns.bio,
+  );
+}
+
+/// Typed fields of the [FeatureModel] fixture, as a generated model declares them.
+abstract final class FeatureFields {
+  /// The `label` field.
+  static const label = BeakScalarField<String>(
+    model: FeatureModel(),
+    column: FeatureColumns.label,
+  );
+}
+
+/// Typed fields of the [PlanModel] fixture, as a generated model declares them.
+abstract final class PlanFields {
+  /// The `id` field.
+  static const id = BeakScalarField<String>(
+    model: PlanModel(),
+    column: PlanColumns.id,
+  );
+
+  /// The `name` field.
+  static const name = BeakScalarField<String>(
+    model: PlanModel(),
+    column: PlanColumns.name,
+  );
+
+  /// The `monthlyPrice` field.
+  static const monthlyPrice = BeakScalarField<double>(
+    model: PlanModel(),
+    column: PlanColumns.monthlyPrice,
+  );
+
+  /// The `recommended` field.
+  static const recommended = BeakScalarField<bool>(
+    model: PlanModel(),
+    column: PlanColumns.recommended,
+  );
+
+  /// The `description` field.
+  static const description = BeakScalarField<String>(
+    model: PlanModel(),
+    column: PlanColumns.description,
+  );
+}
+
+/// Typed fields of the [FaqModel] fixture, as a generated model declares them.
+abstract final class FaqFields {
+  /// The `id` field.
+  static const id = BeakScalarField<String>(
+    model: FaqModel(),
+    column: FaqColumns.id,
+  );
+
+  /// The `question` field.
+  static const question = BeakScalarField<String>(
+    model: FaqModel(),
+    column: FaqColumns.question,
+  );
+
+  /// The `answer` field.
+  static const answer = BeakScalarField<String>(
+    model: FaqModel(),
+    column: FaqColumns.answer,
+  );
+
+  /// The `category` field.
+  static const category = BeakScalarField<String>(
+    model: FaqModel(),
+    column: FaqColumns.category,
+  );
 }

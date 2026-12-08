@@ -114,13 +114,5 @@ BeakQuerySpec beakWithFieldLoads(
       if (field is BeakToManyField) field.relation,
     ]);
   }
-  return BeakQuerySpec(
-    table: spec.table,
-    filter: spec.filter,
-    sorts: spec.sorts,
-    search: spec.search,
-    relationLoads: loads,
-    pagination: spec.pagination,
-    withTrashed: spec.withTrashed,
-  );
+  return spec.copyWith(relationLoads: loads);
 }

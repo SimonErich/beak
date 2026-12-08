@@ -20,24 +20,24 @@ class _BeakFileManagerBlockView extends HookWidget {
     );
 
     final byKey = <Object, BeakRecord>{
-      for (final record in rows.value.records)
+      for (final record in rows.records)
         if (block.model.primaryKeyOf(record) case final Object id) id: record,
     };
 
     return _withTruncationNote(
       context,
-      rows.value,
+      rows,
       OiFileManager(
         label: block.label,
         items: [
           for (final MapEntry(key: id, value: record) in byKey.entries)
             OiFileNode(
               key: id,
-              name: _readString(record, block.nameField) ?? '',
-              folder: _readBool(record, block.isFolderField),
-              size: _readInt(record, block.sizeField),
-              modified: _readDateTime(record, block.modifiedField),
-              thumbnailUrl: _readString(record, block.thumbnailField),
+              name: _readString(record, block.nameField.column) ?? '',
+              folder: _readBool(record, block.isFolderField?.column),
+              size: _readInt(record, block.sizeField?.column),
+              modified: _readDateTime(record, block.modifiedField?.column),
+              thumbnailUrl: _readString(record, block.thumbnailField?.column),
             ),
         ],
         onOpen: block.onOpen == null

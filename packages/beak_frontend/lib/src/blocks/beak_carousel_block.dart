@@ -19,11 +19,11 @@ final class BeakCarouselBlock extends BeakBlock {
   /// The query producing one row per slide.
   final BeakQuerySpec query;
 
-  /// The column holding each slide's image URL.
-  final BeakColumn imageUrlField;
+  /// The field holding each slide's image URL.
+  final BeakScalarField<String> imageUrlField;
 
-  /// The column holding each slide's caption, if any.
-  final BeakColumn? captionField;
+  /// The field holding each slide's caption, if any.
+  final BeakScalarField<Object>? captionField;
 
   /// Rendered height.
   final double heightInPixels;

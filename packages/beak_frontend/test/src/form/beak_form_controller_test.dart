@@ -1,16 +1,14 @@
 import 'package:beak_core/beak_core.dart';
-import 'package:beak_frontend/src/form/beak_form_controller_builder.dart';
+import 'package:beak_frontend/src/form/beak_form_controller.dart';
+import 'package:beak_frontend/src/localization/beak_localizations.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/panel_fixtures.dart';
 
 void main() {
-  BeakFormController controller(
-    BeakModel model, {
-    List<BeakFormSection>? sections,
-  }) {
-    final built = BeakFormController(model: model, sections: sections);
+  BeakFormController controller(BeakModel model, {List<BeakColumn>? columns}) {
+    final built = BeakFormController(model: model, columns: columns);
     addTearDown(built.dispose);
     return built;
   }
@@ -319,33 +317,32 @@ void main() {
     });
   });
 
-  group('sections', () {
-    test('limit the form to their columns and drive visibility', () {
+  group('columns', () {
+    test('limit the fields to the listed columns and belongs-to keys', () {
       final form = controller(
         const ArticleModel(),
-        sections: [
-          const BeakFormSection(
-            title: 'Basics',
-            columns: [ArticleColumns.title, ArticleColumns.active],
-          ),
-          BeakFormSection(
-            title: 'Pricing',
-            columns: const [ArticleColumns.price],
-            visibleWhen: (values) =>
-                values.valueOf<bool>(ArticleColumns.active) ?? false,
-          ),
-        ],
+        columns: const [ArticleColumns.title, ArticleColumns.price],
       );
 
+      expect(form.hasFieldFor(ArticleColumns.title), isTrue);
+      expect(form.hasFieldFor(ArticleColumns.price), isTrue);
       expect(
         () => form.slotOf(ArticleColumns.summary),
         throwsA(isA<BeakConfigurationException>()),
       );
-      expect(form.isFieldVisible(form.slotOf(ArticleColumns.price)), isFalse);
-
-      form.set(form.slotOf(ArticleColumns.active), true);
-      expect(form.isFieldVisible(form.slotOf(ArticleColumns.price)), isTrue);
+      // The relation picker owns its foreign key even when it is not listed.
+      expect(form.hasFieldFor(ArticleColumns.categoryId), isTrue);
     });
+  });
+
+  test('an unreadable stored value is explained in the form language', () {
+    final form = BeakFormController(
+      model: const _CodedModel(),
+      strings: () => const BeakLocalizations(Locale('de')),
+    )..prefill(BeakRecord.fromRow({'delivery': 'not a date'}));
+    addTearDown(form.dispose);
+
+    expect(form.inputErrors['delivery'], startsWith('Der gespeicherte Wert'));
   });
 }
 
@@ -372,6 +369,27 @@ final class _EmailModel extends BeakModel {
   List<BeakColumn> get columns => const [
     BeakStringColumn(key: 'id', label: 'Id'),
     _emailColumn,
+  ];
+}
+
+/// A model whose only field decodes its stored text into a calendar date.
+final class _CodedModel extends BeakModel {
+  const _CodedModel();
+
+  @override
+  String get table => 'deliveries';
+
+  @override
+  String get displayColumnKey => 'delivery';
+
+  @override
+  List<BeakColumn> get columns => const [
+    BeakStringColumn(key: 'id', label: 'Id'),
+    BeakStringColumn(
+      key: 'delivery',
+      label: 'Delivery',
+      semantic: BeakSemantic.calendarDate(),
+    ),
   ];
 }
 

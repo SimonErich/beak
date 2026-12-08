@@ -21,15 +21,15 @@ class _BeakChatBlockView extends HookWidget {
       BeakQuerySpec(
         table: block.model.table,
         filter: block.filter,
-        sorts: [BeakSort(block.timeField.key, descending: true)],
+        sorts: [BeakSort(block.timeField.column.key, descending: true)],
         pagination: _modulePage,
       ),
     );
 
-    final ordered = [...rows.value.records]
+    final ordered = [...rows.records]
       ..sort((a, b) {
-        final DateTime? left = _readDateTime(a, block.timeField);
-        final DateTime? right = _readDateTime(b, block.timeField);
+        final DateTime? left = _readDateTime(a, block.timeField.column);
+        final DateTime? right = _readDateTime(b, block.timeField.column);
         if (left == null || right == null) {
           return 0;
         }
@@ -39,7 +39,7 @@ class _BeakChatBlockView extends HookWidget {
     final formatting = BeakFormatting.of(context);
     return _withTruncationNote(
       context,
-      rows.value,
+      rows,
       OiChat(
         label: block.label,
         currentUserId: _kBeakChatCurrentUser,
@@ -59,10 +59,7 @@ class _BeakChatBlockView extends HookWidget {
                 ).create(block.model.table, block.composeRecord!(body));
                 switch (result) {
                   case BeakOk(:final value):
-                    rows.value = _ModuleRows([
-                      ...rows.value.records,
-                      value,
-                    ], rows.value.total + 1);
+                    rows.replace([...rows.records, value], rows.total + 1);
                   case BeakErr(:final error):
                     if (context.mounted) _reportWriteFailure(context, error);
                 }
@@ -76,15 +73,15 @@ class _BeakChatBlockView extends HookWidget {
     int index,
     BeakRecord record,
   ) {
-    final bool mine = _readBool(record, block.isMineField);
-    final String author = _readString(record, block.authorField) ?? '';
+    final bool mine = _readBool(record, block.isMineField?.column);
+    final String author = _readString(record, block.authorField.column) ?? '';
     return OiChatMessage(
       key: block.model.primaryKeyOf(record) ?? index,
       senderId: mine ? _kBeakChatCurrentUser : author,
       senderName: author,
-      content: _readString(record, block.bodyField) ?? '',
+      content: _readString(record, block.bodyField.column) ?? '',
       timestamp: formatting.toEditorDateTime(
-        _readDateTime(record, block.timeField) ?? DateTime.now(),
+        _readDateTime(record, block.timeField.column) ?? DateTime.now(),
       ),
     );
   }

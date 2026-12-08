@@ -3,9 +3,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:obers_ui/obers_ui.dart';
 
-import 'beak_action.dart';
 import '../data/beak_resource_repository.dart';
 import '../localization/beak_localizations.dart';
+import 'beak_action.dart';
 
 /// Localizes framework actions while leaving caller-supplied labels intact.
 String beakActionLabel(BeakAction action, BuildContext context) {

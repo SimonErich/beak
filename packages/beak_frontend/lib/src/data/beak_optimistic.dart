@@ -20,7 +20,7 @@ abstract final class BeakOptimistic {
   ///   context,
   ///   apply: () => rows.remove(record),
   ///   rollback: () => rows.add(record),
-  ///   commit: () => dataSource.delete('products', id),
+  ///   commit: () => dataSource.delete(const ProductModel().table, id),
   ///   message: 'Product deleted',
   /// );
   /// ```

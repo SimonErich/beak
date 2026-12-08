@@ -1,10 +1,11 @@
 import 'package:beak_core/beak_core.dart';
 import 'package:beak_frontend/beak_frontend.dart';
+import 'package:beak_frontend/src/form/beak_upload_field.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:obers_ui/obers_ui.dart';
 import 'package:obers_ui_autoforms/obers_ui_autoforms.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../support/panel_fixtures.dart';
 

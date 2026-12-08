@@ -9,8 +9,23 @@ extension BeakFormDraftRuntime on BeakFormSession {
   /// Current unresolved conflicts. A save cannot proceed until each is resolved.
   List<BeakDraftConflict> get conflicts => List.unmodifiable(_conflicts.values);
 
-  /// Informational storage or file-reselection notice, separate from save errors.
-  String? get draftNotice => _draftNotice;
+  /// Informational storage or file-reselection notice, separate from save
+  /// errors, worded in the session's [BeakFormSession.strings].
+  String? get draftNotice {
+    final strings = this.strings();
+    return switch (_draftNotice) {
+      null => null,
+      _DraftNotice.storeFailed => strings.formDraftStoreFailed,
+      _DraftNotice.changedSinceSubmission =>
+        strings.formDraftChangedSinceSubmission,
+      _DraftNotice.discarded => strings.formDraftDiscarded,
+      _DraftNotice.unreadable => strings.formDraftUnreadable,
+      _DraftNotice.saveStatusNotStored => strings.formSaveStatusNotStored,
+      _DraftNotice.incompatible => strings.formDraftIncompatible,
+      _DraftNotice.removeFailed => strings.formDraftRemoveFailed,
+      _DraftNotice.resumedWithoutFiles => strings.formDraftResumedWithoutFiles,
+    };
+  }
 
   /// Timestamp of the last successfully stored editable draft, or null before
   /// a write, after removal, or while a stored draft awaits explicit resumption.
@@ -125,9 +140,15 @@ extension BeakFormDraftRuntime on BeakFormSession {
       .map(
         (change) => switch (change.kind) {
           BeakDraftChangeKind.update => change.label,
-          BeakDraftChangeKind.create => '${change.label} added',
-          BeakDraftChangeKind.delete => '${change.label} deleted',
-          BeakDraftChangeKind.detach => '${change.label} removed',
+          BeakDraftChangeKind.create => strings().formChangeAddedNamed(
+            change.label,
+          ),
+          BeakDraftChangeKind.delete => strings().formChangeDeletedNamed(
+            change.label,
+          ),
+          BeakDraftChangeKind.detach => strings().formChangeRemovedNamed(
+            change.label,
+          ),
         },
       )
       .join(' · ');
@@ -143,16 +164,23 @@ extension BeakFormDraftRuntime on BeakFormSession {
             label: field.label,
             visible: draft.visible(placement.node),
             enabled: draft.enabled(placement.node),
-            origin:
-                draft.model.behavior.values.any(
-                  (value) => value.field.key == field.key,
-                )
-                ? '${draft.model.behavior.values.firstWhere((value) => value.field.key == field.key).lifecycle.name}${draft._manualOverrides.contains(field.key) ? ' (manually overridden)' : ''}'
-                : draft._derivedReads.containsKey(field.key)
-                ? 'Derived from tracked fields'
-                : draft.initialRecord[field.key] == draft.snapshot[field.key]
-                ? 'Persisted baseline'
-                : 'Draft value',
+            origin: switch (draft.model.behavior.values.where(
+              (value) => value.field.key == field.key,
+            )) {
+              [_, ...] => BeakFieldOrigin.modelValue,
+              _ when draft._derivedReads.containsKey(field.key) =>
+                BeakFieldOrigin.derived,
+              _
+                  when draft.initialRecord[field.key] ==
+                      draft.snapshot[field.key] =>
+                BeakFieldOrigin.persisted,
+              _ => BeakFieldOrigin.draft,
+            },
+            lifecycle: draft.model.behavior.values
+                .where((value) => value.field.key == field.key)
+                .firstOrNull
+                ?.lifecycle,
+            manuallyOverridden: draft._manualOverrides.contains(field.key),
             dependencies: [
               ...?draft._derivedReads[field.key],
               for (final value in draft.model.behavior.values)
@@ -204,14 +232,10 @@ extension BeakFormDraftRuntime on BeakFormSession {
         }
         _draftSavedAt = shouldWrite ? savedAt : null;
         persisted = true;
-        if (_draftNotice ==
-            'The draft could not be stored. Your current edits remain available.') {
-          _draftNotice = null;
-        }
+        if (_draftNotice == _DraftNotice.storeFailed) _draftNotice = null;
         _notify();
       } on Object {
-        _draftNotice =
-            'The draft could not be stored. Your current edits remain available.';
+        _draftNotice = _DraftNotice.storeFailed;
         _notify();
       }
     });
@@ -233,8 +257,7 @@ extension BeakFormDraftRuntime on BeakFormSession {
       if (data['context'] == config.context && data['pending'] != null) {
         _restorePendingDraft(data);
         if (data['version'] != config.schemaVersion) {
-          _draftNotice =
-              'The form changed since submission. Checking the saved transaction before editing.';
+          _draftNotice = _DraftNotice.changedSinceSubmission;
         }
         await recover();
       } else if (data['version'] != config.schemaVersion ||
@@ -242,15 +265,14 @@ extension BeakFormDraftRuntime on BeakFormSession {
           savedAt == null ||
           DateTime.now().difference(savedAt) > config.retention) {
         await config.store.remove(config.storageKey(model.table, recordId));
-        _draftNotice = 'An expired or incompatible saved draft was discarded.';
+        _draftNotice = _DraftNotice.discarded;
       } else {
         _storedDraft = _draftMap(data['root']);
         _storedActionInputs = _draftMap(data['actionInputs']);
         _storedDraftSavedAt = savedAt;
       }
     } on Object {
-      _draftNotice =
-          'The saved draft could not be read. You can continue editing.';
+      _draftNotice = _DraftNotice.unreadable;
     }
     _notify();
   }
@@ -300,9 +322,7 @@ extension BeakFormDraftRuntime on BeakFormSession {
         }),
       );
     } on Object {
-      throw const BeakStorageException(
-        'The recovery snapshot could not be stored. Nothing was submitted.',
-      );
+      throw BeakStorageException(strings().formRecoverySnapshotFailed);
     }
     _storedDraft = null;
   }
@@ -328,7 +348,7 @@ extension BeakFormDraftRuntime on BeakFormSession {
           BeakOperationResult(
             id: operation.id,
             status: BeakWriteOutcome.unknown,
-            reason: 'restoredPendingSave',
+            reason: BeakOperationReason.restoredPendingSave,
           ),
       ],
     );
@@ -441,8 +461,7 @@ extension BeakFormDraftRuntime on BeakFormSession {
         await persistDraft();
       }
     } on Object {
-      _draftNotice =
-          'The save status could not be stored locally. Keep this form open until the result is known.';
+      _draftNotice = _DraftNotice.saveStatusNotStored;
       _notify();
     }
   }
@@ -463,7 +482,7 @@ extension BeakFormDraftRuntime on BeakFormSession {
       _draftSavedAt = _storedDraftSavedAt;
       _storedDraftSavedAt = null;
     } on Object {
-      _draftNotice = 'This saved draft is incompatible with the current form.';
+      _draftNotice = _DraftNotice.incompatible;
     } finally {
       _restoringDraft = false;
     }
@@ -501,7 +520,7 @@ extension BeakFormDraftRuntime on BeakFormSession {
         await config.store.remove(config.storageKey(model.table, recordId));
         _draftSavedAt = null;
       } on Object {
-        _draftNotice = 'The stored draft could not be removed.';
+        _draftNotice = _DraftNotice.removeFailed;
       }
     }
     _notify();
@@ -517,7 +536,9 @@ extension BeakFormDraftRuntime on BeakFormSession {
       hasUnknown &&
       _saveResult.value!.outcomes
           .where((outcome) => outcome.status == BeakWriteOutcome.unknown)
-          .every((outcome) => outcome.reason == 'receiptLost');
+          .every(
+            (outcome) => outcome.reason == BeakOperationReason.receiptLost,
+          );
 
   /// Whether the last receipt refused a write of an existing record as a
   /// conflict, most often because another editor saved first.
@@ -570,9 +591,7 @@ extension BeakFormDraftRuntime on BeakFormSession {
           _error.value = null;
           _saveResult.value = null;
         case BeakOk():
-          _error.value = const BeakNotFoundException(
-            'The record no longer exists.',
-          );
+          _error.value = BeakNotFoundException(strings().formRecordGone);
         case BeakErr(:final error):
           _error.value = error;
       }
@@ -774,10 +793,9 @@ extension BeakFormDraftRuntime on BeakFormSession {
           final orphan = row;
           _conflicts[path] = BeakDraftConflict(
             path: path,
-            label:
-                '${row.model.table} was removed remotely. Keep as a new record or discard it.',
+            label: strings().formRemovedRemotely(row.model.table),
             original: BeakValue.of(id),
-            local: BeakValue.of('Recreate'),
+            local: BeakValue.of(strings().formRecreate),
             remote: const BeakNullValue(),
           );
           _conflictResolutions[path] = (useRemote) {
@@ -831,8 +849,7 @@ extension BeakFormDraftRuntime on BeakFormSession {
     }
     if (local.values.values.any((v) => v is BeakNullValue) &&
         draft.model.columns.any((c) => c is BeakUploadColumn)) {
-      _draftNotice =
-          'Resumed draft. Select any uncommitted files again; file bytes and passwords are not stored.';
+      _draftNotice = _DraftNotice.resumedWithoutFiles;
     }
   }
 }
@@ -854,3 +871,15 @@ Map<String, Object?> _draftMap(Object? value) => switch (value) {
   final Map<String, Object?> map => map,
   _ => throw const FormatException('Invalid draft document'),
 };
+
+/// The informational notices [BeakFormDraftRuntime.draftNotice] words.
+enum _DraftNotice {
+  storeFailed,
+  changedSinceSubmission,
+  discarded,
+  unreadable,
+  saveStatusNotStored,
+  incompatible,
+  removeFailed,
+  resumedWithoutFiles,
+}

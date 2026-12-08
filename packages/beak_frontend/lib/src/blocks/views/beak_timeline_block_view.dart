@@ -22,10 +22,11 @@ class _BeakTimelineBlockView extends HookWidget {
     final formatting = BeakFormatting.of(context);
     final events = <OiTimelineEvent>[
       for (final record in records.data)
-        if (_readDateTime(record, block.timeField) case final DateTime time)
+        if (_readDateTime(record, block.timeField.column)
+            case final DateTime time)
           OiTimelineEvent(
             timestamp: formatting.toEditorDateTime(time),
-            title: _readString(record, block.titleField) ?? '',
+            title: _readString(record, block.titleField.column) ?? '',
           ),
     ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
 

@@ -9,34 +9,34 @@ Map<String, String> _useGroupNames(
 ) {
   final dependencies = beakDependencies(context);
   final source = dependencies<BeakDataSource>();
-  final related =
-      relation == null || !dependencies.isRegistered<BeakModelRegistry>()
+  final related = relation == null
       ? null
-      : dependencies<BeakModelRegistry>().byTable(relation.relatedTable);
+      : dependencies.maybeGet<BeakModelRegistry>()?.byTable(
+          relation.relatedTable,
+        );
   final ids = [
     for (final row in rows)
       if (row.group.raw case final Object raw) raw,
   ];
-  final revision = useBeakDataRevision(source, table: relation?.relatedTable);
-  final names = useState(const <String, String>{});
-  useEffect(() {
-    if (relation == null || ids.isEmpty) return null;
-    var active = true;
-    BeakResourceRepository(source).batchGet(relation.relatedTable, ids).then((
-      result,
-    ) {
-      if (!active) return;
-      if (result case BeakOk(:final value)) {
-        names.value = {
-          for (final record in value)
+  return useBeakRead<Map<String, String>>(
+    () async {
+      if (relation == null || ids.isEmpty) return const BeakOk({});
+      final result = await BeakResourceRepository(
+        source,
+      ).batchGet(relation.relatedTable, ids);
+      return result.map(
+        (records) => {
+          for (final record in records)
             if (related?.primaryKeyOf(record) case final Object id)
               '$id': relation.displayLabelOf(record),
-        };
-      }
-    });
-    return () => active = false;
-  }, [source, relation, related, ids.join('|'), revision]);
-  return names.value;
+        },
+      );
+    },
+    initial: const {},
+    keys: [source, relation, related, ids.join('|')],
+    source: relation == null ? null : source,
+    table: relation?.relatedTable,
+  ).data;
 }
 
 /// One summary row as the list presentations show it.

@@ -13,8 +13,8 @@ part of 'beak_block.dart';
 /// BeakKanbanBlock(
 ///   model: const TaskModel(),
 ///   groupField: TaskModel.status,
-///   titleField: TaskModel.title.column,
-///   subtitleField: TaskModel.assignee.column,
+///   titleField: TaskModel.title,
+///   subtitleField: TaskModel.assignee,
 ///   onCardMove: (record) => lastMoved.value = TaskModel.id.readFrom(record),
 /// );
 /// ```
@@ -55,15 +55,15 @@ final class BeakKanbanBlock extends BeakBlock {
     ),
   };
 
-  /// Column supplying each card's title.
-  final BeakColumn titleField;
+  /// Field supplying each card's title.
+  final BeakScalarField<Object> titleField;
 
-  /// Column supplying each card's subtitle, when bound.
-  final BeakColumn? subtitleField;
+  /// Field supplying each card's subtitle, when bound.
+  final BeakScalarField<Object>? subtitleField;
 
-  /// Column ordering the cards within each column, when bound — without it
+  /// Field ordering the cards within each column, when bound — without it
   /// the card order is whatever the data source returns.
-  final BeakColumn? sortField;
+  final BeakScalarField<Object>? sortField;
 
   /// Whether [sortField] orders descending.
   final bool sortDescending;

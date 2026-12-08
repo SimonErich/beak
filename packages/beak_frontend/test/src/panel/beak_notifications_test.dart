@@ -234,6 +234,34 @@ void main() {
     },
   );
 
+  testWidgets('a notification list that cannot be read says so', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    registerBeakDependencies(
+      config: const BeakPanelConfig(
+        title: 'Demo',
+        apiBaseUrl: 'http://localhost',
+        resources: [
+          BeakResource(model: _NotifModel(), icon: BeakIconToken(OiIcons.bell)),
+        ],
+      ),
+      dataSource: _UnreadableNotifications(),
+    );
+    await tester.pumpWidget(
+      OiApp(
+        theme: OiThemeData.light(),
+        home: BeakNotificationBell(source: source),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(OiButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notifications are down.'), findsOneWidget);
+  });
+
   testWidgets('a row without a time is not listed under an invented date', (
     tester,
   ) async {
@@ -290,4 +318,10 @@ final class _RefusingUpdates extends FakeDataSource {
   @override
   Future<BeakRecord> update(String table, Object id, BeakRecord data) =>
       throw const BeakAuthorizationException('Not your notification.');
+}
+
+final class _UnreadableNotifications extends FakeDataSource {
+  @override
+  Future<BeakPage<BeakRecord>> query(BeakQuerySpec spec) =>
+      throw const BeakAuthorizationException('Notifications are down.');
 }

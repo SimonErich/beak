@@ -11,10 +11,10 @@ part of 'beak_block.dart';
 /// ```dart
 /// BeakChatBlock(
 ///   model: const MessageModel(),
-///   authorField: MessageModel.author.column,
-///   bodyField: MessageModel.body.column,
-///   timeField: MessageModel.sentAt.column,
-///   isMineField: MessageModel.fromMe.column,
+///   authorField: MessageModel.author,
+///   bodyField: MessageModel.body,
+///   timeField: MessageModel.sentAt,
+///   isMineField: MessageModel.fromMe,
 /// );
 /// ```
 final class BeakChatBlock extends BeakBlock {
@@ -34,17 +34,17 @@ final class BeakChatBlock extends BeakBlock {
   /// The model whose records become messages.
   final BeakModel model;
 
-  /// Column supplying each message's author name.
-  final BeakColumn authorField;
+  /// Field supplying each message's author name.
+  final BeakScalarField<Object> authorField;
 
-  /// Column supplying each message's body text.
-  final BeakColumn bodyField;
+  /// Field supplying each message's body text.
+  final BeakScalarField<Object> bodyField;
 
-  /// Column supplying each message's timestamp; also the sort key.
-  final BeakColumn timeField;
+  /// Field supplying each message's timestamp; also the sort key.
+  final BeakScalarField<DateTime> timeField;
 
-  /// Boolean column marking outgoing (own) messages, when bound.
-  final BeakColumn? isMineField;
+  /// Boolean field marking outgoing (own) messages, when bound.
+  final BeakScalarField<bool>? isMineField;
 
   /// Builds the record persisted when the user sends [body] from the
   /// composer — fill in the FKs and defaults a new message needs. When

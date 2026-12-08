@@ -230,7 +230,10 @@ void main() {
         tester,
         BeakGalleryBlock(
           query: const NoteModel().query(),
-          imageUrlField: const NoteModel().columns.first,
+          imageUrlField: BeakScalarField<String>(
+            model: const NoteModel(),
+            column: const NoteModel().columns.first,
+          ),
         ),
       );
 

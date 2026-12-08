@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:obers_ui/obers_ui.dart';
 
 import '../di/beak_locator.dart';
+import '../formatting/beak_formatting.dart';
 import '../localization/beak_localizations.dart';
 import '../panel/beak_routes.dart';
 import '../presentation/beak_record_template.dart';
@@ -288,7 +289,9 @@ BeakFormWidget _recordLink({
     final name = translated?.name(draft) ?? '';
     final text =
         title?.read(draft) ??
-        (name.isNotEmpty ? name : (raw == null ? '—' : '$raw'));
+        (name.isNotEmpty
+            ? name
+            : (raw == null ? BeakFormatting.of(context).emptyValue : '$raw'));
     if (recordId == null) return OiLabel.body(label ?? text);
     return OiTappable(
       semanticLabel: text,

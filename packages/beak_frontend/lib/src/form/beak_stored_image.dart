@@ -4,6 +4,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:obers_ui/obers_ui.dart';
 
 import '../di/beak_locator.dart';
+import '../localization/beak_localizations.dart';
 import 'beak_resolved_image.dart';
 
 /// Displays an image URL or resolves a persisted key through its upload driver.
@@ -88,7 +89,9 @@ class BeakStoredImage extends HookWidget {
             )
           : Center(
               child: result.connectionState == ConnectionState.waiting
-                  ? const OiLabel.caption('Loading image…')
+                  ? OiLabel.caption(
+                      BeakLocalizations.of(context).formLoadingImage,
+                    )
                   : const OiIcon.decorative(icon: OiIcons.image),
             ),
     );

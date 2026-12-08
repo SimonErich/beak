@@ -3,10 +3,11 @@ import 'package:flutter/widgets.dart';
 import 'package:obers_ui/obers_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
-import '../formatting/beak_formatting.dart';
-import '../formatting/beak_field_format.dart';
+import '../common/beak_color_theme.dart';
 import '../form/beak_form_session.dart';
-import '../table/column_cell_renderer.dart';
+import '../formatting/beak_field_format.dart';
+import '../formatting/beak_formatting.dart';
+import '../table/beak_cell_renderer.dart';
 import 'beak_action_presentation.dart';
 
 /// A typed display value whose dependencies also describe its eager loads.
@@ -582,16 +583,8 @@ class BeakRecordTemplateView extends StatelessWidget {
             : binding.iconFor!(reader);
         final formatting = BeakFormatting.of(context);
         Color? semanticColor() =>
-            switch (binding.tone?.call(reader) ?? binding.color) {
-              BeakColor.primary => context.colors.primary.base,
-              BeakColor.secondary => context.colors.accent.base,
-              BeakColor.success => context.colors.success.base,
-              BeakColor.warning => context.colors.warning.base,
-              BeakColor.error => context.colors.error.base,
-              BeakColor.info => context.colors.info.base,
-              BeakColor.muted => context.colors.textMuted,
-              null => secondary ? context.colors.textMuted : null,
-            };
+            (binding.tone?.call(reader) ?? binding.color)?.resolve(context) ??
+            (secondary ? context.colors.textMuted : null);
         String text() => _bindingText(binding, reader, row, formatting);
 
         final heading = identical(binding, template.title)
@@ -614,16 +607,8 @@ class BeakRecordTemplateView extends StatelessWidget {
         final badgeColor =
             binding.tone?.call(reader) ?? binding.color ?? BeakColor.muted;
         Widget badge(String label, Object item) {
-          final color = switch (binding.itemTone?.call(item, reader) ??
-              badgeColor) {
-            BeakColor.primary => OiBadgeColor.primary,
-            BeakColor.secondary => OiBadgeColor.accent,
-            BeakColor.success => OiBadgeColor.success,
-            BeakColor.warning => OiBadgeColor.warning,
-            BeakColor.error => OiBadgeColor.error,
-            BeakColor.info => OiBadgeColor.info,
-            BeakColor.muted => OiBadgeColor.neutral,
-          };
+          final color =
+              (binding.itemTone?.call(item, reader) ?? badgeColor).badge;
           final badge = binding.badgeToken
               ? OiBadge.token(label: label, color: color)
               : OiBadge.soft(

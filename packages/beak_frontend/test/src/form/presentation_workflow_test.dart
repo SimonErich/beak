@@ -1894,7 +1894,7 @@ void main() {
       await session.load();
       expect(session.error.value, isNull);
       expect(session.root.read(nested)?.single['quantity']?.raw, 4);
-      final options = await session.root.search(input, 'Coffee');
+      final options = (await session.root.search(input, 'Coffee')).valueOrThrow;
       expect(
         options.single.relations['stockLines']?.single['quantity']?.raw,
         4,

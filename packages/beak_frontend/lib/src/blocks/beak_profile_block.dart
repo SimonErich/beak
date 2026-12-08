@@ -11,11 +11,11 @@ part of 'beak_block.dart';
 /// BeakProfileBlock(
 ///   model: const UserModel(),
 ///   recordId: 'u-1',
-///   nameField: UserModel.name.column,
-///   roleField: UserModel.role.column,
-///   avatarField: UserModel.avatarUrl.column,
-///   emailField: UserModel.email.column,
-///   bioField: UserModel.bio.column,
+///   nameField: UserModel.name,
+///   roleField: UserModel.role,
+///   avatarField: UserModel.avatarUrl,
+///   emailField: UserModel.email,
+///   bioField: UserModel.bio,
 /// );
 /// ```
 final class BeakProfileBlock extends BeakBlock {
@@ -38,20 +38,20 @@ final class BeakProfileBlock extends BeakBlock {
   /// Primary key of the profile record.
   final Object recordId;
 
-  /// Column supplying the display name.
-  final BeakColumn nameField;
+  /// Field supplying the display name.
+  final BeakScalarField<Object> nameField;
 
-  /// Column supplying the email, when bound.
-  final BeakColumn? emailField;
+  /// Field supplying the email, when bound.
+  final BeakScalarField<Object>? emailField;
 
-  /// Column supplying the role/subtitle, when bound.
-  final BeakColumn? roleField;
+  /// Field supplying the role/subtitle, when bound.
+  final BeakScalarField<Object>? roleField;
 
-  /// Column supplying the avatar URL, when bound.
-  final BeakColumn? avatarField;
+  /// Field supplying the avatar URL, when bound.
+  final BeakScalarField<String>? avatarField;
 
-  /// Column supplying the bio, when bound.
-  final BeakColumn? bioField;
+  /// Field supplying the bio, when bound.
+  final BeakScalarField<Object>? bioField;
 
   /// Accessibility label for the page.
   final String label;

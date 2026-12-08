@@ -7,9 +7,9 @@ import 'package:obers_ui/obers_ui.dart';
 
 import '../data/beak_relation_loads.dart';
 import '../data/beak_resource_repository.dart';
-import '../data/beak_data_changes.dart';
 import '../localization/beak_localizations.dart';
 import '../overlays/beak_overlays.dart';
+import '../state/use_beak_read.dart';
 
 /// The embedded manager of a to-many relationship on one parent record:
 /// lists the related records by their display column and offers the
@@ -90,48 +90,36 @@ class BeakRelationManager extends HookWidget {
     final repository = useMemoized(() => BeakResourceRepository(dataSource), [
       dataSource,
     ]);
-    final related = useState<List<BeakRecord>>(initialRecords ?? const []);
-    final total = useState(initialRecords?.length ?? 0);
     final firstWindow = math.min(pageSize, BeakPagination.maxPerPage);
     final perPage = useState(firstWindow);
-    final reloadTick = useState(0);
-    final loadFailure = useState<BeakException?>(null);
-    final dataRevision = useBeakDataRevision(dataSource);
-
-    useEffect(() {
-      // Seeded by the parent: the first paint is already correct, so only a
-      // mutation (which bumps the tick) or a "load more" sends us back.
-      if (initialRecords != null &&
-          reloadTick.value == 0 &&
-          dataRevision == 0 &&
-          perPage.value == firstWindow) {
-        return null;
-      }
-      var cancelled = false;
-      Future<void> load() async {
-        final result = await _load(repository, perPage.value);
-        if (cancelled) return;
-        switch (result) {
-          case BeakOk(value: (final rows, final count)):
-            related.value = rows;
-            total.value = count;
-            loadFailure.value = null;
-          case BeakErr(:final error):
-            // Keep what was shown: an empty list would say "nothing is
-            // related" about a read that never happened.
-            loadFailure.value = error;
+    // Seeded by the parent: the first paint is already correct, so only a
+    // write, a retry or a "load more" sends the manager back to the source.
+    final seeded = useRef(initialRecords != null);
+    final read = useBeakRead<(List<BeakRecord>, int)>(
+      () async {
+        if (seeded.value) {
+          seeded.value = false;
+          final rows = initialRecords ?? const <BeakRecord>[];
+          return BeakOk((rows, rows.length));
         }
-      }
-
-      load();
-      return () => cancelled = true;
-    }, [repository, parentId, reloadTick.value, perPage.value, dataRevision]);
+        return _load(repository, perPage.value);
+      },
+      initial: (
+        initialRecords ?? const <BeakRecord>[],
+        initialRecords?.length ?? 0,
+      ),
+      keys: [repository, parentId, perPage.value],
+      source: dataSource,
+    );
+    final (related, total) = read.data;
 
     if (relationship.cardinality != BeakRelationCardinality.many) {
       return OiLabel.caption(strings.unavailable);
     }
 
-    void reload() => reloadTick.value += 1;
+    void reload() {
+      if (context.mounted) read.retry();
+    }
 
     Future<void> mutate(Future<BeakResult<void>> Function() run) async {
       final result = await run();
@@ -151,7 +139,7 @@ class BeakRelationManager extends HookWidget {
           breakpoint: context.breakpoint,
           children: [
             Expanded(child: OiLabel.smallStrong(relationship.label)),
-            if (total.value > 0) OiBadge.soft(label: '${total.value}'),
+            if (total > 0) OiBadge.soft(label: '$total'),
             if (onCreateRequested != null)
               OiButton.secondary(
                 label: strings.create,
@@ -170,7 +158,7 @@ class BeakRelationManager extends HookWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final record in related.value)
+                for (final record in related)
                   OiRow(
                     breakpoint: context.breakpoint,
                     children: [
@@ -216,7 +204,7 @@ class BeakRelationManager extends HookWidget {
                       },
                     ],
                   ),
-                if (loadFailure.value case final BeakException failure)
+                if (read.failure case final BeakException failure)
                   Row(
                     children: [
                       Expanded(
@@ -225,16 +213,14 @@ class BeakRelationManager extends HookWidget {
                       OiButton.ghost(label: strings.retry, onTap: reload),
                     ],
                   )
-                else if (related.value.isEmpty)
+                else if (related.isEmpty)
                   OiLabel.caption(strings.noRelatedRecords(relationship.label)),
                 // Only when there is more: a button that loads nothing is
                 // worse than no button.
-                if (related.value.length < total.value)
+                if (related.length < total)
                   if (perPage.value < BeakPagination.maxPerPage)
                     OiButton.ghost(
-                      label: strings.loadMore(
-                        total.value - related.value.length,
-                      ),
+                      label: strings.loadMore(total - related.length),
                       onTap: () => perPage.value = math.min(
                         perPage.value + firstWindow,
                         BeakPagination.maxPerPage,
@@ -242,7 +228,7 @@ class BeakRelationManager extends HookWidget {
                     )
                   else
                     OiLabel.caption(
-                      strings.showingFirst(related.value.length, total.value),
+                      strings.showingFirst(related.length, total),
                     ),
               ],
             ),

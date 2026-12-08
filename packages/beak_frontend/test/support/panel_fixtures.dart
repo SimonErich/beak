@@ -412,6 +412,13 @@ const List<BeakModel> fixtureModels = [
   LabelModel(),
 ];
 
+/// A typed field over [column] of the fixture table [table], for blocks a test
+/// binds to a table it seeds without declaring a model.
+BeakScalarField<T> adHocField<T extends Object>(
+  String table,
+  BeakColumn column,
+) => BeakScalarField<T>(model: _AdHocModel(table, null), column: column);
+
 /// A model stood up for a table a test seeds without declaring one.
 ///
 /// Columns are inferred from the seeded row, which is all an

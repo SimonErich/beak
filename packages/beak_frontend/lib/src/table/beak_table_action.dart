@@ -1,5 +1,6 @@
-import 'package:flutter/widgets.dart';
 import 'package:beak_core/beak_core.dart';
+import 'package:flutter/widgets.dart';
+
 import '../presentation/beak_action_presentation.dart';
 import '../presentation/beak_record_template.dart';
 
@@ -22,7 +23,7 @@ import '../presentation/beak_record_template.dart';
 ///   destructive: true,
 ///   onRun: (recordIds) async {
 ///     for (final id in recordIds) {
-///       await dataSource.delete('products', id);
+///       await dataSource.delete(const ProductModel().table, id);
 ///     }
 ///   },
 /// )

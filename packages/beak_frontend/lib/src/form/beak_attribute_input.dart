@@ -4,6 +4,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:obers_ui/obers_ui.dart';
 
 import '../formatting/beak_formatting.dart';
+import '../localization/beak_localizations.dart';
 import 'beak_input_presentation.dart';
 
 /// Model-driven editor for configurable attributes stored as canonical strings.
@@ -52,6 +53,7 @@ class BeakAttributeInput extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final formatting = BeakFormatting.of(context);
+    final strings = BeakLocalizations.of(context);
     String display(String? raw) => type == BeakAttributeType.number
         ? (raw ?? '').replaceAll('.', formatting.decimalSeparator)
         : raw ?? '';
@@ -79,9 +81,9 @@ class BeakAttributeInput extends HookWidget {
           OiRadio<String>(
             value: value,
             enabled: enabled,
-            options: const [
-              OiRadioOption(value: 'true', label: 'Yes'),
-              OiRadioOption(value: 'false', label: 'No'),
+            options: [
+              OiRadioOption(value: 'true', label: strings.yes),
+              OiRadioOption(value: 'false', label: strings.no),
             ],
             onChanged: change,
           ),
@@ -124,7 +126,7 @@ class BeakAttributeInput extends HookWidget {
         }
         final number = formatting.parseNumber(text);
         if (number == null || !number.isFinite) {
-          onError('Enter a valid number.');
+          onError(strings.formEnterValidNumber);
           return;
         }
         change(number.toString());

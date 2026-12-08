@@ -12,137 +12,79 @@ const BeakPagination _modulePage = BeakPagination(
   perPage: BeakPagination.maxPerPage,
 );
 
+/// One page of module rows and the size of the whole result.
+typedef _Rows = ({List<BeakRecord> records, int total});
+
 /// The rows a module view drew and how many its query matched in all.
 final class _ModuleRows {
-  /// The rows of one fetched page and the size of the whole result.
-  ///
-  /// [failure] and [retry] describe a read that failed: the rows are then the
-  /// last ones that were read, and [retry] reads again.
-  const _ModuleRows(this.records, this.total, {this.failure, this.retry});
+  /// Wraps one build's [read] of a module query.
+  const _ModuleRows(this._read);
 
-  /// Nothing fetched yet.
-  const _ModuleRows.empty()
-    : records = const [],
-      total = 0,
-      failure = null,
-      retry = null;
+  final BeakRead<_Rows> _read;
 
-  /// The fetched rows, in query order.
-  final List<BeakRecord> records;
+  /// The fetched rows, in query order; the last ones read while a read fails.
+  List<BeakRecord> get records => _read.data.records;
 
   /// How many rows the query matched across all pages.
-  final int total;
+  int get total => _read.data.total;
 
   /// Why the last read failed, or null when it did not.
-  final BeakException? failure;
+  BeakException? get failure => _read.failure;
 
   /// Reads again after a failure.
-  final VoidCallback? retry;
+  VoidCallback get retry => _read.retry;
 
   /// Whether the query matched more rows than were fetched.
   bool get truncated => total > records.length;
+
+  /// Draws [records] of [total] as read, mirroring a confirmed write before
+  /// the refetch lands.
+  void replace(List<BeakRecord> records, int total) =>
+      _read.replace((records: records, total: total));
 }
 
 /// Runs [spec] against [dataSource], and again whenever a write to its table
 /// is confirmed or [_ModuleRows.retry] is called.
-///
-/// The notifier is writable so a view can mirror a confirmed write into what it
-/// draws before the refetch lands.
-ValueNotifier<_ModuleRows> _useModuleRows(
-  BeakDataSource dataSource,
-  BeakQuerySpec spec,
-) {
-  final rows = useState(const _ModuleRows.empty());
-  final attempt = useState(0);
-  final revision = useBeakDataRevision(dataSource, table: spec.table);
-  useEffect(() {
-    var cancelled = false;
-    Future<void> load() async {
-      final result = await BeakResourceRepository(dataSource).query(spec);
-      if (cancelled) {
-        return;
-      }
-      rows.value = switch (result) {
-        BeakOk(:final value) => _ModuleRows(value.items, value.total),
-        // What was read before stays: an empty board would say "nothing is
-        // here" about a read that never happened.
-        BeakErr(:final error) => _ModuleRows(
-          rows.value.records,
-          rows.value.total,
-          failure: error,
-          retry: () => attempt.value++,
-        ),
-      };
-    }
-
-    load();
-    return () => cancelled = true;
-  }, [dataSource, jsonEncode(spec.toJson()), revision, attempt.value]);
-  return rows;
-}
-
-/// What a block that reads for itself has: its mapped [data], the [failure] of
-/// the last read (the previous [data] stays while it is shown), and a [retry].
-final class _BlockRead<T> {
-  /// Captures one moment of a block's read.
-  const _BlockRead(this.data, this.failure, this.retry);
-
-  /// What the block draws from the last successful read.
-  final T data;
-
-  /// Why the last read failed, or null when it did not.
-  final BeakException? failure;
-
-  /// Reads again.
-  final VoidCallback retry;
-}
+_ModuleRows _useModuleRows(BeakDataSource dataSource, BeakQuerySpec spec) =>
+    _ModuleRows(
+      useBeakRead(
+        () async => (await BeakResourceRepository(
+          dataSource,
+        ).query(spec)).map((page) => (records: page.items, total: page.total)),
+        initial: (records: const [], total: 0),
+        keys: [dataSource, spec],
+        source: dataSource,
+        table: spec.table,
+      ),
+    );
 
 /// Runs [spec] through [dataSource] and maps each answer with [map], again
 /// whenever a write to its table is confirmed, the [spec] changes by value or
-/// [_BlockRead.retry] is called.
+/// [BeakRead.retry] is called.
 ///
 /// A screen that builds its block tree inside `build` hands the view a new
 /// block object on every rebuild; only a different query reads again.
 ///
 /// [initial] is what the block draws until the first answer arrives. A failed
 /// read keeps the previous data and reports itself through
-/// [_BlockRead.failure], which [_withReadFailure] draws.
-_BlockRead<T> _useBlockRead<T>(
+/// [BeakRead.failure], which [_withReadFailure] draws.
+BeakRead<T> _useBlockRead<T>(
   BeakDataSource dataSource,
   BeakQuerySpec spec, {
   required T initial,
   required T Function(BeakPage<BeakRecord> page) map,
-}) {
-  final data = useState(initial);
-  final failure = useState<BeakException?>(null);
-  final attempt = useState(0);
-  final revision = useBeakDataRevision(dataSource, table: spec.table);
-  useEffect(() {
-    var cancelled = false;
-    Future<void> load() async {
-      final result = await BeakResourceRepository(dataSource).query(spec);
-      if (cancelled) {
-        return;
-      }
-      switch (result) {
-        case BeakOk(:final value):
-          data.value = map(value);
-          failure.value = null;
-        case BeakErr(:final error):
-          failure.value = error;
-      }
-    }
-
-    load();
-    return () => cancelled = true;
-  }, [dataSource, jsonEncode(spec.toJson()), revision, attempt.value]);
-  return _BlockRead(data.value, failure.value, () => attempt.value++);
-}
+}) => useBeakRead(
+  () async => (await BeakResourceRepository(dataSource).query(spec)).map(map),
+  initial: initial,
+  keys: [dataSource, spec],
+  source: dataSource,
+  table: spec.table,
+);
 
 /// [view] with the failure of [read] above it and a Retry, or [view] alone.
 Widget _withReadFailure(
   BuildContext context,
-  _BlockRead<Object?> read,
+  BeakRead<Object?> read,
   Widget view,
 ) => _withFailure(context, read.failure, read.retry, view);
 
@@ -264,21 +206,3 @@ double? _readDouble(BeakRecord record, BeakColumn? column) {
     _ => null,
   };
 }
-
-/// Resolves a semantic [BeakColor] to a concrete theme color, or `null` when
-/// [color] is unset.
-// --8<-- [start:resolveBeakColor]
-Color? _resolveBeakColor(BuildContext context, BeakColor? color) {
-  final colors = context.colors;
-  return switch (color) {
-    null => null,
-    BeakColor.primary => colors.primary.base,
-    BeakColor.secondary => colors.accent.base,
-    BeakColor.success => colors.success.base,
-    BeakColor.warning => colors.warning.base,
-    BeakColor.error => colors.error.base,
-    BeakColor.info => colors.info.base,
-    BeakColor.muted => colors.textMuted,
-  };
-}
-// --8<-- [end:resolveBeakColor]

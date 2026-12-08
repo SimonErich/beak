@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:beak_core/beak_core.dart';
+import 'package:beak_frontend/src/data/beak_data_changes.dart';
 import 'package:beak_frontend/src/data/http_beak_data_source.dart';
 import 'package:beak_frontend/src/data/model_beak_data_source.dart';
-import 'package:beak_frontend/src/data/beak_data_changes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -293,7 +293,7 @@ void main() {
       expect(changes.single.tables, {'notes'});
       source.outcome = BeakWriteOutcome.unapplied;
       source.failure = BeakSaveError(
-        code: 'validation',
+        code: BeakErrorCode.validation,
         message: 'Locked invoice',
       );
       changes.clear();
@@ -366,7 +366,10 @@ void main() {
     () async {
       final source = _CommitSource()
         ..outcome = BeakWriteOutcome.unapplied
-        ..failure = BeakSaveError(code: 'authorization', message: 'Read only');
+        ..failure = BeakSaveError(
+          code: BeakErrorCode.authorization,
+          message: 'Read only',
+        );
       final router = ModelBeakDataSource(
         registry: BeakModelRegistry()..register(_Model('notes', source)),
       );

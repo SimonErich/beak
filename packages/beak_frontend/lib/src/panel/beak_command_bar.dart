@@ -1,25 +1,23 @@
 import 'dart:async';
 
 import 'package:beak_core/beak_core.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:obers_ui/obers_ui.dart';
 
-import '../di/beak_locator.dart';
-import '../data/beak_resource_repository.dart';
 import '../data/beak_data_changes.dart';
-import 'beak_routes.dart';
+import '../di/beak_locator.dart';
 import '../localization/beak_localizations.dart';
+import 'beak_global_search.dart';
 import 'beak_panel_access.dart';
 import 'beak_panel_config.dart';
 
-/// Opens the panel command bar — a fuzzy-searchable palette (Ctrl/⌘-K) that
-/// jumps to any resource or custom page. Commands are derived from the panel
-/// config, so every navigable destination is reachable in two keystrokes with
-/// no per-app wiring.
-// --8<-- [start:openBeakCommandBar]
+/// Prefix of a navigation command's id; the rest is the route it opens.
+const String _navigationIdPrefix = 'nav:';
+
+/// The open command bar's overlay entry, if any.
 OverlayEntry? _commandBarOverlay;
 
 /// Closes the command bar if it is open.
@@ -42,7 +40,25 @@ String beakSearchLabel(BuildContext context, BeakPanelConfig config) =>
 List<String> beakSearchShortcut(BeakPanelConfig config) =>
     config.navigation?.searchShortcut ?? const ['meta', 'K'];
 
-/// Opens the command palette over the panel's root overlay.
+/// The accessible name of a search control without a visible hint: the
+/// localized "Search" followed by the panel's shortcut, as in "Search (Cmd+K)".
+String beakSearchHint(BuildContext context, BeakPanelConfig config) {
+  final keys = [
+    for (final key in beakSearchShortcut(config))
+      switch (key.toLowerCase()) {
+        'meta' => 'Cmd',
+        'ctrl' => 'Ctrl',
+        _ => key,
+      },
+  ];
+  return '${BeakLocalizations.of(context).search} (${keys.join('+')})';
+}
+
+// --8<-- [start:openBeakCommandBar]
+/// Opens the panel command bar over the panel's root overlay: a
+/// fuzzy-searchable palette (Ctrl/⌘-K) that jumps to any resource or custom
+/// page. Commands are derived from the panel config, so every navigable
+/// destination is reachable in two keystrokes with no per-app wiring.
 ///
 /// Closes a palette that is already open.
 void openBeakCommandBar(BuildContext context, BeakPanelConfig config) {
@@ -82,7 +98,7 @@ List<OiCommand> beakNavigationCommands(
     for (final resource in config.navigationResources)
       if (resource.isVisibleTo(access))
         OiCommand(
-          id: 'nav:${resource.route}',
+          id: '$_navigationIdPrefix${resource.route}',
           label: resource.effectiveNavigationTitle,
           icon: resource.icon.icon,
           category: resource.navigationGroup ?? localizations.resources,
@@ -92,7 +108,7 @@ List<OiCommand> beakNavigationCommands(
     for (final page in config.pages)
       if (page.showInNav && page.isAccessibleTo(access))
         OiCommand(
-          id: 'nav:${page.path}',
+          id: '$_navigationIdPrefix${page.path}',
           label: page.effectiveNavigationTitle,
           icon: page.icon.icon,
           category: page.navigationGroup ?? localizations.pages,
@@ -103,199 +119,6 @@ List<OiCommand> beakNavigationCommands(
 }
 
 // --8<-- [end:beakNavigationCommands]
-
-/// Successful matches and independently retryable resource failures.
-final class BeakResourceSearchResult {
-  /// Collects one search across every visible resource.
-  const BeakResourceSearchResult({
-    this.items = const [],
-    this.errors = const {},
-  });
-
-  /// Navigable record matches. Failures never masquerade as records.
-  final List<OiSearchResult> items;
-
-  /// Safe resource-label to error mapping; successful resources remain visible.
-  final Map<String, BeakException> errors;
-}
-
-/// Searches visible resources using generated or explicitly configured paths.
-///
-/// Text uses substring matching. Numbers and booleans use typed equality;
-/// enum names/labels and ISO calendar dates also produce typed predicates.
-/// Paths through collections are evaluated by the provider as relation filters.
-Future<BeakResourceSearchResult> beakSearchResourcePage(
-  BeakPanelConfig config,
-  BeakDataSource dataSource,
-  String term, {
-  required BeakPanelAccess access,
-}) async {
-  final trimmed = term.trim();
-  if (trimmed.isEmpty) return const BeakResourceSearchResult();
-  final results = await Future.wait([
-    for (final resource in config.navigationResources)
-      if (resource.isVisibleTo(access))
-        () async {
-          final fields = resource.globalSearchSources.isEmpty
-              ? [
-                  for (final column in resource.model.columns)
-                    if (column.searchable) (column, column.key),
-                ]
-              : [
-                  for (final field
-                      in resource.globalSearchSources
-                          .whereType<BeakScalarField<Object>>())
-                    (field.column, field.qualifiedKey),
-                ];
-          if (fields.isEmpty) return const BeakResourceSearchResult();
-          final predicates = <BeakFilter>[];
-          for (final (column, key) in fields) {
-            if (column.semantic.kind == BeakSemanticKind.password) {
-              return BeakResourceSearchResult(
-                errors: {
-                  resource.effectiveLabel: BeakConfigurationException(
-                    'Password column "$key" cannot be searched.',
-                  ),
-                },
-              );
-            }
-            if (column.semantic.hasCodec && column is! BeakJsonColumn) {
-              final Object? parsed = switch (column.semantic.kind) {
-                BeakSemanticKind.exactDecimal || BeakSemanticKind.money =>
-                  BeakDecimal.tryParse(trimmed, scale: column.semantic.scale),
-                BeakSemanticKind.calendarDate => BeakDate.tryParse(trimmed),
-                BeakSemanticKind.time => BeakTime.tryParse(trimmed),
-                BeakSemanticKind.duration => int.tryParse(trimmed),
-                _ => null,
-              };
-              if (parsed != null) {
-                predicates.add(
-                  BeakFieldFilter.forKey(
-                    key,
-                    BeakOperator.eq,
-                    column.semantic.encode(parsed),
-                  ),
-                );
-              }
-              continue;
-            }
-            BeakFieldFilter predicate(BeakOperator op, Object? value) =>
-                BeakFieldFilter.forKey(key, op, BeakValue.of(value));
-            switch (column) {
-              case BeakStringColumn() ||
-                  BeakTextColumn() ||
-                  BeakRichTextColumn():
-                predicates.add(predicate(BeakOperator.contains, trimmed));
-              case BeakIntColumn():
-                if (int.tryParse(trimmed) case final int value) {
-                  predicates.add(predicate(BeakOperator.eq, value));
-                }
-              case BeakDecimalColumn():
-                if (double.tryParse(trimmed) case final double value
-                    when value.isFinite) {
-                  predicates.add(predicate(BeakOperator.eq, value));
-                }
-              case BeakBoolColumn():
-                final value = switch (trimmed.toLowerCase()) {
-                  'true' || 'yes' || 'ja' => true,
-                  'false' || 'no' || 'nein' => false,
-                  _ => null,
-                };
-                if (value != null) {
-                  predicates.add(predicate(BeakOperator.eq, value));
-                }
-              case BeakEnumColumn<Enum>():
-                for (final value in column.values) {
-                  if (value.name.toLowerCase().contains(
-                        trimmed.toLowerCase(),
-                      ) ||
-                      column
-                          .labelFor(value)
-                          .toLowerCase()
-                          .contains(trimmed.toLowerCase())) {
-                    predicates.add(predicate(BeakOperator.eq, value.name));
-                  }
-                }
-              case BeakDateTimeColumn():
-                final date = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(trimmed)
-                    ? DateTime.tryParse(trimmed)
-                    : null;
-                if (date != null) {
-                  predicates.add(
-                    BeakAndFilter([
-                      predicate(BeakOperator.gte, date),
-                      predicate(
-                        BeakOperator.lt,
-                        DateTime(date.year, date.month, date.day + 1),
-                      ),
-                    ]),
-                  );
-                }
-              default:
-                break;
-            }
-          }
-          if (predicates.isEmpty) return const BeakResourceSearchResult();
-          final onlyText = fields.every(
-            (field) =>
-                !field.$1.semantic.hasCodec &&
-                (field.$1 is BeakStringColumn ||
-                    field.$1 is BeakTextColumn ||
-                    field.$1 is BeakRichTextColumn),
-          );
-          final result = await BeakResourceRepository(dataSource).query(
-            BeakQuerySpec(
-              table: resource.model.table,
-              search: onlyText
-                  ? BeakSearch(trimmed, [for (final field in fields) field.$2])
-                  : null,
-              filter: onlyText ? null : BeakOrFilter(predicates),
-              pagination: const BeakPagination(perPage: 5),
-            ),
-          );
-          if (result case BeakErr(:final error)) {
-            return BeakResourceSearchResult(
-              errors: {resource.effectiveLabel: error},
-            );
-          }
-          final records = switch (result) {
-            BeakOk(:final value) => value.items,
-            BeakErr() => const <BeakRecord>[],
-          };
-          return BeakResourceSearchResult(
-            items: [
-              for (final record in records)
-                if (resource.model.primaryKeyOf(record) case final Object id)
-                  OiSearchResult(
-                    id: BeakRoutes.show(resource.model.table, id),
-                    title:
-                        record[resource.model.displayColumnKey]?.raw
-                            ?.toString() ??
-                        id.toString(),
-                    subtitle: resource.effectiveLabel,
-                  ),
-            ],
-          );
-        }(),
-  ]);
-  return BeakResourceSearchResult(
-    items: [for (final group in results) ...group.items],
-    errors: {for (final group in results) ...group.errors},
-  );
-}
-
-/// Record-only convenience search; use [beakSearchResourcePage] to show errors.
-Future<List<OiSearchResult>> beakSearchResources(
-  BeakPanelConfig config,
-  BeakDataSource dataSource,
-  String term, {
-  required BeakPanelAccess access,
-}) async => (await beakSearchResourcePage(
-  config,
-  dataSource,
-  term,
-  access: access,
-)).items;
 
 final class _PaletteEntry {
   const _PaletteEntry({
@@ -360,26 +183,38 @@ final class BeakSearchPalette extends HookWidget {
     final selected = useState(0);
     final response = useState(const BeakResourceSearchResult());
     final loading = useState(false);
-    useEffect(() {
-      var active = true;
-      final timer = Timer(const Duration(milliseconds: 200), () async {
-        if (!active) return;
-        loading.value = term.value.trim().isNotEmpty;
-        final result = await beakSearchResourcePage(
-          config,
-          source,
-          term.value,
-          access: access,
-        );
-        if (!active) return;
-        response.value = result;
-        loading.value = false;
-      });
-      return () {
-        active = false;
-        timer.cancel();
-      };
-    }, [source, config, access.principal, term.value, revision, retry.value]);
+    useEffect(
+      () {
+        var active = true;
+        final timer = Timer(const Duration(milliseconds: 200), () async {
+          if (!active) return;
+          loading.value = term.value.trim().isNotEmpty;
+          final result = await beakSearchResourcePage(
+            config,
+            source,
+            term.value,
+            access: access,
+            strings: strings,
+          );
+          if (!active) return;
+          response.value = result;
+          loading.value = false;
+        });
+        return () {
+          active = false;
+          timer.cancel();
+        };
+      },
+      [
+        source,
+        config,
+        access.principal,
+        strings.locale,
+        term.value,
+        revision,
+        retry.value,
+      ],
+    );
 
     final resourceIcons = {
       for (final resource in config.navigationResources)
@@ -400,7 +235,7 @@ final class BeakSearchPalette extends HookWidget {
             (command.category?.toLowerCase().contains(query) ?? false) ||
             command.keywords.any((word) => word.toLowerCase().contains(query)))
           _PaletteEntry(
-            id: command.id.substring(4),
+            id: command.id.substring(_navigationIdPrefix.length),
             title: command.label,
             category: command.category ?? strings.navigate,
             icon: command.icon,

@@ -16,7 +16,7 @@ class _BeakKanbanBlockView extends HookWidget {
         table: block.model.table,
         filter: block.filter,
         sorts: [
-          if (block.sortField case final BeakColumn column)
+          if (block.sortField?.column case final BeakColumn column)
             BeakSort(column.key, descending: block.sortDescending),
         ],
         pagination: _modulePage,
@@ -29,9 +29,9 @@ class _BeakKanbanBlockView extends HookWidget {
         OiKanbanColumn<BeakRecord>(
           key: value.name,
           title: groupField.labelFor(value),
-          color: _resolveBeakColor(context, groupField.badgeColorFor(value)),
+          color: groupField.badgeColorFor(value)?.resolve(context),
           items: [
-            for (final record in rows.value.records)
+            for (final record in rows.records)
               if (_readString(record, groupField) == value.name) record,
           ],
         ),
@@ -39,7 +39,7 @@ class _BeakKanbanBlockView extends HookWidget {
 
     return _withTruncationNote(
       context,
-      rows.value,
+      rows,
       OiKanban<BeakRecord>(
         label: block.label,
         columns: columns,
@@ -65,8 +65,8 @@ class _BeakKanbanBlockView extends HookWidget {
             case BeakOk():
               // Mirror the confirmed write into the rendered records so the
               // card stays in its new column until the refetch lands.
-              rows.value = _ModuleRows([
-                for (final row in rows.value.records)
+              rows.replace([
+                for (final row in rows.records)
                   if (identical(row, record))
                     BeakRecord(
                       values: {
@@ -77,7 +77,7 @@ class _BeakKanbanBlockView extends HookWidget {
                     )
                   else
                     row,
-              ], rows.value.total);
+              ], rows.total);
               block.onCardMove?.call(record);
             case BeakErr(:final error):
               // A refused move leaves the card where it was.
@@ -89,8 +89,8 @@ class _BeakKanbanBlockView extends HookWidget {
   }
 
   Widget _card(BuildContext context, BeakRecord record) {
-    final String title = _readString(record, block.titleField) ?? '';
-    final String? subtitle = _readString(record, block.subtitleField);
+    final String title = _readString(record, block.titleField.column) ?? '';
+    final String? subtitle = _readString(record, block.subtitleField?.column);
     if (subtitle == null) {
       return OiLabel.bodyStrong(title);
     }

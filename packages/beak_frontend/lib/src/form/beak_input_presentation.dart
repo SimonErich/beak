@@ -1,6 +1,7 @@
 import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../localization/beak_localizations.dart';
 import 'beak_form_layout.dart';
 import 'beak_form_session.dart';
 
@@ -234,9 +235,10 @@ extension BeakRangeInputs<T extends Object> on BeakScalarField<T> {
     children: [
       BeakRow(
         children: [
-          input(label: 'From'),
-          end.input(
-            label: 'To',
+          _labelledInput(this, (strings) => strings.formRangeFrom),
+          _labelledInput(
+            end,
+            (strings) => strings.formRangeTo,
             validators: [
               (value, state) =>
                   (inclusive
@@ -249,6 +251,23 @@ extension BeakRangeInputs<T extends Object> on BeakScalarField<T> {
         ],
       ),
     ],
+  );
+}
+
+/// [field]'s ordinary input, labelled in the language of the form's session.
+BeakInput<T> _labelledInput<T extends Object>(
+  BeakScalarField<T> field,
+  String Function(BeakLocalizations strings) label, {
+  List<BeakFieldValidator<T>> validators = const [],
+}) {
+  final plain = field.input(validators: validators);
+  return BeakInput<T>(
+    field: field,
+    labelBuilder: (state) => label(state.draft.session.strings()),
+    validators: plain.validators,
+    currency: plain.currency,
+    currencyScale: plain.currencyScale,
+    minorUnits: plain.minorUnits,
   );
 }
 

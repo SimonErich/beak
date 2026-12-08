@@ -70,6 +70,86 @@ void main() {
     expect(find.text('Continue'), findsNothing);
   });
 
+  testWidgets('the review dialog names each change in German', (tester) async {
+    await pumpGerman(tester, editForm(seeded()));
+    await tester.enterText(find.byType(EditableText).first, 'Zwei');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Änderungen prüfen'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining(': Geändert'), findsOneWidget);
+    expect(find.textContaining(': update'), findsNothing);
+  });
+
+  testWidgets('the form inspector is German', (tester) async {
+    await pumpGerman(
+      tester,
+      BeakConfiguredForm(
+        model: const NoteModel(),
+        dataSource: seeded(),
+        recordId: 'n1',
+        showInspector: true,
+        layout: BeakFormLayout(children: [_title.inputText()]),
+      ),
+    );
+    await tester.tap(find.text('Formular untersuchen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Formularinspektor'), findsWidgets);
+    expect(
+      find.textContaining('Sichtbar · Bearbeitbar · Gespeicherter Stand'),
+      findsOneWidget,
+    );
+    expect(find.text('Form inspector'), findsNothing);
+  });
+
+  testWidgets('the command menu is named in German', (tester) async {
+    await pumpGerman(
+      tester,
+      BeakConfiguredForm(
+        model: const _Ticket(),
+        dataSource: FakeDataSource(
+          models: const [_Ticket()],
+          records: {
+            'tickets': {
+              't1': BeakRecord.fromRow(const {'id': 't1', 'title': 'Eins'}),
+            },
+          },
+        ),
+        recordId: 't1',
+        mode: BeakFormMode.read,
+        compactActions: true,
+        layout: BeakFormLayout(children: [_ticketTitle.inputText()]),
+      ),
+    );
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is OiButton && widget.semanticLabel == 'Weitere Aktionen',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a record that cannot load offers a German retry', (
+    tester,
+  ) async {
+    await pumpGerman(
+      tester,
+      BeakConfiguredForm(
+        model: const NoteModel(),
+        dataSource: seeded(),
+        recordId: 'missing',
+        layout: BeakFormLayout(children: [_title.inputText()]),
+      ),
+    );
+
+    expect(find.text('Erneut versuchen'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+  });
+
   testWidgets('a wizard names its steps and buttons in German', (tester) async {
     await pumpGerman(
       tester,
@@ -87,6 +167,7 @@ void main() {
     );
     expect(find.text('Weiter'), findsOneWidget);
     expect(find.text('Next'), findsNothing);
+    expect(find.text('Schritt 1 von 2: Eins'), findsOneWidget);
 
     await tester.tap(find.text('Weiter'));
     await tester.pumpAndSettle();
@@ -148,3 +229,31 @@ void main() {
 }
 
 String _info(BeakFormReader state) => 'Info';
+
+const _ticketTitle = BeakScalarField<String>(
+  model: _Ticket(),
+  column: _Ticket.title,
+);
+
+final class _Ticket extends BeakModel {
+  const _Ticket();
+
+  static const title = BeakStringColumn(key: 'title', label: 'Titel');
+
+  @override
+  String get table => 'tickets';
+
+  @override
+  String get displayColumnKey => 'title';
+
+  @override
+  List<BeakColumn> get columns => const [
+    BeakStringColumn(key: 'id', label: 'ID'),
+    title,
+  ];
+
+  @override
+  BeakModelBehavior get behavior => const BeakModelBehavior(
+    actions: [BeakModelAction(name: 'archive', label: 'Archivieren')],
+  );
+}

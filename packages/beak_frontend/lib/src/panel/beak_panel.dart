@@ -1,29 +1,29 @@
 import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:go_router/go_router.dart';
 import 'package:get_it/get_it.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:obers_ui/obers_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
-import '../di/beak_locator.dart';
-import '../data/beak_data_changes.dart';
-import '../data/model_beak_data_source.dart';
 import '../auth/beak_auth_gate.dart';
 import '../auth/beak_session_store.dart';
-import '../localization/beak_localizations.dart';
+import '../data/beak_data_changes.dart';
+import '../data/model_beak_data_source.dart';
+import '../di/beak_locator.dart';
 import '../formatting/beak_formatting.dart';
-import 'beak_panel_access.dart';
-import 'beak_panel_config.dart';
-import 'beak_router.dart';
-import 'beak_theme_controller.dart';
+import '../localization/beak_localizations.dart';
 import 'beak_auth_config.dart';
 import 'beak_destination.dart';
 import 'beak_maintenance_config.dart';
-import 'beak_screen.dart';
 import 'beak_navigation.dart';
+import 'beak_panel_access.dart';
+import 'beak_panel_config.dart';
+import 'beak_router.dart';
+import 'beak_screen.dart';
 import 'beak_theme.dart';
+import 'beak_theme_controller.dart';
 
 /// The Beak admin panel: give it resources (or a full [BeakPanelConfig]) and
 /// it stands up the whole app — obers_ui theming, a go_router over every
@@ -253,9 +253,7 @@ class BeakPanel extends HookWidget {
       () => () {
         router.dispose();
         routing.authRefresh?.dispose();
-        if (routing.container.isRegistered<BeakClient>()) {
-          routing.container<BeakClient>().close();
-        }
+        routing.container.maybeGet<BeakClient>()?.close();
         routing.container<BeakThemeController>().dispose();
         routing.container.reset();
       },

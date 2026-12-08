@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:beak_core/beak_core.dart';
@@ -13,46 +12,48 @@ import 'package:signals/signals_flutter.dart';
 import '../attention/beak_attention_body.dart';
 import '../attention/beak_attention_list.dart';
 import '../attention/beak_attention_loader.dart';
-import '../presentation/beak_divided_column.dart';
-import '../data/beak_resource_repository.dart';
+import '../common/beak_color_theme.dart';
 import '../data/beak_data_changes.dart';
-import '../query/beak_query_scope.dart';
+import '../data/beak_resource_repository.dart';
+import '../detail/beak_record_scope.dart';
+import '../detail/beak_relation_manager.dart';
+import '../di/beak_locator.dart';
+import '../formatting/beak_formatting.dart';
 import '../localization/beak_localizations.dart';
 import '../overlays/beak_overlays.dart';
 import '../panel/beak_panel_access.dart';
 import '../panel/beak_routes.dart';
-import '../detail/beak_record_scope.dart';
-import '../detail/relation_manager.dart';
-import '../di/beak_locator.dart';
-import '../formatting/beak_formatting.dart';
+import '../presentation/beak_divided_column.dart';
+import '../query/beak_query_scope.dart';
+import '../state/use_beak_read.dart';
+import '../table/beak_cell_renderer.dart';
 import '../table/beak_data_table.dart';
-import '../table/column_cell_renderer.dart';
 import 'beak_block.dart';
 import 'beak_chart_data.dart';
 import 'beak_chart_family.dart';
 
 part 'views/beak_attention_block_view.dart';
-part 'views/beak_calendar_block_view.dart';
 part 'views/beak_bubble_chart_block_view.dart';
+part 'views/beak_calendar_block_view.dart';
 part 'views/beak_candlestick_chart_block_view.dart';
+part 'views/beak_carousel_block_view.dart';
 part 'views/beak_chart_block_view.dart';
-part 'views/beak_heatmap_chart_block_view.dart';
 part 'views/beak_chat_block_view.dart';
 part 'views/beak_faq_block_view.dart';
 part 'views/beak_file_manager_block_view.dart';
 part 'views/beak_gallery_block_view.dart';
+part 'views/beak_heatmap_chart_block_view.dart';
 part 'views/beak_inbox_block_view.dart';
 part 'views/beak_invoice_block_view.dart';
 part 'views/beak_kanban_block_view.dart';
+part 'views/beak_map_block_view.dart';
 part 'views/beak_metric_block_view.dart';
+part 'views/beak_pricing_block_view.dart';
+part 'views/beak_profile_block_view.dart';
+part 'views/beak_radial_slider_block_view.dart';
+part 'views/beak_record_readers.dart';
 part 'views/beak_summary_block_view.dart';
 part 'views/beak_summary_lists.dart';
-part 'views/beak_pricing_block_view.dart';
-part 'views/beak_carousel_block_view.dart';
-part 'views/beak_map_block_view.dart';
-part 'views/beak_radial_slider_block_view.dart';
-part 'views/beak_profile_block_view.dart';
-part 'views/beak_record_readers.dart';
 part 'views/beak_table_block_view.dart';
 part 'views/beak_tile_map_block_view.dart';
 part 'views/beak_timeline_block_view.dart';
@@ -437,17 +438,7 @@ class BeakBlockHost extends StatelessWidget {
   };
 
   Widget _badge(BeakBadgeBlock block) =>
-      OiBadge.soft(label: block.label, color: _badgeColor(block.color));
-
-  OiBadgeColor _badgeColor(BeakColor color) => switch (color) {
-    BeakColor.primary => OiBadgeColor.primary,
-    BeakColor.secondary => OiBadgeColor.accent,
-    BeakColor.success => OiBadgeColor.success,
-    BeakColor.warning => OiBadgeColor.warning,
-    BeakColor.error => OiBadgeColor.error,
-    BeakColor.info => OiBadgeColor.info,
-    BeakColor.muted => OiBadgeColor.neutral,
-  };
+      OiBadge.soft(label: block.label, color: block.color.badge);
 
   Widget _progress(BeakProgressBlock block) =>
       OiProgress.linear(value: block.value, label: block.label);

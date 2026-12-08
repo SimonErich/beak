@@ -106,7 +106,8 @@ class BeakQueryScope extends HookWidget {
               onAction: () {
                 error.value = null;
                 if (router != null && uri != null) {
-                  final params = {...uri.queryParameters}..remove('list');
+                  final params = {...uri.queryParameters}
+                    ..remove(BeakQueryState.uriParameter);
                   router.replace<void>(
                     uri.replace(queryParameters: params).toString(),
                   );

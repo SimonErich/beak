@@ -4,11 +4,11 @@ import 'dart:math' as math;
 import 'package:beak_core/beak_core.dart';
 import 'package:signals/signals.dart';
 
-import '../data/beak_resource_repository.dart';
 import '../data/beak_data_changes.dart';
-import '../state/beak_view_model.dart';
-import '../query/beak_query_controller.dart';
 import '../data/beak_relation_loads.dart';
+import '../data/beak_resource_repository.dart';
+import '../query/beak_query_controller.dart';
+import '../state/beak_view_model.dart';
 
 /// Owns a list view's query spec and page state: every sort/filter/search/
 /// pagination intent rewrites the [BeakQuerySpec] and refetches through the
@@ -215,6 +215,15 @@ final class BeakTableViewModel extends BeakViewModel {
     );
   }
 
+  /// Deletes the record with [id] on the server and returns why it could not
+  /// be, or `null` once it is gone. A table that hid the row beforehand
+  /// restores it on a failure.
+  Future<BeakException?> delete(Object id) async =>
+      switch (await _repository.delete(model.table, id)) {
+        BeakErr(:final error) => error,
+        BeakOk() => null,
+      };
+
   int _indexOf(BeakPage<BeakRecord> page, Object id) {
     final String primaryKeyColumn = model.primaryKey.key;
     for (final (index, record) in page.items.indexed) {
@@ -286,19 +295,19 @@ final class BeakTableViewModel extends BeakViewModel {
     BeakSearch? search,
     bool clearSearch = false,
     bool firstPage = false,
-  }) => BeakQuerySpec(
-    table: spec.table,
-    filter: clearFilter
-        ? _baseFilter
-        : (filter == null ? spec.filter : _withBase(filter)),
-    sorts: sorts ?? spec.sorts,
-    search: clearSearch ? null : (search ?? spec.search),
-    relationLoads: spec.relationLoads,
-    pagination: firstPage
-        ? BeakPagination(perPage: spec.pagination.perPage)
-        : spec.pagination,
-    withTrashed: spec.withTrashed,
-  );
+  }) => spec
+      .replacingFilter(
+        clearFilter
+            ? _baseFilter
+            : (filter == null ? spec.filter : _withBase(filter)),
+      )
+      .replacingSearch(clearSearch ? null : (search ?? spec.search))
+      .copyWith(
+        sorts: sorts,
+        pagination: firstPage
+            ? BeakPagination(perPage: spec.pagination.perPage)
+            : null,
+      );
 
   /// AND-merges the table's own [filter] with the persistent base filter
   /// so the filter bar and the column filters never clobber each other.

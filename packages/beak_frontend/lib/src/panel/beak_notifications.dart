@@ -1,13 +1,15 @@
+import 'dart:async';
+
 import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:obers_ui/obers_ui.dart';
+import 'package:signals/signals_flutter.dart';
 
-import '../data/beak_resource_repository.dart';
 import '../data/beak_data_changes.dart';
 import '../di/beak_locator.dart';
 import '../localization/beak_localizations.dart';
-import '../overlays/beak_overlays.dart';
+import 'beak_notifications_view_model.dart';
 
 /// Binds a model's rows to the panel's notification center: which fields
 /// carry the title, body, timestamp, read flag, and category. Set it on
@@ -89,187 +91,101 @@ class BeakNotificationBell extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final dataSource = beakDependencies(context)<BeakDataSource>();
-    final records = useState(const <BeakRecord>[]);
-    final reloadTick = useState(0);
+    final viewModel = useMemoized(
+      () => BeakNotificationsViewModel(source, dataSource),
+      [source, dataSource],
+    );
+    useEffect(() => viewModel.dispose, [viewModel]);
     final revision = useBeakDataRevision(dataSource, table: source.model.table);
-
     useEffect(() {
-      var cancelled = false;
-      Future<void> load() async {
-        final result = await BeakResourceRepository(dataSource).query(
-          source.model.query(
-            sorts: [?source.timeField?.descending()],
-            pagination: const BeakPagination(perPage: 30),
-          ),
+      unawaited(viewModel.load());
+      return null;
+    }, [viewModel, revision]);
+
+    return SignalBuilder(
+      builder: (_) {
+        final unread = viewModel.unread.value;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            OiButton.icon(
+              icon: OiIcons.bell,
+              label: BeakLocalizations.of(context).notifications,
+              onTap: () => unawaited(_open(context, viewModel)),
+            ),
+            if (unread > 0)
+              Positioned(
+                right: 0,
+                top: 2,
+                child: IgnorePointer(child: OiBadge.counter(label: '$unread')),
+              ),
+          ],
         );
-        if (cancelled) {
-          return;
-        }
-        if (result case BeakOk(:final value)) {
-          records.value = value.items;
-        }
-      }
-
-      load();
-      return () => cancelled = true;
-    }, [dataSource, source, reloadTick.value, revision]);
-
-    final int unread = _unreadOf(records.value);
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        OiButton.icon(
-          icon: OiIcons.bell,
-          label: BeakLocalizations.of(context).notifications,
-          onTap: () => _open(context, dataSource, () => reloadTick.value++),
-        ),
-        if (unread > 0)
-          Positioned(
-            right: 0,
-            top: 2,
-            child: IgnorePointer(child: OiBadge.counter(label: '$unread')),
-          ),
-      ],
+      },
     );
   }
 
-  int _unreadOf(List<BeakRecord> records) {
-    final BeakScalarField<bool>? read = source.readField;
-    if (read == null) {
-      return records.length;
-    }
-    return records.where((r) => read.readFrom(r) != true).length;
-  }
-
-  void _open(
+  Future<void> _open(
     BuildContext context,
-    BeakDataSource dataSource,
-    VoidCallback onChanged,
-  ) {
-    OiSheet.showAsync<void>(
-      context,
-      label: BeakLocalizations.of(context).notifications,
-      side: OiPanelSide.right,
-      builder: (close) =>
-          _BeakNotificationPanel(source: source, onChanged: onChanged),
-    );
-  }
+    BeakNotificationsViewModel viewModel,
+  ) => OiSheet.showAsync<void>(
+    context,
+    label: BeakLocalizations.of(context).notifications,
+    side: OiPanelSide.right,
+    builder: (close) => _BeakNotificationPanel(viewModel: viewModel),
+  );
 }
 
-/// The sheet body: fetches the notifications, renders them, and writes
-/// mark-as-read back through the data source (optimistically updating its own
-/// list and notifying the bell to refresh its badge).
-class _BeakNotificationPanel extends HookWidget {
-  const _BeakNotificationPanel({required this.source, required this.onChanged});
+/// The sheet body: renders the view model's rows and forwards mark-as-read.
+class _BeakNotificationPanel extends StatelessWidget {
+  const _BeakNotificationPanel({required this.viewModel});
 
-  final BeakNotificationSource source;
-  final VoidCallback onChanged;
+  final BeakNotificationsViewModel viewModel;
 
   @override
   Widget build(BuildContext context) {
-    final dataSource = beakDependencies(context)<BeakDataSource>();
-    final records = useState(const <BeakRecord>[]);
-
-    useEffect(() {
-      var cancelled = false;
-      Future<void> load() async {
-        final result = await BeakResourceRepository(dataSource).query(
-          source.model.query(
-            sorts: [?source.timeField?.descending()],
-            pagination: const BeakPagination(perPage: 30),
-          ),
-        );
-        if (cancelled) {
-          return;
-        }
-        if (result case BeakOk(:final value)) {
-          records.value = value.items;
-        }
-      }
-
-      load();
-      return () => cancelled = true;
-    }, [dataSource]);
-
-    Future<void> markRead(Iterable<Object> ids) async {
-      final BeakScalarField<bool>? read = source.readField;
-      if (read == null) {
-        return;
-      }
-      final repository = BeakResourceRepository(dataSource);
-      final marked = <Object>{};
-      BeakException? refusal;
-      for (final id in ids) {
-        final result = await repository.run(
-          () => dataSource.update(
-            source.model.table,
-            id,
-            read.writeTo(const BeakRecord(values: {}), true),
-          ),
-        );
-        if (result case BeakErr(:final error)) {
-          refusal = error;
-          break;
-        }
-        marked.add(id);
-      }
-      if (!context.mounted) {
-        return;
-      }
-      records.value = [
-        for (final record in records.value)
-          _idOf(record) != null && marked.contains(_idOf(record))
-              ? read.writeTo(record, true)
-              : record,
-      ];
-      if (marked.isNotEmpty) {
-        onChanged();
-      }
-      if (refusal != null) {
-        BeakOverlays(context).toast(
-          BeakLocalizations.of(context).errorMessage(refusal),
-          level: OiToastLevel.error,
-        );
-      }
-    }
-
+    final strings = BeakLocalizations.of(context);
     return SizedBox(
       width: 380,
-      child: OiNotificationCenter(
-        label: BeakLocalizations.of(context).notifications,
-        unreadCount: _unread(records.value),
-        notifications: [
-          for (final record in records.value)
-            if (_notificationOf(record) case final OiNotification entry) entry,
-        ],
-        onMarkRead: (notification) => markRead([notification.key]),
-        onMarkAllRead: () => markRead(
-          [
-            for (final record in records.value)
-              if (_isUnread(record)) _idOf(record),
-          ].whereType<Object>(),
-        ),
+      child: SignalBuilder(
+        builder: (_) {
+          final records = viewModel.records.value;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (viewModel.failure.value case final BeakException failure)
+                OiLabel.body(strings.errorMessage(failure)),
+              Flexible(
+                child: OiNotificationCenter(
+                  label: strings.notifications,
+                  unreadCount: viewModel.unread.value,
+                  notifications: [
+                    for (final record in records)
+                      if (_notificationOf(record)
+                          case final OiNotification entry)
+                        entry,
+                  ],
+                  onMarkRead: (notification) =>
+                      unawaited(viewModel.markRead([notification.key])),
+                  onMarkAllRead: () => unawaited(viewModel.markAllRead()),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
-
-  int _unread(List<BeakRecord> records) => records.where(_isUnread).length;
-
-  bool _isUnread(BeakRecord record) {
-    final BeakScalarField<bool>? read = source.readField;
-    return read == null || read.readFrom(record) != true;
-  }
-
-  Object? _idOf(BeakRecord record) => source.model.primaryKeyOf(record);
 
   /// The centre's entry for [record], or `null` for a row whose time field is
   /// bound but empty: the centre dates every entry, and an invented date
   /// would be worse than leaving the row out. A source with no time field at
   /// all dates its entries with the moment they were read.
   OiNotification? _notificationOf(BeakRecord record) {
+    final source = viewModel.source;
     final String? title = source.titleField.readFrom(record);
-    final Object key = _idOf(record) ?? title ?? '';
+    final Object key = viewModel.idOf(record) ?? title ?? '';
     final DateTime? timestamp = switch (source.timeField) {
       final BeakScalarField<DateTime> field => field.readFrom(record),
       null => DateTime.now(),
@@ -282,7 +198,7 @@ class _BeakNotificationPanel extends HookWidget {
       title: title ?? '',
       body: source.bodyField?.readFrom(record),
       timestamp: timestamp,
-      read: !_isUnread(record),
+      read: !viewModel.isUnread(record),
       category: source.categoryField?.readFrom(record)?.toString(),
     );
   }

@@ -33,12 +33,12 @@ Future<void> _pump(WidgetTester tester, BeakFormLayout layout) async {
 
 Future<double> _distanceBetweenInputs(
   WidgetTester tester,
-  double spacingInPixels,
+  double gapInPixels,
 ) async {
   await _pump(
     tester,
     BeakFormLayout(
-      spacingInPixels: spacingInPixels,
+      gapInPixels: gapInPixels,
       children: [_title.inputText(), _summary.inputText()],
     ),
   );
@@ -48,7 +48,7 @@ Future<double> _distanceBetweenInputs(
 }
 
 void main() {
-  testWidgets('spacingInPixels sets the gap between a layout\'s children', (
+  testWidgets('gapInPixels sets the gap between a layout\'s children', (
     tester,
   ) async {
     final tight = await _distanceBetweenInputs(tester, 8);

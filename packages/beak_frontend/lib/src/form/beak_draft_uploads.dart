@@ -1,7 +1,10 @@
 import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui' show Locale;
 
 import 'package:beak_core/beak_core.dart';
+
+import '../localization/beak_localizations.dart';
 
 /// Session-owned upload staging. Picking stays in memory until graph submission.
 ///
@@ -11,9 +14,16 @@ import 'package:beak_core/beak_core.dart';
 /// abandoned uploads after checking record references to cover process crashes.
 final class BeakDraftUploads implements BeakUploadClient, BeakUploadUrlClient {
   /// Wraps the host's upload transport for a single form session.
-  BeakDraftUploads(this._client);
+  ///
+  /// [strings] gives the session's language for the storage errors a user
+  /// sees; English when omitted.
+  BeakDraftUploads(this._client, {BeakLocalizations Function()? strings})
+    : _strings = strings ?? _english;
+
+  static BeakLocalizations _english() => const BeakLocalizations(Locale('en'));
 
   final BeakUploadClient _client;
+  final BeakLocalizations Function() _strings;
   final Map<String, _DraftUpload> _files = {};
   final String _namespace =
       '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(0x3fffffff)}';
@@ -119,9 +129,7 @@ final class BeakDraftUploads implements BeakUploadClient, BeakUploadUrlClient {
         } on BeakException {
           rethrow;
         } on Exception {
-          throw const BeakStorageException(
-            'Unable to upload the file. Please try again.',
-          );
+          throw BeakStorageException(_strings().formUploadFailed);
         }
         if (_closed) {
           throw const BeakConfigurationException('The draft is closed.');
@@ -229,7 +237,7 @@ final class BeakDraftUploads implements BeakUploadClient, BeakUploadUrlClient {
           continue;
         } on Exception {
           failures.add(
-            const BeakStorageException('Unable to discard the pending upload.'),
+            BeakStorageException(_strings().formDiscardUploadFailed),
           );
           continue;
         }

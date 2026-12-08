@@ -3,20 +3,20 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:obers_ui/obers_ui.dart';
 
-import 'beak_uri_action.dart';
-import '../data/optimistic.dart';
-import '../data/beak_record_batch.dart';
-import '../form/beak_import_view.dart';
+import '../data/beak_batch_preview.dart';
 import '../data/beak_data_changes.dart';
-import '../overlays/beak_overlays.dart';
+import '../data/beak_optimistic.dart';
+import '../documents/beak_document_delivery.dart';
+import '../documents/beak_record_document.dart';
+import '../form/beak_batch_views.dart';
+import '../formatting/beak_formatting.dart';
 import '../localization/beak_localizations.dart';
+import '../overlays/beak_overlays.dart';
 import '../panel/beak_back_button.dart';
 import '../panel/beak_panel_access.dart';
-import '../panel/beak_routes.dart';
 import '../panel/beak_resource_screen.dart';
-import '../documents/beak_record_document.dart';
-import '../documents/beak_document_delivery.dart';
-import '../formatting/beak_formatting.dart';
+import '../panel/beak_routes.dart';
+import 'beak_uri_action.dart';
 
 part 'built_in_actions.dart';
 
@@ -207,12 +207,11 @@ final class BeakRecordAction extends BeakAction {
       onExecute: (record, context) async {
         if (!context.checkPermission(action)) return;
         final destination = uri(record);
+        final strings = BeakLocalizations.of(context.buildContext);
         if (destination == null) {
-          throw const BeakValidationException(
-            'No contact address is available.',
-          );
+          throw BeakValidationException(strings.linkNoAddress);
         }
-        await launchBeakUri(destination, launcher: launcher);
+        await launchBeakUri(destination, launcher: launcher, strings: strings);
       },
     );
     return action;

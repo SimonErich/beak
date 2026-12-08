@@ -14,10 +14,10 @@ part of 'beak_block.dart';
 /// ```dart
 /// BeakCalendarBlock(
 ///   model: const EventModel(),
-///   titleField: EventModel.title.column,
-///   startField: EventModel.startsAt.column,
-///   endField: EventModel.endsAt.column,
-///   categoryField: EventModel.status.column,
+///   titleField: EventModel.title,
+///   startField: EventModel.startsAt,
+///   endField: EventModel.endsAt,
+///   categoryField: EventModel.status,
 ///   onEventTap: (record) => selected.value = EventModel.id.readFrom(record),
 /// );
 /// ```
@@ -43,21 +43,21 @@ final class BeakCalendarBlock extends BeakBlock {
   /// The model whose records become events.
   final BeakModel model;
 
-  /// Column supplying each event's title.
-  final BeakColumn titleField;
+  /// Field supplying each event's title.
+  final BeakScalarField<Object> titleField;
 
-  /// Column supplying each event's start instant.
-  final BeakColumn startField;
+  /// Field supplying each event's start instant.
+  final BeakScalarField<DateTime> startField;
 
-  /// Column supplying each event's end instant; falls back to [startField].
-  final BeakColumn? endField;
+  /// Field supplying each event's end instant; falls back to [startField].
+  final BeakScalarField<DateTime>? endField;
 
-  /// Boolean column flagging all-day events, when bound.
-  final BeakColumn? allDayField;
+  /// Boolean field flagging all-day events, when bound.
+  final BeakScalarField<bool>? allDayField;
 
-  /// Column categorizing events; a [BeakEnumColumn] here tints each event
+  /// Field categorizing events; a [BeakEnumColumn] here tints each event
   /// with its value's badge color.
-  final BeakColumn? categoryField;
+  final BeakScalarField<Object>? categoryField;
 
   /// The initial calendar mode (day/week/month).
   final OiCalendarMode mode;

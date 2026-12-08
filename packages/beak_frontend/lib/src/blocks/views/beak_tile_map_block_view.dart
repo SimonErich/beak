@@ -19,8 +19,9 @@ class _BeakTileMapBlockView extends HookWidget {
 
     final markers = <OiMapMarker>[
       for (final record in records.data)
-        if (_coordOf(record, block.latitudeField) case final double lat)
-          if (_coordOf(record, block.longitudeField) case final double lng)
+        if (_coordOf(record, block.latitudeField.column) case final double lat)
+          if (_coordOf(record, block.longitudeField.column)
+              case final double lng)
             OiMapMarker(
               latitude: lat,
               longitude: lng,

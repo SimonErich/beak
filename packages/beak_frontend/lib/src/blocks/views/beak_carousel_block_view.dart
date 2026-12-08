@@ -16,7 +16,7 @@ class _BeakCarouselBlockView extends HookWidget {
       initial: const <_Slide>[],
       map: (page) => [
         for (final record in page.items)
-          if (record[block.imageUrlField.key]?.raw?.toString()
+          if (record[block.imageUrlField.column.key]?.raw?.toString()
               case final String url when url.isNotEmpty)
             _Slide(
               url: url,

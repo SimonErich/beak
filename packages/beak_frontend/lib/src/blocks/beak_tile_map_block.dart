@@ -24,14 +24,14 @@ final class BeakTileMapBlock extends BeakBlock {
   /// The query supplying the marker rows.
   final BeakQuerySpec query;
 
-  /// The column holding each marker's latitude.
-  final BeakColumn latitudeField;
+  /// The field holding each marker's latitude.
+  final BeakScalarField<num> latitudeField;
 
-  /// The column holding each marker's longitude.
-  final BeakColumn longitudeField;
+  /// The field holding each marker's longitude.
+  final BeakScalarField<num> longitudeField;
 
   /// The column labelling each marker, if any.
-  final BeakColumn? labelField;
+  final BeakScalarField<Object>? labelField;
 
   /// The starting center latitude; defaults to the first marker.
   final double? centerLatitude;

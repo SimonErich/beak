@@ -177,12 +177,21 @@ void main() {
   testWidgets('tile map block pins rows with coordinates', (tester) async {
     await pump(
       tester,
-      const BeakTileMapBlock(
+      BeakTileMapBlock(
         title: 'Offices',
-        query: BeakQuerySpec(table: 'points'),
-        latitudeField: BeakDecimalColumn(key: 'lat', label: 'Lat'),
-        longitudeField: BeakDecimalColumn(key: 'lng', label: 'Lng'),
-        labelField: BeakStringColumn(key: 'label', label: 'Label'),
+        query: const BeakQuerySpec(table: 'points'),
+        latitudeField: adHocField<double>(
+          'points',
+          const BeakDecimalColumn(key: 'lat', label: 'Lat'),
+        ),
+        longitudeField: adHocField<double>(
+          'points',
+          const BeakDecimalColumn(key: 'lng', label: 'Lng'),
+        ),
+        labelField: adHocField<String>(
+          'points',
+          const BeakStringColumn(key: 'label', label: 'Label'),
+        ),
       ),
     );
 

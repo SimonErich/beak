@@ -7,6 +7,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:obers_ui/obers_ui.dart';
 
 import '../formatting/beak_formatting.dart';
+import '../localization/beak_localizations.dart';
 import 'beak_form_layout.dart';
 import 'beak_form_session.dart';
 
@@ -105,7 +106,10 @@ class BeakCurrencyField extends HookWidget {
       onChanged: (text) {
         final parsed = formats.parseNumber(text);
         if (text.isNotEmpty && parsed == null) {
-          draft.controller.setInputError(column, 'Enter a valid amount.');
+          draft.controller.setInputError(
+            column,
+            BeakLocalizations.of(context).formEnterValidAmount,
+          );
           return;
         }
         draft.controller.setInputError(column, null);

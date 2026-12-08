@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:obers_ui/obers_ui.dart';
 
+import '../common/beak_color_theme.dart';
 import '../formatting/beak_formatting.dart';
 import '../panel/beak_routes.dart';
 import '../presentation/beak_divided_column.dart';
@@ -149,14 +150,16 @@ class BeakToneTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final (background, foreground) = switch (tone) {
-      BeakColor.error => (colors.error.light, colors.error.base),
-      BeakColor.warning => (colors.warning.light, colors.warning.base),
-      BeakColor.success => (colors.success.light, colors.success.base),
-      BeakColor.primary => (colors.primary.light, colors.primary.dark),
-      BeakColor.secondary => (colors.accent.light, colors.accent.dark),
-      BeakColor.info ||
-      BeakColor.muted => (colors.surfaceSubtle, colors.textMuted),
+    // Information is the quiet default of a feed, drawn like a muted item;
+    // the brand tones take their swatch's dark shade to stay readable.
+    final swatch = tone == BeakColor.info ? null : tone.swatchOf(colors);
+    final brand = tone == BeakColor.primary || tone == BeakColor.secondary;
+    final (background, foreground) = switch (swatch) {
+      null => (colors.surfaceSubtle, colors.textMuted),
+      final OiColorSwatch swatch => (
+        swatch.light,
+        brand ? swatch.dark : swatch.base,
+      ),
     };
     return Container(
       width: 32,

@@ -2,10 +2,10 @@ import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../attention/beak_attention_source.dart';
-import 'beak_help.dart';
-import 'beak_resource.dart';
-
 import '../query/beak_query_controller.dart';
+import 'beak_help.dart';
+import 'beak_panel_access.dart';
+import 'beak_resource.dart';
 import 'beak_routes.dart';
 import 'beak_screen.dart';
 
@@ -79,6 +79,16 @@ final class BeakNavigationItem {
 
   /// Optional sidebar group label ([OiNavItem.section]) for contextual nav.
   final String? group;
+
+  /// Whether [access] may open this destination: its screen is accessible, or
+  /// its model's resource, found in [resourcesByTable], is visible.
+  bool isVisibleTo(
+    BeakPanelAccess access,
+    Map<String, BeakResource> resourcesByTable,
+  ) =>
+      (screen?.isAccessibleTo(access) ?? true) &&
+      (model == null ||
+          (resourcesByTable[model!.table]?.isVisibleTo(access) ?? false));
 
   /// Whether this destination matches the active resource/preset bookmark.
   bool matches(Uri current) {

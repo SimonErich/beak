@@ -6,11 +6,14 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:obers_ui/obers_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
+import '../common/beak_color_theme.dart';
 import '../data/beak_data_changes.dart';
-import '../data/beak_resource_repository.dart';
-import '../filters/beak_filter_widget.dart';
+import '../filters/beak_filter_bar.dart';
+import '../filters/beak_filter_def.dart';
+import '../filters/beak_filter_summary.dart';
 import '../formatting/beak_formatting.dart';
 import '../localization/beak_localizations.dart';
+import '../state/use_beak_read.dart';
 import 'beak_list_definition.dart';
 import 'beak_query_controller.dart';
 import 'beak_saved_views.dart';
@@ -148,11 +151,7 @@ class BeakListToolbar extends HookWidget {
         final state = controller.state.value;
         final active = controller.effectiveFilters(state);
         final quickFilters =
-            controller.presets
-                .where((preset) => preset.key == state.preset)
-                .firstOrNull
-                ?.quickFilters ??
-            definition.quickFilters;
+            controller.presetOf(state)?.quickFilters ?? definition.quickFilters;
         return Padding(
           padding: EdgeInsets.only(
             bottom: region == BeakListToolbarRegion.presets ? 12 : 16,
@@ -387,15 +386,7 @@ class _PresetCount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final swatch = switch (color) {
-      BeakColor.primary => context.colors.primary,
-      BeakColor.secondary => context.colors.accent,
-      BeakColor.success => context.colors.success,
-      BeakColor.warning => context.colors.warning,
-      BeakColor.error => context.colors.error,
-      BeakColor.info => context.colors.info,
-      BeakColor.muted => null,
-    };
+    final swatch = color.swatchOf(context.colors);
     return OiSurface(
       color: swatch?.muted ?? context.colors.surfaceSubtle,
       borderRadius: BorderRadius.circular(4),
@@ -424,7 +415,7 @@ class BeakFilterEditor extends HookWidget {
     this.description,
     this.advancedDescription,
     this.advancedColumns = 1,
-    this.recordNoun = 'records',
+    required this.recordNoun,
     super.key,
   });
 
@@ -462,29 +453,21 @@ class BeakFilterEditor extends HookWidget {
     );
     final valid = useState(true);
     final reset = useState(0);
-    final count = useState<int?>(null);
-    final loading = useState(true);
-    final error = useState<BeakException?>(null);
     final candidateState = controller.previewFilters(staged.value);
     final candidate = controller
         .queryFor(candidateState)
         .paginate(page: 1, perPage: 1);
-    useEffect(() {
-      var current = true;
-      loading.value = true;
-      error.value = null;
-      BeakResourceRepository(source).query(candidate).then((result) {
-        if (!current) return;
-        switch (result) {
-          case BeakOk(:final value):
-            count.value = value.total;
-          case BeakErr(error: final failure):
-            error.value = failure;
-        }
-        loading.value = false;
-      });
-      return () => current = false;
-    }, [source, candidate, reset.value]);
+    final matching = useBeakRead<int?>(
+      () async => (await controller.countOf(
+        source,
+        candidate,
+      )).map<int?>((total) => total),
+      initial: null,
+      keys: [source, candidate, reset.value],
+    );
+    final failure = matching.failure;
+    final loading =
+        matching.isLoading || (!matching.hasData && failure == null);
     return Padding(
       padding: const EdgeInsets.only(top: 24),
       child: Column(
@@ -538,7 +521,7 @@ class BeakFilterEditor extends HookWidget {
                     onValidityChanged: (value) => valid.value = value,
                     onFiltersChanged: (values) => staged.value = values,
                   ),
-                  if (error.value case final BeakException failure)
+                  if (failure != null)
                     OiEmptyState.error(
                       description: BeakLocalizations.of(
                         context,
@@ -584,15 +567,14 @@ class BeakFilterEditor extends HookWidget {
                         onSelected: () => onClose(),
                       ),
                     OiButton.primary(
-                      label: switch (count.value) {
+                      label: switch (matching.data) {
                         null => BeakLocalizations.of(context).applyFilters,
                         final int matching => BeakLocalizations.of(
                           context,
                         ).showMatching(matching, recordNoun),
                       },
-                      loading: loading.value,
-                      onTap:
-                          loading.value || error.value != null || !valid.value
+                      loading: loading,
+                      onTap: loading || failure != null || !valid.value
                           ? null
                           : () => onClose(staged.value),
                     ),

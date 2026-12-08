@@ -3,6 +3,7 @@ import 'package:obers_ui/obers_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
 import '../localization/beak_localizations.dart';
+import '../panel/beak_routes.dart';
 import 'beak_auth_adapter.dart';
 
 /// Protects panel contents while the existing session/permissions resolve.
@@ -99,19 +100,30 @@ class BeakAuthRouterRefresh extends ChangeNotifier {
   /// forms themselves are outside the gate and remain mounted across login.
   // --8<-- [start:authRedirect]
   String? redirect(String path) {
-    final authPath = const {'/login', '/register', '/recover'}.contains(path);
+    final authPath = const {
+      BeakRoutes.login,
+      BeakRoutes.register,
+      BeakRoutes.recover,
+    }.contains(path);
     final publicPath =
         authPath ||
-        const {'/500', '/maintenance', '/coming-soon'}.contains(path);
+        const {
+          BeakRoutes.serverError,
+          BeakRoutes.maintenance,
+          BeakRoutes.comingSoon,
+        }.contains(path);
     return switch (adapter.state.value) {
-      BeakAuthGuest() when !publicPath => '/login',
+      BeakAuthGuest() when !publicPath => BeakRoutes.login,
       BeakAuthAuthenticated(:final identity)
-          when !identity.canAccessPanel && !publicPath && path != '/403' =>
-        '/403',
-      BeakAuthAuthenticated() when locked && path != '/lock' => '/lock',
+          when !identity.canAccessPanel &&
+              !publicPath &&
+              path != BeakRoutes.forbidden =>
+        BeakRoutes.forbidden,
+      BeakAuthAuthenticated() when locked && path != BeakRoutes.lock =>
+        BeakRoutes.lock,
       BeakAuthAuthenticated(:final identity)
           when identity.canAccessPanel && authPath =>
-        '/',
+        BeakRoutes.home,
       _ => null,
     };
   }

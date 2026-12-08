@@ -27,8 +27,8 @@ class _BeakGalleryBlockView extends HookWidget {
           for (final (index, record) in records.data.indexed)
             OiGalleryItem(
               key: index,
-              src: _readString(record, block.imageUrlField) ?? '',
-              alt: _readString(record, block.captionField) ?? '',
+              src: _readString(record, block.imageUrlField.column) ?? '',
+              alt: _readString(record, block.captionField?.column) ?? '',
             ),
         ],
       ),

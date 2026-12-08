@@ -70,7 +70,10 @@ void main() {
     expect(second.hasUnknown, isTrue);
     expect(second.refusedAsConflict, isFalse);
     expect(second.receiptLost, isTrue);
-    expect(second.saveResult.value?.outcomes.first.reason, 'receiptLost');
+    expect(
+      second.saveResult.value?.outcomes.first.reason,
+      BeakOperationReason.receiptLost,
+    );
     expect(await second.save(), same(second.saveResult.value));
     expect(source.store.rowsOf('notes'), hasLength(1));
 
@@ -142,7 +145,10 @@ void main() {
     await session.recover();
 
     expect(session.hasUnknown, isFalse);
-    expect(session.saveResult.value?.outcomes.first.reason, 'notReceived');
+    expect(
+      session.saveResult.value?.outcomes.first.reason,
+      BeakOperationReason.notReceived,
+    );
     expect(session.receiptLost, isFalse);
   });
 }

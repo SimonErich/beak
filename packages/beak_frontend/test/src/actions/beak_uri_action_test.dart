@@ -1,5 +1,6 @@
 import 'package:beak_core/beak_core.dart';
 import 'package:beak_frontend/beak_frontend.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -48,6 +49,34 @@ void main() {
       expect(calls, 0);
     },
   );
+
+  test('failures are worded in the panel language', () async {
+    const german = BeakLocalizations(Locale('de'));
+    await expectLater(
+      launchBeakUri(Uri.parse('/orders/1'), strings: german),
+      throwsA(
+        isA<BeakValidationException>().having(
+          (e) => e.message,
+          'message',
+          german.linkUnsupported,
+        ),
+      ),
+    );
+    await expectLater(
+      launchBeakUri(
+        Uri.parse('tel:+43123456'),
+        launcher: (_) async => false,
+        strings: german,
+      ),
+      throwsA(
+        isA<BeakValidationException>().having(
+          (e) => e.message,
+          'message',
+          german.linkNoApplication,
+        ),
+      ),
+    );
+  });
 
   test('missing handlers and platform failures stay typed and safe', () async {
     final uri = Uri.parse('tel:+43123456');

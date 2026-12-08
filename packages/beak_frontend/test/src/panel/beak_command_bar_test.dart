@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:beak_core/beak_core.dart';
 import 'package:beak_frontend/beak_frontend.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/widgets.dart';
 import 'package:beak_frontend/src/data/model_beak_data_source.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:obers_ui/obers_ui.dart';
 
 import '../../support/panel_fixtures.dart';
@@ -163,6 +163,21 @@ void main() {
         access: BeakPanelAccess.anonymous,
       );
       expect(boolean.items.single.title, 'Coffee');
+      final german = await beakSearchResourcePage(
+        panel,
+        source,
+        'nein',
+        access: BeakPanelAccess.anonymous,
+        strings: const BeakLocalizations(Locale('de')),
+      );
+      expect(german.items.single.title, 'Coffee');
+      final foreign = await beakSearchResourcePage(
+        panel,
+        source,
+        'nein',
+        access: BeakPanelAccess.anonymous,
+      );
+      expect(foreign.items, isEmpty);
       await beakSearchResourcePage(
         panel,
         source,

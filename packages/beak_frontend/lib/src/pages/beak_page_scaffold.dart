@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:obers_ui/obers_ui.dart';
 
 import '../localization/beak_localizations.dart';
-import '../panel/beak_panel_config.dart';
 import '../panel/beak_back_button.dart';
+import '../panel/beak_panel_config.dart';
 import '../panel/beak_shell_page_scope.dart';
 
 /// The shared page chrome of every generated resource page: an

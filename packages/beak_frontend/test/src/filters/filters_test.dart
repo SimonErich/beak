@@ -740,6 +740,51 @@ void main() {
     },
   );
 
+  testWidgets('a relation filter search keeps the option query scope', (
+    tester,
+  ) async {
+    const category = BeakToOneField(
+      model: ArticleModel(),
+      relation: ArticleRelations.category,
+      target: _FilterCategory(),
+    );
+    final source = FakeDataSource(
+      models: const [ArticleModel(), _FilterCategory()],
+      records: {
+        'categories': {
+          'c1': BeakRecord.fromRow({'id': 'c1', 'name': 'Coffee'}),
+        },
+      },
+    );
+    await tester.pumpWidget(
+      OiApp(
+        theme: OiThemeData.light(),
+        home: BeakFilterBar(
+          filters: [
+            category.relationFilter(
+              options: const BeakOptionQuery(
+                model: _FilterCategory(),
+                query: BeakQuerySpec(table: 'categories', withTrashed: true),
+              ),
+            ),
+          ],
+          dataSource: source,
+          onChanged: emitted.add,
+          presentation: BeakFilterBarPresentation.controls,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester
+        .widget<OiComboBox<BeakRecord>>(find.byType(OiComboBox<BeakRecord>))
+        .search!('cof');
+    await tester.pumpAndSettle();
+
+    expect(source.queryCalls.last.withTrashed, isTrue);
+    expect(source.queryCalls.last.search?.term, 'cof');
+  });
+
   testWidgets(
     'an already-selected relationship filter refreshes its label after remote edits',
     (tester) async {

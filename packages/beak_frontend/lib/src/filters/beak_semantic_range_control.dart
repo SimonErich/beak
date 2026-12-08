@@ -5,7 +5,7 @@ import 'package:obers_ui/obers_ui.dart';
 
 import '../form/beak_value_input.dart';
 import '../formatting/beak_formatting.dart';
-import 'beak_filter_widget.dart';
+import 'beak_filter_def.dart';
 
 /// Inclusive range control preserving semantic wire types and storage scale.
 class BeakSemanticRangeControl extends HookWidget {

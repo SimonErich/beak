@@ -273,11 +273,25 @@ void main() {
 
   testWidgets('dates format per the column format', (tester) async {
     final instant = DateTime.utc(2026, 7, 1, 8, 5);
-    await pumpCell(
-      tester,
-      column: const BeakDateTimeColumn(key: 'created_at', label: 'Created'),
-      record: BeakRecord.fromRow({'created_at': instant}),
+    await tester.pumpWidget(
+      OiApp(
+        theme: OiThemeData.light(),
+        home: BeakFormattingScope(
+          formatting: const BeakFormatting(timeZoneOffsetMinutes: 0),
+          child: Builder(
+            builder: (context) => renderBeakCell(
+              context,
+              column: const BeakDateTimeColumn(
+                key: 'created_at',
+                label: 'Created',
+              ),
+              record: BeakRecord.fromRow({'created_at': instant}),
+            ),
+          ),
+        ),
+      ),
     );
+    expect(find.text('2026-07-01 10:05'), findsNothing);
     expect(find.text('2026-07-01 08:05'), findsOneWidget);
   });
 
@@ -289,7 +303,8 @@ void main() {
       column: const BeakDateTimeColumn(
         key: 'created_at',
         label: 'Created',
-      ).withFormat(BeakDateFormat.relative),
+        format: BeakDateFormat.relative,
+      ),
       record: BeakRecord.fromRow({
         'created_at': fixedNow.subtract(const Duration(hours: 3)),
       }),
@@ -484,12 +499,13 @@ void main() {
 
     test('formats DateTime and ISO-string dates without toString noise', () {
       const column = BeakDateTimeColumn(key: 'due', label: 'Due');
+      const utc = BeakFormatting(timeZoneOffsetMinutes: 0);
       expect(
-        beakCellText(column, DateTime(2026, 6, 9, 21)),
+        beakCellText(column, DateTime.utc(2026, 6, 9, 21), formatting: utc),
         '2026-06-09 21:00',
       );
       expect(
-        beakCellText(column, '2026-06-09T21:00:00.000Z'),
+        beakCellText(column, '2026-06-09T21:00:00.000Z', formatting: utc),
         '2026-06-09 21:00',
       );
     });

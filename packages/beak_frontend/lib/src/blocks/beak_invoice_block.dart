@@ -13,17 +13,17 @@ part of 'beak_block.dart';
 /// BeakInvoiceBlock(
 ///   model: const InvoiceModel(),
 ///   recordId: 'inv-1001',
-///   logoField: InvoiceModel.logoUrl.column,
+///   logoField: InvoiceModel.logoUrl,
 ///   fromFields: [
-///     InvoiceModel.fromName.column,
-///     InvoiceModel.fromAddress.column,
+///     InvoiceModel.fromName,
+///     InvoiceModel.fromAddress,
 ///   ],
-///   toFields: [InvoiceModel.toName.column, InvoiceModel.toAddress.column],
+///   toFields: [InvoiceModel.toName, InvoiceModel.toAddress],
 ///   lineItemsModel: const InvoiceLineModel(),
-///   lineItemsForeignKey: InvoiceLineModel.invoiceId.column,
-///   subtotalField: InvoiceModel.subtotal.column,
-///   taxField: InvoiceModel.tax.column,
-///   totalField: InvoiceModel.total.column,
+///   lineItemsForeignKey: InvoiceLineModel.invoiceId,
+///   subtotalField: InvoiceModel.subtotal,
+///   taxField: InvoiceModel.tax,
+///   totalField: InvoiceModel.total,
 /// );
 /// ```
 final class BeakInvoiceBlock extends BeakBlock {
@@ -57,44 +57,44 @@ final class BeakInvoiceBlock extends BeakBlock {
   /// The line-items model listed in the itemized table.
   final BeakModel lineItemsModel;
 
-  /// Column supplying the grand total.
-  final BeakColumn totalField;
+  /// Field supplying the grand total.
+  final BeakScalarField<Object> totalField;
 
-  /// Column supplying the header logo URL, when bound.
-  final BeakColumn? logoField;
+  /// Field supplying the header logo URL, when bound.
+  final BeakScalarField<String>? logoField;
 
   /// Columns rendered in the "from" (issuer) block, in order.
-  final List<BeakColumn> fromFields;
+  final List<BeakScalarField<Object>> fromFields;
 
   /// Columns rendered in the "to" (recipient) block, in order.
-  final List<BeakColumn> toFields;
+  final List<BeakScalarField<Object>> toFields;
 
   /// Invoice columns rendered in a "Details" block (number, status, dates)
   /// — distinct from the recipient, which [toFields]/[toPartyFields] name.
-  final List<BeakColumn> metaFields;
+  final List<BeakScalarField<Object>> metaFields;
 
   /// The belongs-to relation to the billed party; when bound (with
   /// [toPartyFields]) the "To" block renders the related record's fields.
   final BeakBelongsTo? toRelation;
 
   /// The related party model's columns rendered in the "To" block.
-  final List<BeakColumn> toPartyFields;
+  final List<BeakScalarField<Object>> toPartyFields;
 
   /// The line-items foreign key scoping the itemized table to this invoice,
   /// when bound.
-  final BeakColumn? lineItemsForeignKey;
+  final BeakScalarField<Object>? lineItemsForeignKey;
 
-  /// Column supplying the pre-adjustment subtotal, when bound.
-  final BeakColumn? subtotalField;
+  /// Field supplying the pre-adjustment subtotal, when bound.
+  final BeakScalarField<Object>? subtotalField;
 
-  /// Column supplying the discount total, when bound.
-  final BeakColumn? discountField;
+  /// Field supplying the discount total, when bound.
+  final BeakScalarField<Object>? discountField;
 
-  /// Column supplying the shipping total, when bound.
-  final BeakColumn? shippingField;
+  /// Field supplying the shipping total, when bound.
+  final BeakScalarField<Object>? shippingField;
 
-  /// Column supplying the tax total, when bound.
-  final BeakColumn? taxField;
+  /// Field supplying the tax total, when bound.
+  final BeakScalarField<Object>? taxField;
 
   /// The document heading.
   final String title;

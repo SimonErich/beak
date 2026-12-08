@@ -279,10 +279,10 @@ void main() {
       );
       addTearDown(session.dispose);
       expect(session.root.enabled(input), false);
-      expect(await session.root.search(input, ''), isEmpty);
+      expect((await session.root.search(input, '')).valueOrThrow, isEmpty);
       session.root.set(_customer, 'a');
       expect(session.root.enabled(input), true);
-      final options = await session.root.search(input, '');
+      final options = (await session.root.search(input, '')).valueOrThrow;
       expect(options.map((r) => r['name']?.raw), ['Alice']);
       session.root.select(_profile, options.single);
       session.root.set(_customer, 'b');

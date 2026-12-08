@@ -34,17 +34,17 @@ dependencies:
   obers_ui:
     git:
       url: https://github.com/SimonErich/obers_ui
-      ref: 2cecec0f724cfc0b2cdd36aae46396960008f80e
+      ref: 2b99629135f1939567fc5e2351824196d86c4c34
   obers_ui_autoforms:
     git:
       url: https://github.com/SimonErich/obers_ui
       path: packages/obers_ui_autoforms
-      ref: 2cecec0f724cfc0b2cdd36aae46396960008f80e
+      ref: 2b99629135f1939567fc5e2351824196d86c4c34
   obers_ui_charts:
     git:
       url: https://github.com/SimonErich/obers_ui
       path: packages/obers_ui_charts
-      ref: 2cecec0f724cfc0b2cdd36aae46396960008f80e
+      ref: 2b99629135f1939567fc5e2351824196d86c4c34
   signals: ^7.1.0
   signals_flutter: ^7.1.0
   url_launcher: ^6.3.2

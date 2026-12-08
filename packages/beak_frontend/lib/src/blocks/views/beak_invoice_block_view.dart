@@ -11,65 +11,39 @@ class _BeakInvoiceBlockView extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final dataSource = beakDependencies(context)<BeakDataSource>();
-    final record = useState<BeakRecord?>(null);
-    final failure = useState<BeakException?>(null);
-    final attempt = useState(0);
-
-    useEffect(() {
-      var cancelled = false;
-      Future<void> load() async {
-        final repository = BeakResourceRepository(dataSource);
+    final repository = BeakResourceRepository(dataSource);
+    final BeakBelongsTo? billedParty = block.toRelation;
+    // Keyed on the record's identity, not the block: a screen that builds its
+    // block tree in `build` hands over a new block on every rebuild.
+    final read = useBeakRead<BeakRecord?>(
+      () async {
+        if (billedParty == null) {
+          return repository.getOne(block.model.table, block.recordId);
+        }
         // With a billed-party relation bound, fetch through a primary-key
         // query so the relation arrives eager-loaded; getOne cannot load
         // relations.
-        if (block.toRelation case final BeakBelongsTo relation) {
-          final result = await repository.query(
-            BeakQuerySpec(
-              table: block.model.table,
-              filter: BeakFieldFilter(
-                column: block.model.primaryKey,
-                operator: BeakOperator.eq,
-                value: BeakValue.of(block.recordId),
-              ),
-              relationLoads: [BeakRelationLoad(relation.key)],
-              pagination: const BeakPagination(perPage: 1),
+        final result = await repository.query(
+          BeakQuerySpec(
+            table: block.model.table,
+            filter: BeakFieldFilter(
+              column: block.model.primaryKey,
+              operator: BeakOperator.eq,
+              value: BeakValue.of(block.recordId),
             ),
-          );
-          if (cancelled) {
-            return;
-          }
-          switch (result) {
-            case BeakOk(:final value) when value.items.isNotEmpty:
-              record.value = value.items.first;
-              failure.value = null;
-            case BeakOk():
-              break;
-            case BeakErr(:final error):
-              failure.value = error;
-          }
-          return;
-        }
-        final result = await repository.getOne(
-          block.model.table,
-          block.recordId,
+            relationLoads: [BeakRelationLoad(billedParty.key)],
+            pagination: const BeakPagination(perPage: 1),
+          ),
         );
-        if (cancelled) {
-          return;
-        }
-        switch (result) {
-          case BeakOk(:final value):
-            record.value = value;
-            failure.value = null;
-          case BeakErr(:final error):
-            failure.value = error;
-        }
-      }
+        return result.map((page) => page.items.firstOrNull);
+      },
+      initial: null,
+      keys: [dataSource, block.model.table, block.recordId, billedParty?.key],
+      source: dataSource,
+      table: block.model.table,
+    );
 
-      load();
-      return () => cancelled = true;
-    }, [dataSource, block, attempt.value]);
-
-    final BeakRecord? invoice = record.value;
+    final BeakRecord? invoice = read.data;
     return SingleChildScrollView(
       child: OiColumn(
         breakpoint: context.breakpoint,
@@ -78,15 +52,10 @@ class _BeakInvoiceBlockView extends HookWidget {
         children: [
           OiLabel.h2(block.title),
           if (invoice == null)
-            if (failure.value == null)
+            if (read.failure == null)
               OiLabel.body(BeakLocalizations.of(context).loading)
             else
-              _withFailure(
-                context,
-                failure.value,
-                () => attempt.value++,
-                const SizedBox.shrink(),
-              )
+              _withReadFailure(context, read, const SizedBox.shrink())
           else ...[
             _header(context, invoice),
             const OiDivider(spacing: 8),
@@ -103,38 +72,26 @@ class _BeakInvoiceBlockView extends HookWidget {
     gap: const OiResponsive<double>(24),
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      if (block.logoField case final BeakColumn column)
+      if (block.logoField?.column case final BeakColumn column)
         if (_readString(invoice, column) case final String url)
           OiImage(src: url, alt: '${block.title} logo', height: 48),
       if (block.metaFields.isNotEmpty)
-        _party(
-          context,
-          BeakLocalizations.of(context).details,
-          invoice,
-          block.metaFields,
-        ),
+        _party(context, BeakLocalizations.of(context).details, invoice, [
+          for (final field in block.metaFields) field.column,
+        ]),
       if (block.fromFields.isNotEmpty)
-        _party(
-          context,
-          BeakLocalizations.of(context).invoiceFrom,
-          invoice,
-          block.fromFields,
-        ),
+        _party(context, BeakLocalizations.of(context).invoiceFrom, invoice, [
+          for (final field in block.fromFields) field.column,
+        ]),
       if (block.toFields.isNotEmpty)
-        _party(
-          context,
-          BeakLocalizations.of(context).invoiceTo,
-          invoice,
-          block.toFields,
-        ),
+        _party(context, BeakLocalizations.of(context).invoiceTo, invoice, [
+          for (final field in block.toFields) field.column,
+        ]),
       if (_billedParty(invoice) case final BeakRecord party)
         if (block.toPartyFields.isNotEmpty)
-          _party(
-            context,
-            BeakLocalizations.of(context).invoiceTo,
-            party,
-            block.toPartyFields,
-          ),
+          _party(context, BeakLocalizations.of(context).invoiceTo, party, [
+            for (final field in block.toPartyFields) field.column,
+          ]),
     ],
   );
 
@@ -173,7 +130,7 @@ class _BeakInvoiceBlockView extends HookWidget {
   );
 
   Widget _lineItems(BuildContext context) {
-    final BeakColumn? foreignKey = block.lineItemsForeignKey;
+    final BeakColumn? foreignKey = block.lineItemsForeignKey?.column;
     return BeakBlockHost(
       block: BeakTableBlock(
         title: BeakLocalizations.of(context).invoiceLineItems,
@@ -205,11 +162,11 @@ class _BeakInvoiceBlockView extends HookWidget {
       ),
     );
     final rows = <OiKeyValue>[
-      if (block.subtotalField case final BeakColumn column) row(column),
-      if (block.discountField case final BeakColumn column) row(column),
-      if (block.shippingField case final BeakColumn column) row(column),
-      if (block.taxField case final BeakColumn column) row(column),
-      row(block.totalField),
+      if (block.subtotalField?.column case final BeakColumn column) row(column),
+      if (block.discountField?.column case final BeakColumn column) row(column),
+      if (block.shippingField?.column case final BeakColumn column) row(column),
+      if (block.taxField?.column case final BeakColumn column) row(column),
+      row(block.totalField.column),
     ];
     return OiKeyValue.group(
       title: BeakLocalizations.of(context).invoiceTotals,

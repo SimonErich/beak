@@ -1,28 +1,37 @@
+import 'dart:ui' show Locale;
+
 import 'package:beak_core/beak_core.dart';
 
 import '../formatting/beak_formatting.dart';
+import '../localization/beak_localizations.dart';
 
 /// Parsing boundary for incomplete editor text; never substitutes a valid value.
 abstract final class BeakInputCodec {
-  /// Parses localized editor text while retaining a useful validation error.
+  /// Parses localized editor text while retaining a useful validation error,
+  /// worded by [strings].
   static ({Object? value, String? error}) parse(
     BeakColumn column,
     String text,
-    BeakFormatting formatting,
-  ) {
+    BeakFormatting formatting, {
+    BeakLocalizations strings = const BeakLocalizations(Locale('en')),
+  }) {
     if (text.isEmpty) return (value: null, error: null);
     try {
       final semantic = column.semantic;
       final Object? value = switch (semantic.kind) {
         BeakSemanticKind.calendarDate => BeakDate.parse(text),
         BeakSemanticKind.time => BeakTime.parse(text),
-        BeakSemanticKind.duration => _duration(text),
-        BeakSemanticKind.exactDecimal ||
-        BeakSemanticKind.money => _decimal(text, semantic.scale, formatting),
+        BeakSemanticKind.duration => _duration(text, strings),
+        BeakSemanticKind.exactDecimal || BeakSemanticKind.money => _decimal(
+          text,
+          semantic.scale,
+          formatting,
+          strings,
+        ),
         BeakSemanticKind.percentage => switch (formatting.parseNumber(text)) {
           final num number when number.isFinite =>
             number * semantic.percentageScale / 100,
-          _ => throw const FormatException('Enter a valid percentage.'),
+          _ => throw FormatException(strings.formEnterValidPercentage),
         },
         BeakSemanticKind.object || BeakSemanticKind.primitiveList =>
           semantic.decode(BeakStringValue(text)),
@@ -33,13 +42,12 @@ abstract final class BeakInputCodec {
     } on FormatException catch (error) {
       return (
         value: null,
-        error: column is BeakJsonColumn ? 'Must be valid JSON.' : error.message,
+        error: column is BeakJsonColumn
+            ? strings.formInvalidJson
+            : error.message,
       );
     } on ArgumentError {
-      return (
-        value: null,
-        error: 'Enter a value matching the declared field type.',
-      );
+      return (value: null, error: strings.formValueTypeMismatch);
     }
   }
 
@@ -47,11 +55,10 @@ abstract final class BeakInputCodec {
     String text,
     int scale,
     BeakFormatting formatting,
+    BeakLocalizations strings,
   ) {
     if (formatting.parseNumber(text) == null) {
-      throw const FormatException(
-        'Enter a valid amount using the displayed decimal separator.',
-      );
+      throw FormatException(strings.formEnterAmountWithSeparator);
     }
     final canonical = text
         .trim()
@@ -60,14 +67,12 @@ abstract final class BeakInputCodec {
     return BeakDecimal.parse(canonical, scale: scale);
   }
 
-  static Duration _duration(String text) {
+  static Duration _duration(String text, BeakLocalizations strings) {
     final match = RegExp(
       r'^(-?)(\d+):([0-5]\d)(?::([0-5]\d)(?:\.(\d{1,6}))?)?$',
     ).firstMatch(text);
     if (match == null) {
-      throw const FormatException(
-        'Use hours:minutes:seconds, for example 2:30:00.',
-      );
+      throw FormatException(strings.formDurationFormat);
     }
     final value = Duration(
       hours: int.parse(match[2]!),

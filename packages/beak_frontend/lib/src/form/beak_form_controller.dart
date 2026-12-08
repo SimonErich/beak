@@ -2,7 +2,8 @@ import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obers_ui_autoforms/obers_ui_autoforms.dart';
 
-import '../common/hex_color.dart';
+import '../common/beak_hex_color.dart';
+import '../localization/beak_localizations.dart';
 
 /// Which registered values a form submits to its command or patch endpoint.
 enum BeakFormValueMode {
@@ -124,86 +125,14 @@ enum BeakFormSlot {
   s31,
 }
 
-/// A typed predicate over the form's current values, used for conditional
-/// section visibility — never a `Map<String, dynamic>`.
-typedef BeakFormPredicate = bool Function(BeakFormValues values);
-
-/// Read-only, column-addressed access to a form's current values, handed to
-/// [BeakFormPredicate]s.
+/// The scalar value store behind one draft record: a typed autoforms field
+/// per column, client-side validators mirroring the column's [BeakRule]s
+/// verbatim (identical messages to the backend), belongs-to foreign keys as
+/// picker slots, and typed [BeakRecord] output.
 ///
-/// Reads go through the autoforms reader so dependency tracking sees them —
-/// a predicate re-evaluates automatically when a value it read changes.
-final class BeakFormValues {
-  const BeakFormValues._(this._reader, this._slotByKey);
-
-  final OiAfReader<Enum> _reader;
-  final Map<String, Enum> _slotByKey;
-
-  /// The current typed value of [column], or `null` when the field is unset
-  /// or the column carries no form field.
-  T? valueOf<T>(BeakColumn column) {
-    final Enum? slot = _slotByKey[column.key];
-    return slot == null ? null : _reader.get<T>(slot);
-  }
-}
-
-/// A titled group of form fields, optionally shown only while [visibleWhen]
-/// holds over the current values.
-///
-/// When a form declares sections, only the columns they list get fields —
-/// sections are the way to subset and order a large model's form. Columns
-/// omitted from every section carry no field at all. The [visibleWhen]
-/// predicate reads other fields through [BeakFormValues], so the section
-/// re-evaluates automatically whenever a value it read changes.
-///
-/// ```dart
-/// BeakFormSection(
-///   title: 'Shipping',
-///   columns: [OrderModel.address.column, OrderModel.courier.column],
-///   // Hidden until the buyer picks physical delivery.
-///   visibleWhen: (values) =>
-///       values.valueOf<Fulfilment>(OrderModel.fulfilment.column) ==
-///       Fulfilment.ship,
-/// )
-/// ```
-final class BeakFormSection {
-  /// Creates a section titled [title] over [columns].
-  const BeakFormSection({
-    required this.title,
-    required this.columns,
-    this.visibleWhen,
-  });
-
-  /// Heading rendered above the section's fields.
-  final String title;
-
-  /// The columns rendered in this section, in order.
-  final List<BeakColumn> columns;
-
-  /// Predicate gating the whole section's visibility, if any.
-  final BeakFormPredicate? visibleWhen;
-}
-
-/// Builds and owns the autoforms controller for one model's create/edit
-/// form: a typed field per form-context column, client-side validators
-/// mirroring the column's [BeakRule]s verbatim (identical messages to the
-/// backend), belongs-to foreign keys as picker slots, and typed
-/// [BeakRecord] output.
-///
-/// [BeakConfiguredForm] constructs and disposes one of these for you; instantiate
-/// it directly only when hand-composing a form. Address fields through
-/// column constants — never the underlying slot enums — via
-/// [valueOf], [setValue], and [slotOf].
-///
-/// ```dart
-/// final controller = BeakFormController(model: const ProductModel())
-///   ..prefill(loadedRecord); // seed edit-mode values without dirtying
-///
-/// final String? name = controller.valueOf<String>(ProductModel.name.column);
-/// controller.setValue<bool>(ProductModel.onSale.column, true);
-///
-/// final BeakRecord submission = controller.buildData();
-/// ```
+/// Each draft of a form session owns one; it is not part of Beak's public
+/// API. Fields are addressed through column constants — never the
+/// underlying slot enums — via [valueOf], [setValue] and [slotOf].
 final class BeakFormController extends OiAfController<Enum, BeakRecord> {
   int _pendingSubmissions = 0;
   bool _disposeRequested = false;
@@ -228,13 +157,14 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
     if (_pendingSubmissions == 0) super.dispose();
   }
 
-  /// Creates the controller for [model], optionally restricted and grouped
-  /// by [sections].
+  /// Creates the controller for [model], with a field for each of [columns],
+  /// or for every form column of [model] when [columns] is null.
   BeakFormController({
     required this.model,
-    this.sections,
+    this.columns,
     this.valueMode = BeakFormValueMode.populated,
     this.validateRule,
+    this.strings = _englishStrings,
   });
 
   /// The model this form edits.
@@ -249,9 +179,11 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
   String? _validate(BeakRule rule, Object? value) =>
       validateRule == null ? rule.validate(value) : validateRule!(rule, value);
 
-  /// The declared sections, or `null` for one implicit section over every
-  /// form column.
-  final List<BeakFormSection>? sections;
+  /// The columns that get a field, or `null` for every form column.
+  final List<BeakColumn>? columns;
+
+  /// The translations the controller words its own messages in.
+  final BeakLocalizations Function() strings;
 
   final Map<String, Enum> _slotByKey = {};
   final Map<Enum, BeakColumn> _columnBySlot = {};
@@ -315,7 +247,7 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
   ///
   /// Throws a [BeakConfigurationException] when the column has no form
   /// field (hidden from forms, the primary key, custom-rendered, or not
-  /// listed in any section).
+  /// among [columns]).
   Enum slotOf(BeakColumn column) => _slotOfKey(column.key);
 
   /// The slot bridging [relation]'s foreign-key picker.
@@ -421,18 +353,6 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
     return true;
   }
 
-  /// Whether [section] is currently visible — its predicate holds, read
-  /// through the first of its columns carrying a field.
-  bool isSectionVisible(BeakFormSection section) {
-    for (final column in section.columns) {
-      final Enum? slot = _slotByKey[column.key];
-      if (slot != null) {
-        return isFieldVisible(slot);
-      }
-    }
-    return true;
-  }
-
   /// Maps a 422 response's field errors onto the matching fields; errors
   /// under unknown keys surface as global form errors.
   void applyServerErrors(Map<String, List<String>> errorsByColumnKey) {
@@ -469,12 +389,12 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
 
   @override
   void defineFields() {
-    final Map<String, BeakFormSection> sectionByColumnKey = {};
-    for (final section in sections ?? const <BeakFormSection>[]) {
-      for (final column in section.columns) {
-        sectionByColumnKey.putIfAbsent(column.key, () => section);
-      }
-    }
+    final Set<String>? listed = switch (columns) {
+      final List<BeakColumn> columns => {
+        for (final column in columns) column.key,
+      },
+      null => null,
+    };
     final Map<String, BeakBelongsTo> relationByForeignKey = {
       for (final relation in model.relationships)
         if (relation is BeakBelongsTo) relation.foreignKey: relation,
@@ -483,40 +403,36 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
 
     // Model values also need draft storage when their columns are hidden from
     // forms. Layout placements still decide which inputs are rendered/exported.
-    final columns = {
+    final candidates = {
       for (final column in model.columnsFor(BeakContext.form))
         column.key: column,
       for (final value in model.behavior.values)
         value.field.key: value.field.column,
     };
-    for (final column in columns.values) {
-      if (column.key == primaryKeyKey) {
-        continue;
-      }
-      final BeakFormSection? section = sectionByColumnKey[column.key];
-      if (sections != null && section == null) {
+    for (final column in candidates.values) {
+      if (column.key == primaryKeyKey ||
+          (listed != null && !listed.contains(column.key))) {
         continue;
       }
       final BeakBelongsTo? relation = relationByForeignKey[column.key];
       if (relation != null) {
-        _registerForeignKey(relation, rules: column.rules, section: section);
+        _registerForeignKey(relation, rules: column.rules);
       } else {
-        _registerColumn(column, section: section);
+        _registerColumn(column);
       }
     }
 
     // A belongs-to picker stages its foreign key even when the key column is
-    // hidden from the form or sits outside a section: the relation input owns
-    // that value, so its slot must exist.
+    // hidden from the form or not listed: the relation input owns that value,
+    // so its slot must exist.
     for (final MapEntry(:key, :value) in relationByForeignKey.entries) {
       if (!_slotByKey.containsKey(key)) {
-        _registerForeignKey(value, rules: const [], section: null);
+        _registerForeignKey(value, rules: const []);
       }
     }
   }
 
-  void _registerColumn(BeakColumn column, {required BeakFormSection? section}) {
-    final OiAfVisibleWhen<Enum>? visibility = _visibilityOf(section);
+  void _registerColumn(BeakColumn column) {
     if (column.semantic.hasCodec) {
       addComboBoxField<Object>(
         _claim(column.key, column: column),
@@ -525,7 +441,6 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
             : column.semantic.tryDecode(
                 column.semantic.encode(column.defaultValue),
               ),
-        visibleWhen: visibility,
         validators: [
           OiAfValidators.custom<Enum, Object>(
             (context) => const BeakValidation()
@@ -543,7 +458,6 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
         addComboBoxField<Object>(
           _claim(column.key, column: column),
           initialValue: column.defaultValue,
-          visibleWhen: visibility,
           validators: _columnValidators<Object>(column),
         );
       case BeakStringColumn() || BeakTextColumn() || BeakUploadColumn():
@@ -554,7 +468,6 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
             _ => null,
           },
           validators: _columnValidators<String>(column),
-          visibleWhen: visibility,
         );
       case BeakRichTextColumn():
         addRichTextField(
@@ -564,7 +477,6 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
             _ => null,
           },
           validators: _columnValidators<String>(column),
-          visibleWhen: visibility,
         );
       case BeakIntColumn(:final min, :final max):
         addNumberField(
@@ -577,7 +489,6 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
           max: max,
           decimalPlaces: 0,
           validators: _columnValidators<num>(column),
-          visibleWhen: visibility,
         );
       case BeakDecimalColumn(:final precision):
         addNumberField(
@@ -588,7 +499,6 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
           },
           decimalPlaces: precision,
           validators: _columnValidators<num>(column),
-          visibleWhen: visibility,
         );
       case BeakBoolColumn():
         addBoolField(
@@ -599,7 +509,6 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
           },
           tristate: column.tristate,
           validators: _columnValidators<bool?>(column),
-          visibleWhen: visibility,
         );
       case final BeakEnumColumn<Enum> enumColumn:
         addSelectField<Enum>(
@@ -610,19 +519,16 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
               OiAfOption(value: option, label: enumColumn.labelFor(option)),
           ],
           validators: _columnValidators<Enum>(column),
-          visibleWhen: visibility,
         );
       case BeakDateTimeColumn():
         addDateTimeField(
           _claim(column.key, column: column),
           validators: _columnValidators<DateTime>(column),
-          visibleWhen: visibility,
         );
       case BeakColorColumn():
         addColorField(
           _claim(column.key, column: column),
           validators: _columnValidators<Color>(column),
-          visibleWhen: visibility,
         );
     }
   }
@@ -630,12 +536,10 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
   void _registerForeignKey(
     BeakBelongsTo relation, {
     required List<BeakRule> rules,
-    required BeakFormSection? section,
   }) {
     addComboBoxField<Object>(
       _claim(relation.foreignKey, column: null),
       validators: _mirrors<Object>(rules),
-      visibleWhen: _visibilityOf(section),
     );
   }
 
@@ -646,8 +550,7 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
         'counting one per form column and one per belongs-to. Either narrow '
         'the form with `visibleOn` on the columns that do not belong on it, '
         'or give the model a larger slot pool by overriding `formSlots` — a '
-        'generated model already does. Splitting into more sections does not '
-        'help: every column listed in any section claims a field.',
+        'generated model already does.',
       );
     }
     final Enum slot = _slots[_claimedSlotCount];
@@ -666,18 +569,10 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
       throw BeakConfigurationException(
         'Column "$key" of model "${model.table}" carries no form field '
         '(hidden from forms, the primary key, custom-rendered, or not '
-        'listed in any section).',
+        'placed on this form).',
       );
     }
     return slot;
-  }
-
-  OiAfVisibleWhen<Enum>? _visibilityOf(BeakFormSection? section) {
-    final BeakFormPredicate? predicate = section?.visibleWhen;
-    if (predicate == null) {
-      return null;
-    }
-    return (reader) => predicate(BeakFormValues._(reader, _slotByKey));
   }
 
   List<OiAfValidator<Enum, T>> _columnValidators<T>(BeakColumn column) => [
@@ -806,8 +701,7 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
     if (column.semantic.hasCodec) {
       final value = column.semantic.tryDecode(BeakValue.of(raw));
       if (value == null) {
-        _inputErrors[column.key] =
-            'The stored value does not match this field type. Enter a valid value.';
+        _inputErrors[column.key] = strings().formStoredValueUnreadable;
       }
       return value;
     }
@@ -838,3 +732,5 @@ final class BeakFormController extends OiAfController<Enum, BeakRecord> {
     };
   }
 }
+
+BeakLocalizations _englishStrings() => const BeakLocalizations(Locale('en'));

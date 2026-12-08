@@ -16,9 +16,9 @@ class _BeakMapBlockView extends HookWidget {
       initial: const <String, num>{},
       map: (page) => {
         for (final record in page.items)
-          if (record[block.regionCodeField.key]?.raw?.toString()
+          if (record[block.regionCodeField.column.key]?.raw?.toString()
               case final String code when code.isNotEmpty)
-            code: _numberOf(record[block.valueField.key]?.raw),
+            code: _numberOf(record[block.valueField.column.key]?.raw),
       },
     );
 

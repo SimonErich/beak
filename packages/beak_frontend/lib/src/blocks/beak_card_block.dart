@@ -5,6 +5,7 @@ part of 'beak_block.dart';
 /// Renders onto `OiCard`.
 final class BeakCardBlock extends BeakBlock {
   /// Creates a card around [child].
+  // --8<-- [start:BeakCardBlock]
   const BeakCardBlock({
     required this.child,
     this.title,
@@ -14,6 +15,7 @@ final class BeakCardBlock extends BeakBlock {
     this.link,
     super.span,
   });
+  // --8<-- [end:BeakCardBlock]
 
   /// The card body.
   final BeakBlock child;

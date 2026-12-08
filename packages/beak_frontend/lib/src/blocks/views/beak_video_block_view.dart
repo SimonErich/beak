@@ -20,7 +20,7 @@ class _BeakVideoBlockView extends HookWidget {
     if (first == null) {
       return _withReadFailure(context, records, const SizedBox(height: 220));
     }
-    final String src = first[block.urlField.key]?.raw?.toString() ?? '';
+    final String src = first[block.urlField.column.key]?.raw?.toString() ?? '';
     final String? poster = block.posterField == null
         ? null
         : first[block.posterField!.key]?.raw?.toString();

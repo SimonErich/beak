@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beak_core/beak_core.dart';
 import 'package:beak_frontend/beak_frontend.dart';
 import 'package:flutter/widgets.dart';
@@ -126,6 +128,36 @@ void main() {
       expect(find.text('Not your comment.'), findsOneWidget);
       expect(find.text('First!'), findsOneWidget);
       await _drainToasts(tester);
+    });
+
+    testWidgets('leaving the page mid-delete does not touch the disposed '
+        'manager', (tester) async {
+      final release = Completer<void>();
+      dataSource = _Gated(
+        release.future,
+        records: {
+          'comments': {
+            'k1': BeakRecord.fromRow(const {
+              'id': 'k1',
+              'text': 'First!',
+              'article_id': 'a1',
+            }),
+          },
+        },
+      );
+      await pumpManager(tester, ArticleRelations.comments);
+
+      _tapTrash(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const SizedBox());
+      release.complete();
+      await tester.pumpAndSettle();
+
+      expect(dataSource.deleteCalls, isNotEmpty);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('surfaces the create hook', (tester) async {
@@ -352,5 +384,19 @@ final class _Refusing extends FakeDataSource {
   ) async {
     if (refuseWrites case final BeakException failure) throw failure;
     return super.detach(table, id, relationKey, relatedIds);
+  }
+}
+
+/// A source whose delete waits for a gate, so a test can leave the page while
+/// the write is in flight.
+final class _Gated extends FakeDataSource {
+  _Gated(this._gate, {required super.records});
+
+  final Future<void> _gate;
+
+  @override
+  Future<void> delete(String table, Object id, {bool force = false}) async {
+    await _gate;
+    return super.delete(table, id, force: force);
   }
 }

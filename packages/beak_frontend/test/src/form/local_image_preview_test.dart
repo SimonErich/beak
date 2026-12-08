@@ -3,7 +3,8 @@ import 'dart:convert';
 
 import 'package:beak_core/beak_core.dart';
 import 'package:beak_frontend/beak_frontend.dart';
-import 'package:beak_frontend/src/form/beak_form_controller_builder.dart';
+import 'package:beak_frontend/src/form/beak_form_controller.dart';
+import 'package:beak_frontend/src/form/beak_upload_field.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

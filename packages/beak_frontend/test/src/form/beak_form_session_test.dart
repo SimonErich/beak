@@ -520,7 +520,7 @@ void main() {
           perPage: 25,
         ),
       );
-      expect(await oldLookup, isEmpty);
+      expect((await oldLookup).valueOrThrow, isEmpty);
       final currentLookup = session.root.search(input, '');
       source.lookups.last.complete(
         BeakPage(
@@ -532,7 +532,7 @@ void main() {
           perPage: 25,
         ),
       );
-      expect((await currentLookup).single['name']?.raw, 'New');
+      expect((await currentLookup).valueOrThrow.single['name']?.raw, 'New');
     },
   );
 
@@ -860,7 +860,7 @@ final class _FailingLineSource extends FakeDataSource
             id: operation.id,
             status: BeakWriteOutcome.unapplied,
             error: BeakSaveError(
-              code: 'validation',
+              code: BeakErrorCode.validation,
               message: 'Check this item.',
               fieldErrors: {
                 'name': ['Name rejected.'],

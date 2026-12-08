@@ -19,6 +19,111 @@ class BeakLocalizations {
   /// Status line while the form asks the server to check its values.
   String get formChecking => _de ? 'Werte werden geprüft…' : 'Checking values…';
 
+  /// The empty choice of a three-state yes/no field.
+  String get formNotSet => _de ? 'Nicht festgelegt' : 'Not set';
+
+  /// Accessible name of the suggested dates beside the named date field.
+  String formDateShortcuts(String label) =>
+      _de ? 'Schnellauswahl für $label' : '$label shortcuts';
+
+  /// Accessible name of the calendar picker beside date suggestions.
+  String get formPickDate => _de ? 'Datum auswählen' : 'Pick a date';
+
+  /// Unit hint of a file size entered as a number of bytes.
+  String get formBytes => _de ? 'Byte' : 'Bytes';
+
+  /// Label of one entry of a list of plain values.
+  String get formListValue => _de ? 'Wert' : 'Value';
+
+  /// Label of the start of a range.
+  String get formRangeFrom => _de ? 'Von' : 'From';
+
+  /// Label of the end of a range.
+  String get formRangeTo => _de ? 'Bis' : 'To';
+
+  /// A numeric editor holds text that is not a number.
+  String get formEnterValidNumber =>
+      _de ? 'Geben Sie eine gültige Zahl ein.' : 'Enter a valid number.';
+
+  /// A money editor holds text that is not an amount.
+  String get formEnterValidAmount =>
+      _de ? 'Geben Sie einen gültigen Betrag ein.' : 'Enter a valid amount.';
+
+  /// An exact amount uses a separator other than the displayed one.
+  String get formEnterAmountWithSeparator => _de
+      ? 'Geben Sie einen gültigen Betrag mit dem angezeigten Dezimaltrennzeichen ein.'
+      : 'Enter a valid amount using the displayed decimal separator.';
+
+  /// A percentage editor holds text that is not a number.
+  String get formEnterValidPercentage => _de
+      ? 'Geben Sie einen gültigen Prozentwert ein.'
+      : 'Enter a valid percentage.';
+
+  /// A JSON editor holds text that does not parse.
+  String get formInvalidJson =>
+      _de ? 'Muss gültiges JSON sein.' : 'Must be valid JSON.';
+
+  /// An editor holds text the field's type cannot read.
+  String get formValueTypeMismatch => _de
+      ? 'Geben Sie einen Wert ein, der zum Feldtyp passt.'
+      : 'Enter a value matching the declared field type.';
+
+  /// A duration editor holds text that is not hours:minutes:seconds.
+  String get formDurationFormat => _de
+      ? 'Verwenden Sie Stunden:Minuten:Sekunden, zum Beispiel 2:30:00.'
+      : 'Use hours:minutes:seconds, for example 2:30:00.';
+
+  /// Shown while a stored image's address is resolved.
+  String get formLoadingImage => _de ? 'Bild wird geladen…' : 'Loading image…';
+
+  /// A picked file is larger than its column allows.
+  String formFileTooLarge(int maxSizeInBytes) => _de
+      ? 'Die Datei überschreitet die Grenze von $maxSizeInBytes Byte.'
+      : 'The file exceeds the limit of $maxSizeInBytes bytes.';
+
+  /// A staged file could not be uploaded while saving.
+  String get formUploadFailed => _de
+      ? 'Die Datei konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.'
+      : 'Unable to upload the file. Please try again.';
+
+  /// An abandoned staged file could not be deleted.
+  String get formDiscardUploadFailed => _de
+      ? 'Der ausstehende Upload konnte nicht verworfen werden.'
+      : 'Unable to discard the pending upload.';
+
+  /// Default heading of a CSV import.
+  String get importTitle => _de ? 'Einträge importieren' : 'Import records';
+
+  /// An import writes fields the account may not write.
+  String get importFieldsNotWritable => _de
+      ? 'Einige Importfelder darf Ihr Konto nicht schreiben.'
+      : 'Some import fields are not writable by your account.';
+
+  /// A bulk edit writes records or fields the account may not write.
+  String get bulkEditNotWritable => _de
+      ? 'Einige ausgewählte Einträge oder Felder darf Ihr Konto nicht schreiben.'
+      : 'Some selected records or fields are not writable by your account.';
+
+  /// A corrected import moved or changed a row that is already saved.
+  String importRowAlreadySaved(int row) => _de
+      ? 'Zeile $row wurde bereits gespeichert. Lassen Sie gespeicherte Zeilen unverändert an ihrer ursprünglichen Position.'
+      : 'Row $row has already been saved. Keep saved rows unchanged and in their original positions.';
+
+  /// A record of a bulk edit was deleted before it was reloaded.
+  String recordNoLongerAvailable(String id) => _de
+      ? 'Der Eintrag $id ist nicht mehr verfügbar.'
+      : 'Record $id is no longer available.';
+
+  /// The source or fields of a batch changed before it was submitted.
+  String get importSourceChanged => _de
+      ? 'Die Quelle des Stapels hat sich vor dem Absenden geändert. Beginnen Sie eine neue Prüfung.'
+      : 'The batch source changed before submission. Start a new review.';
+
+  /// A batch row's save has no confirmed outcome.
+  String get importNotConfirmed => _de
+      ? 'Der aktuelle Eintrag wurde nicht als gespeichert bestätigt.'
+      : 'The current record has not been confirmed saved.';
+
   /// Reloads a record after another editor saved first, to merge the edits.
   String get formCompareLatest =>
       _de ? 'Mit aktueller Version vergleichen' : 'Compare with latest version';
@@ -233,6 +338,329 @@ class BeakLocalizations {
       ? 'Erweiterte Angaben zu $label $number'
       : 'Advanced options for $label $number';
 
+  /// Shown instead of a form whose record could not be loaded.
+  String get formLoadFailed => _de
+      ? 'Das Formular konnte nicht geladen werden.'
+      : 'The form could not be loaded.';
+
+  /// Heading of a wizard step: its position and its [title].
+  String formStepHeading(int current, int total, String title) => _de
+      ? 'Schritt $current von $total: $title'
+      : 'Step $current of $total: $title';
+
+  /// Edits the named section, item or record.
+  String formEditNamed(String name) => _de ? '$name bearbeiten' : 'Edit $name';
+
+  /// Removes the named item.
+  String formRemoveNamed(String name) =>
+      _de ? '$name entfernen' : 'Remove $name';
+
+  /// Screen-reader description of a field changed since the last save.
+  String get formModified => _de ? 'Geändert' : 'Modified';
+
+  /// Screen-reader description of a row added since the last save.
+  String get formAddedUnsaved =>
+      _de ? 'Hinzugefügt, noch nicht gespeichert' : 'Added item, not saved';
+
+  /// Explains which [labels] must be chosen before this picker has options.
+  String formSelectFirst(String labels) =>
+      _de ? 'Wählen Sie zuerst $labels aus.' : 'Select $labels first.';
+
+  /// Loads a picker's options again after a failure.
+  String get formRetryOptions =>
+      _de ? 'Optionen erneut laden' : 'Retry options';
+
+  /// Accessible name of a picker's loading indicator.
+  String get formLoadingOptions =>
+      _de ? 'Optionen werden geladen' : 'Loading options';
+
+  /// Shown by a picker whose search found nothing.
+  String get formNoMatchingOptions =>
+      _de ? 'Keine passenden Optionen.' : 'No matching options.';
+
+  /// A code lookup found no record.
+  String get formCodeNoMatch => _de
+      ? 'Kein verfügbarer Eintrag passt zu diesem Code.'
+      : 'No available record matches this code.';
+
+  /// A code lookup found several records.
+  String get formCodeAmbiguous => _de
+      ? 'Dieser Code passt zu mehr als einem Eintrag.'
+      : 'This code matches more than one record.';
+
+  /// Creates a new related record of the named kind.
+  String formCreateRecord(String label) =>
+      _de ? '$label anlegen' : 'Create $label';
+
+  /// Creates a new related record when the picker names no kind.
+  String get formCreateNew => _de ? 'Neu anlegen' : 'Create new';
+
+  /// Accessible name of a catalog's category switch.
+  String get formCatalogCategories =>
+      _de ? 'Katalogkategorien' : 'Catalog categories';
+
+  /// Accessible name of a catalog's group pagination.
+  String get formCatalogGroups => _de ? 'Gruppen' : 'Groups';
+
+  /// A catalog matched more options than it may show.
+  String get formCatalogTooMany => _de
+      ? 'Zu viele Katalogoptionen. Verfeinern Sie die Suche oder die Filter.'
+      : 'Too many catalog options. Refine the search or filters.';
+
+  /// A catalog's pages changed while they loaded.
+  String get formCatalogChanged => _de
+      ? 'Der Katalog hat sich beim Laden geändert. Wiederholen Sie die Suche.'
+      : 'The catalog changed while loading. Retry the search.';
+
+  /// Label of a catalog option's variant picker.
+  String get formVariant => _de ? 'Variante' : 'Variant';
+
+  /// Accessible name of the variant picker of the named option.
+  String formVariantFor(String name) =>
+      _de ? 'Variante für $name' : 'Variant for $name';
+
+  /// Lowers the quantity of the named option.
+  String formDecrease(String name) =>
+      _de ? '$name verringern' : 'Decrease $name';
+
+  /// Raises the quantity of the named option.
+  String formIncrease(String name) => _de ? '$name erhöhen' : 'Increase $name';
+
+  /// Opens a row's further fields.
+  String get formOptions => _de ? 'Optionen' : 'Options';
+
+  /// Opens the further fields of the named row.
+  String formOptionsFor(String name) =>
+      _de ? 'Optionen für $name' : 'Options for $name';
+
+  /// Opens the further fields of row [number], of the named option if given.
+  String formOptionsForItem(int number, {String? name}) =>
+      switch ((name, _de)) {
+        (null, true) => 'Optionen für Position $number',
+        (null, false) => 'Options for item $number',
+        (final String name, true) => 'Optionen für $name, Position $number',
+        (final String name, false) => 'Options for $name item $number',
+      };
+
+  /// Review label of a changed field.
+  String get formChangeUpdated => _de ? 'Geändert' : 'Changed';
+
+  /// Review label of a related record to be created.
+  String get formChangeCreated => _de ? 'Neu' : 'Added';
+
+  /// Review label of a relationship to be detached.
+  String get formChangeDetached => _de ? 'Verknüpfung entfernt' : 'Unlinked';
+
+  /// Review label of an owned record to be deleted.
+  String get formChangeDeleted => _de ? 'Gelöscht' : 'Deleted';
+
+  /// Change-bar summary of a related record to be created.
+  String formChangeAddedNamed(String label) =>
+      _de ? '$label hinzugefügt' : '$label added';
+
+  /// Change-bar summary of an owned record to be deleted.
+  String formChangeDeletedNamed(String label) =>
+      _de ? '$label gelöscht' : '$label deleted';
+
+  /// Change-bar summary of a relationship to be detached.
+  String formChangeRemovedNamed(String label) =>
+      _de ? '$label entfernt' : '$label removed';
+
+  /// Inspector origin of a value derived from other fields.
+  String get formOriginDerived =>
+      _de ? 'Aus verfolgten Feldern abgeleitet' : 'Derived from tracked fields';
+
+  /// Inspector origin of a value that still equals the saved record.
+  String get formOriginPersisted =>
+      _de ? 'Gespeicherter Stand' : 'Persisted baseline';
+
+  /// Inspector origin of a value changed in the draft.
+  String get formOriginDraft => _de ? 'Entwurfswert' : 'Draft value';
+
+  /// Inspector note that the user replaced a supplied value.
+  String get formOriginOverridden =>
+      _de ? '(manuell überschrieben)' : '(manually overridden)';
+
+  /// Title of the development form inspector.
+  String get formInspector => _de ? 'Formularinspektor' : 'Form inspector';
+
+  /// Inspector state of a shown field.
+  String get formVisible => _de ? 'Sichtbar' : 'Visible';
+
+  /// Inspector state of a hidden field.
+  String get formHidden => _de ? 'Ausgeblendet' : 'Hidden';
+
+  /// Inspector state of an editable field.
+  String get formEditable => _de ? 'Bearbeitbar' : 'Editable';
+
+  /// Inspector state of a field that cannot be edited.
+  String get formReadOnly => _de ? 'Schreibgeschützt' : 'Read only';
+
+  /// Inspector list of the fields a value is computed from.
+  String formDependsOn(String fields) =>
+      _de ? 'Hängt ab von: $fields' : 'Depends on: $fields';
+
+  /// Opens the menu that holds a form's model commands.
+  String get formMoreActions => _de ? 'Weitere Aktionen' : 'More actions';
+
+  /// A yes-or-no attribute holds something else.
+  String get formChooseYesOrNo =>
+      _de ? 'Wählen Sie Ja oder Nein.' : 'Choose Yes or No.';
+
+  /// A choice holds an option that is not offered or not available.
+  String get formChooseAvailableOption => _de
+      ? 'Wählen Sie eine verfügbare Option.'
+      : 'Choose an available option.';
+
+  /// Caption of the recommended option among relation cards.
+  String get formDefaultOption => _de ? 'Standard' : 'Default';
+
+  /// Label of a catalog's search field.
+  String get formSearchCatalog =>
+      _de ? 'Katalog durchsuchen' : 'Search catalog';
+
+  /// Adds one option of a catalog to the selection.
+  String get formCatalogAdd => _de ? 'Hinzufügen' : 'Add';
+
+  /// A newly created related record still has invalid fields.
+  String get formCompleteNewRelated => _de
+      ? 'Vervollständigen Sie den neuen verknüpften Eintrag.'
+      : 'Complete the new related record.';
+
+  /// A staged related record no longer matches the picker's prerequisites.
+  String get formSelectForPrerequisites => _de
+      ? 'Legen Sie einen Eintrag für die aktuellen Voraussetzungen an oder wählen Sie einen aus.'
+      : 'Create or select a record for the current prerequisites.';
+
+  /// A picker points at a staged draft that was removed from the form.
+  String get formRelatedDraftGone => _de
+      ? 'Der verknüpfte Entwurf ist nicht mehr ausgewählt.'
+      : 'The related draft is no longer selected.';
+
+  /// A chosen option is no longer among the picker's options.
+  String get formSelectionUnavailable => _de
+      ? 'Die Auswahl ist nicht mehr verfügbar.'
+      : 'Selection is no longer available.';
+
+  /// A loaded selection does not match the picker's current options.
+  String get formSelectedUnavailable => _de
+      ? 'Der ausgewählte Eintrag ist für diese Werte nicht verfügbar.'
+      : 'The selected record is not available for these values.';
+
+  /// A related-records table holds fewer rows than it requires.
+  String formMinRows(int count) => _de
+      ? (count == 1
+            ? 'Fügen Sie mindestens 1 Zeile hinzu.'
+            : 'Fügen Sie mindestens $count Zeilen hinzu.')
+      : 'Add at least $count ${count == 1 ? 'row' : 'rows'}.';
+
+  /// A related-records table has a row with invalid fields.
+  String get formCompleteRows => _de
+      ? 'Vervollständigen Sie die verknüpften Zeilen.'
+      : 'Complete the related rows.';
+
+  /// A loaded value cannot be shown by the field's editor.
+  String get formStoredValueUnreadable => _de
+      ? 'Der gespeicherte Wert passt nicht zu diesem Feldtyp. Geben Sie einen gültigen Wert ein.'
+      : 'The stored value does not match this field type. Enter a valid value.';
+
+  /// The record being edited was deleted elsewhere.
+  String get formRecordGone => _de
+      ? 'Der Eintrag existiert nicht mehr.'
+      : 'The record no longer exists.';
+
+  /// A related record being edited was deleted elsewhere.
+  String get formRelatedRecordGone => _de
+      ? 'Der verknüpfte Eintrag existiert nicht mehr.'
+      : 'The related record no longer exists.';
+
+  /// A model command may not run on this record.
+  String get formActionNotPermitted =>
+      _de ? 'Diese Aktion ist nicht erlaubt.' : 'This action is not permitted.';
+
+  /// A model command cannot run in the record's current state.
+  String get formActionUnavailable => _de
+      ? 'Diese Aktion ist im aktuellen Zustand nicht verfügbar.'
+      : 'This action is unavailable in the current state.';
+
+  /// A model command's outcome is unknown; running it again checks its receipt.
+  String get formActionOutcomeUnknown => _de
+      ? 'Das Ergebnis ist noch nicht bekannt. Führen Sie die Aktion erneut aus, um den vorhandenen Beleg zu prüfen; sie wird nicht doppelt gesendet.'
+      : 'The outcome is not yet known. Run this action again to check its existing receipt; it will not be submitted twice.';
+
+  /// A link action was given an address Beak does not open.
+  String get linkUnsupported => _de
+      ? 'Diese Linkadresse wird nicht unterstützt.'
+      : 'This link address is not supported.';
+
+  /// No application on the device handles a link.
+  String get linkNoApplication => _de
+      ? 'Keine Anwendung kann diesen Link öffnen.'
+      : 'No application is available to open this link.';
+
+  /// Opening a link failed.
+  String get linkCouldNotOpen => _de
+      ? 'Der Link konnte nicht geöffnet werden.'
+      : 'The link could not be opened.';
+
+  /// A link action's record has no address to open.
+  String get linkNoAddress => _de
+      ? 'Es ist keine Kontaktadresse verfügbar.'
+      : 'No contact address is available.';
+
+  /// Conflict label of a draft row whose record was deleted elsewhere.
+  String formRemovedRemotely(String name) => _de
+      ? '$name wurde an anderer Stelle entfernt. Als neuen Eintrag behalten oder verwerfen.'
+      : '$name was removed remotely. Keep as a new record or discard it.';
+
+  /// The draft's side of a conflict over a row deleted elsewhere.
+  String get formRecreate => _de ? 'Neu anlegen' : 'Recreate';
+
+  /// Local draft storage failed; the edits are still in the form.
+  String get formDraftStoreFailed => _de
+      ? 'Der Entwurf konnte nicht gespeichert werden. Ihre aktuellen Änderungen bleiben erhalten.'
+      : 'The draft could not be stored. Your current edits remain available.';
+
+  /// A resumed pending save belongs to an older version of the form.
+  String get formDraftChangedSinceSubmission => _de
+      ? 'Das Formular hat sich seit dem Absenden geändert. Die gespeicherte Transaktion wird vor dem Bearbeiten geprüft.'
+      : 'The form changed since submission. Checking the saved transaction before editing.';
+
+  /// A stored draft was too old or no longer fitted the form.
+  String get formDraftDiscarded => _de
+      ? 'Ein abgelaufener oder nicht kompatibler gespeicherter Entwurf wurde verworfen.'
+      : 'An expired or incompatible saved draft was discarded.';
+
+  /// A stored draft could not be decoded.
+  String get formDraftUnreadable => _de
+      ? 'Der gespeicherte Entwurf konnte nicht gelesen werden. Sie können weiter bearbeiten.'
+      : 'The saved draft could not be read. You can continue editing.';
+
+  /// The save receipt could not be written to local draft storage.
+  String get formSaveStatusNotStored => _de
+      ? 'Der Speicherstatus konnte nicht lokal gespeichert werden. Lassen Sie dieses Formular geöffnet, bis das Ergebnis feststeht.'
+      : 'The save status could not be stored locally. Keep this form open until the result is known.';
+
+  /// A stored draft does not fit the current form definition.
+  String get formDraftIncompatible => _de
+      ? 'Dieser gespeicherte Entwurf passt nicht zum aktuellen Formular.'
+      : 'This saved draft is incompatible with the current form.';
+
+  /// Removing a stored draft failed.
+  String get formDraftRemoveFailed => _de
+      ? 'Der gespeicherte Entwurf konnte nicht entfernt werden.'
+      : 'The stored draft could not be removed.';
+
+  /// A resumed draft cannot bring back file bytes or passwords.
+  String get formDraftResumedWithoutFiles => _de
+      ? 'Entwurf fortgesetzt. Wählen Sie noch nicht gespeicherte Dateien erneut aus; Dateiinhalte und Passwörter werden nicht gespeichert.'
+      : 'Resumed draft. Select any uncommitted files again; file bytes and passwords are not stored.';
+
+  /// The recovery snapshot written before a save could not be stored.
+  String get formRecoverySnapshotFailed => _de
+      ? 'Die Wiederherstellungskopie konnte nicht gespeichert werden. Es wurde nichts gesendet.'
+      : 'The recovery snapshot could not be stored. Nothing was submitted.';
+
   /// Sign-in action and screen title.
   String get authSignIn => _de ? 'Anmelden' : 'Sign in';
 
@@ -399,6 +827,19 @@ class BeakLocalizations {
 
   /// Clear a nullable input or active filter.
   String get clear => _de ? 'Leeren' : 'Clear';
+
+  /// Chip summary of a date filter that only has an upper bound.
+  String filterThrough(String end) => _de ? 'Bis $end' : 'Through $end';
+
+  /// Chip summary of a date filter that only has a lower bound.
+  String filterFrom(String start) => _de ? 'Ab $start' : 'From $start';
+
+  /// Chip summary of an active filter with no more specific description.
+  String get filterActive => _de ? 'Aktiv' : 'Active';
+
+  /// Accessible name of the popover that edits the filter [label].
+  String filterEditorLabel(String label) =>
+      _de ? 'Filter $label' : '$label filter';
 
   /// Record detail section label.
   String get details => _de ? 'Details' : 'Details';
@@ -805,6 +1246,62 @@ class BeakLocalizations {
 
   /// Heading of one reviewed CSV row.
   String importRow(int number) => _de ? 'Zeile $number' : 'Row $number';
+
+  /// A pasted CSV holds no header or no row.
+  String get importEmptyCsv => _de
+      ? 'Fügen Sie eine CSV-Kopfzeile und mindestens eine Zeile ein.'
+      : 'Paste a CSV header and at least one row.';
+
+  /// A CSV header repeats or names a field the import does not declare.
+  String get importUnknownHeaders => _de
+      ? 'Die CSV-Spaltenüberschriften müssen eindeutig sein und deklarierte Importfelder benennen.'
+      : 'CSV headers must be unique declared import fields.';
+
+  /// CSV row [row] holds [actual] cells where the header has [expected].
+  String importRowWidth(int row, int actual, int expected) => _de
+      ? 'CSV-Zeile $row hat $actual Werte; erwartet werden $expected.'
+      : 'CSV row $row has $actual values; expected $expected.';
+
+  /// An imported cell cannot be stored in the field labelled [label].
+  String importValueMismatch(String label) =>
+      _de ? 'Der Wert passt nicht zu $label.' : 'Value does not match $label.';
+
+  /// An imported whole-number cell holds something else.
+  String get importWholeNumber =>
+      _de ? 'Geben Sie eine ganze Zahl ein.' : 'Enter a whole number.';
+
+  /// An imported decimal cell holds something other than a finite number.
+  String get importFiniteNumber =>
+      _de ? 'Geben Sie eine endliche Zahl ein.' : 'Enter a finite number.';
+
+  /// An imported yes/no cell holds something other than `true` or `false`.
+  String get importBoolean =>
+      _de ? 'Verwenden Sie true oder false.' : 'Use true or false.';
+
+  /// An imported timestamp cell is not ISO-8601.
+  String get importTimestamp => _de
+      ? 'Verwenden Sie einen ISO-8601-Zeitstempel.'
+      : 'Use an ISO-8601 timestamp.';
+
+  /// A pasted CSV is longer than the import accepts.
+  String get importTextTooLong => _de
+      ? 'Die CSV-Daten überschreiten die Grenze von 2 Millionen Zeichen.'
+      : 'CSV exceeds the 2 million character text limit.';
+
+  /// A pasted CSV holds more than [maximumRows] data rows.
+  String importTooManyRows(int maximumRows) => _de
+      ? 'Der Import überschreitet $maximumRows Datenzeilen.'
+      : 'Import exceeds $maximumRows data rows.';
+
+  /// A CSV quote opens or closes in the middle of a cell.
+  String get importMalformedQuoting => _de
+      ? 'Fehlerhafte Anführungszeichen in den CSV-Daten.'
+      : 'Malformed CSV quoting.';
+
+  /// A CSV quoted cell is never closed.
+  String get importUnclosedQuote => _de
+      ? 'Die CSV-Daten enthalten ein nicht geschlossenes Feld in Anführungszeichen.'
+      : 'CSV contains an unclosed quoted field.';
 
   /// Note that a review lists only its first [shown] records.
   String importShowingFirst(int shown) => _de

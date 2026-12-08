@@ -1,14 +1,13 @@
-import 'package:beak_frontend/beak_frontend.dart';
 import 'package:beak_core/beak_core.dart';
-import 'package:signals/signals.dart';
-
-import '../auth/beak_auth_view_model_test.dart';
+import 'package:beak_frontend/beak_frontend.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:obers_ui/obers_ui.dart';
+import 'package:signals/signals.dart';
 
 import '../../support/panel_fixtures.dart';
+import '../auth/beak_auth_view_model_test.dart';
 
 void main() {
   late FakeDataSource dataSource;

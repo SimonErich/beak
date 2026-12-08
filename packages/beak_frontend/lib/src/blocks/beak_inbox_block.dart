@@ -18,13 +18,13 @@ part of 'beak_block.dart';
 /// ```dart
 /// BeakInboxBlock(
 ///   model: const MailModel(),
-///   senderField: MailModel.sender.column,
-///   subjectField: MailModel.subject.column,
-///   previewField: MailModel.preview.column,
-///   timeField: MailModel.receivedAt.column,
-///   readField: MailModel.isRead.column,
+///   senderField: MailModel.sender,
+///   subjectField: MailModel.subject,
+///   previewField: MailModel.preview,
+///   timeField: MailModel.receivedAt,
+///   readField: MailModel.isRead,
 ///   folderRelation: MailModel.folder,
-///   folderLabelField: FolderModel.label.column,
+///   folderLabelField: FolderModel.label,
 /// );
 /// ```
 final class BeakInboxBlock extends BeakBlock {
@@ -54,31 +54,31 @@ final class BeakInboxBlock extends BeakBlock {
   /// The model whose records become message rows.
   final BeakModel model;
 
-  /// Column supplying each row's sender.
-  final BeakColumn senderField;
+  /// Field supplying each row's sender.
+  final BeakScalarField<Object> senderField;
 
-  /// Column supplying each row's subject.
-  final BeakColumn subjectField;
+  /// Field supplying each row's subject.
+  final BeakScalarField<Object> subjectField;
 
-  /// Column supplying each row's preview snippet, when bound.
-  final BeakColumn? previewField;
+  /// Field supplying each row's preview snippet, when bound.
+  final BeakScalarField<Object>? previewField;
 
-  /// Column supplying each row's received time, when bound.
-  final BeakColumn? timeField;
+  /// Field supplying each row's received time, when bound.
+  final BeakScalarField<DateTime>? timeField;
 
-  /// Boolean column that is `true` on unread rows, when bound.
-  final BeakColumn? unreadField;
+  /// Boolean field that is `true` on unread rows, when bound.
+  final BeakScalarField<bool>? unreadField;
 
-  /// Boolean column that is `true` on read rows, when bound — the inverse
+  /// Boolean field that is `true` on read rows, when bound — the inverse
   /// convention of [unreadField], for models that store `is_read`.
-  final BeakColumn? readField;
+  final BeakScalarField<bool>? readField;
 
   /// The to-one field from a message to its folder; when bound (with
   /// [folderLabelField]) the rail is data-driven and filters the list.
   final BeakToOneField? folderRelation;
 
   /// The related folder model's label column backing the rail entries.
-  final BeakColumn? folderLabelField;
+  final BeakScalarField<Object>? folderLabelField;
 
   /// The folder labels shown in the left rail when [folderRelation] is
   /// unbound (static, non-filtering) — or, when it is bound, the preferred

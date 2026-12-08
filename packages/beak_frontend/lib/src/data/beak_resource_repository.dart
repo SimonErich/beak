@@ -13,9 +13,7 @@ import 'beak_run.dart';
 ///
 /// ```dart
 /// final repository = BeakResourceRepository(dataSource);
-/// final result = await repository.query(
-///   const BeakQuerySpec(table: 'products'),
-/// );
+/// final result = await repository.query(const ProductModel().query());
 /// switch (result) {
 ///   case BeakOk(:final value):
 ///     print('${value.items.length} products');

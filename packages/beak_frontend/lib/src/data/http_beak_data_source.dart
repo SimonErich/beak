@@ -15,7 +15,7 @@ import 'package:beak_core/beak_core.dart';
 /// final source = HttpBeakDataSource(
 ///   BeakClient(baseUrl: 'http://localhost:8080'),
 /// );
-/// final page = await source.query(const BeakQuerySpec(table: 'products'));
+/// final page = await source.query(const ProductModel().query());
 /// ```
 // --8<-- [start:HttpBeakDataSource]
 final class HttpBeakDataSource
@@ -63,8 +63,7 @@ final class HttpBeakDataSource
   // --8<-- [end:httpCommit]
 
   @override
-  Future<BeakPage<BeakRecord>> query(BeakQuerySpec spec) =>
-      client.query(spec.table, spec);
+  Future<BeakPage<BeakRecord>> query(BeakQuerySpec spec) => client.query(spec);
 
   @override
   Future<BeakRecord?> getOne(String table, Object id) =>
@@ -136,7 +135,6 @@ final class HttpBeakDataSource
     BeakFormatPolicy? formatting,
     bool raw = false,
   }) => client.export(
-    spec.table,
     spec,
     columns: columns?.map((column) => column.key).toList(),
     formats: formats,
@@ -145,6 +143,5 @@ final class HttpBeakDataSource
   );
 
   @override
-  Future<num> aggregate(BeakAggregateSpec spec) =>
-      client.aggregate(spec.table, spec);
+  Future<num> aggregate(BeakAggregateSpec spec) => client.aggregate(spec);
 }

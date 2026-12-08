@@ -5,10 +5,11 @@ import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obers_ui/obers_ui.dart';
 
-import '../common/hex_color.dart';
+import '../common/beak_color_theme.dart';
+import '../common/beak_hex_color.dart';
 import '../form/beak_stored_image.dart';
-import '../formatting/beak_formatting.dart';
 import '../formatting/beak_field_format.dart';
+import '../formatting/beak_formatting.dart';
 import '../localization/beak_localizations.dart';
 
 /// Renders a custom-column cell — the escape hatch consumers register per
@@ -51,17 +52,10 @@ abstract final class BeakCustomRenderers {
       _buildersByTag[tag];
 }
 
-/// Maps Beak's semantic colors onto obers_ui badge colors.
+/// Maps Beak's semantic colors onto obers_ui badge colors; the same as
+/// [BeakColorTheme.badge].
 // --8<-- [start:oiBadgeColorFor]
-OiBadgeColor oiBadgeColorFor(BeakColor color) => switch (color) {
-  BeakColor.primary => OiBadgeColor.primary,
-  BeakColor.secondary => OiBadgeColor.accent,
-  BeakColor.success => OiBadgeColor.success,
-  BeakColor.warning => OiBadgeColor.warning,
-  BeakColor.error => OiBadgeColor.error,
-  BeakColor.info => OiBadgeColor.info,
-  BeakColor.muted => OiBadgeColor.neutral,
-};
+OiBadgeColor oiBadgeColorFor(BeakColor color) => color.badge;
 // --8<-- [end:oiBadgeColorFor]
 
 /// Renders [column]'s value from [record] by its render intent for
@@ -92,17 +86,17 @@ Widget renderBeakCell(
   DateTime Function()? now,
 }) {
   final intent = intentOverride ?? column.intentFor(renderContext);
-  final formatting = BeakFormatting.maybeOf(context);
+  final formatting = BeakFormatting.of(context);
   // Custom cells may render eager relations or several fields of the record.
   if (intent == BeakRenderIntent.custom) {
     return _custom(context, column, record);
   }
-  final semantic = BeakFormatting.of(context).formatColumn(column, record);
+  final semantic = formatting.formatColumn(column, record);
   if (semantic != null) return OiLabel.body(semantic, maxLines: 1);
   final BeakValue? value = record[column.key];
   final Object? raw = value?.raw;
   if (raw == null) {
-    return OiLabel.caption(BeakFormatting.of(context).emptyValue);
+    return OiLabel.caption(formatting.emptyValue);
   }
   return switch (intent) {
     BeakRenderIntent.text => OiLabel.body(raw.toString(), maxLines: 1),
@@ -256,12 +250,16 @@ Widget renderBeakField(
 /// intents (number, currency, date, relative date, plain text) — the same
 /// formatting [renderBeakCell] applies, exposed for surfaces that need a
 /// string rather than a widget (invoice totals, inbox timestamps, …).
+///
+/// [formatting] and [strings] default to the panel-neutral policy and English;
+/// a surface inside a panel passes the ones its context resolves.
 String beakCellText(
   BeakColumn column,
   Object? raw, {
   BeakContext renderContext = BeakContext.detail,
   DateTime Function()? now,
   BeakFormatting? formatting,
+  BeakLocalizations strings = BeakLocalizations.english,
   BeakRecord? record,
 }) {
   final policy = formatting ?? const BeakFormatting();
@@ -274,14 +272,14 @@ String beakCellText(
     return policy.emptyValue;
   }
   return switch (column.intentFor(renderContext)) {
-    BeakRenderIntent.number => _numberText(column, raw, formatting),
-    BeakRenderIntent.currency => _currencyText(column, raw, formatting),
-    BeakRenderIntent.date => _dateText(column, raw, formatting),
+    BeakRenderIntent.number => _numberText(column, raw, policy),
+    BeakRenderIntent.currency => _currencyText(column, raw, policy),
+    BeakRenderIntent.date => _dateText(column, raw, policy),
     BeakRenderIntent.relativeDate => _relativeText(
       raw,
       (now ?? DateTime.now)(),
-      BeakLocalizations.english,
-      formatting,
+      strings,
+      policy,
     ),
     _ => raw.toString(),
   };
@@ -305,23 +303,15 @@ DateTime? _asDateTime(Object raw) => switch (raw) {
 
 /// Formats a numeric cell: decimal columns honor their configured
 /// precision (matching the CSV export), everything else renders raw.
-String _numberText(
-  BeakColumn column,
-  Object raw, [
-  BeakFormatting? formatting,
-]) => switch ((column, _asNum(raw))) {
-  (BeakDecimalColumn(:final precision), final num number) =>
-    formatting?.number(number, precision: precision) ??
-        number.toStringAsFixed(precision),
-  (_, final num number) when formatting != null => formatting.number(number),
-  _ => raw.toString(),
-};
+String _numberText(BeakColumn column, Object raw, BeakFormatting formatting) =>
+    switch ((column, _asNum(raw))) {
+      (BeakDecimalColumn(:final precision), final num number) =>
+        formatting.number(number, precision: precision),
+      (_, final num number) => formatting.number(number),
+      _ => raw.toString(),
+    };
 
-String _currencyText(
-  BeakColumn column,
-  Object raw, [
-  BeakFormatting? formatting,
-]) {
+String _currencyText(BeakColumn column, Object raw, BeakFormatting formatting) {
   final (int precision, String prefix, String suffix) = switch (column) {
     BeakDecimalColumn(:final precision, :final prefix, :final suffix) => (
       precision,
@@ -337,22 +327,16 @@ String _currencyText(
     _ => (2, '', ''),
   };
   final numeric = _asNum(raw);
-  if (formatting != null && numeric != null) {
-    if (suffix.isEmpty &&
-        (prefix.isEmpty || const ['€', r'$', '£', '¥'].contains(prefix))) {
-      return formatting.currency(
-        numeric,
-        precision: formatting.currencyPrecision ?? precision,
-        symbol: prefix.isEmpty ? null : prefix,
-      );
-    }
-    return '$prefix${formatting.number(numeric, precision: precision)}$suffix';
+  if (numeric == null) return '$prefix$raw$suffix';
+  if (suffix.isEmpty &&
+      (prefix.isEmpty || const ['€', r'$', '£', '¥'].contains(prefix))) {
+    return formatting.currency(
+      numeric,
+      precision: formatting.currencyPrecision ?? precision,
+      symbol: prefix.isEmpty ? null : prefix,
+    );
   }
-  final String amount = switch (numeric) {
-    final num number => number.toStringAsFixed(precision),
-    null => raw.toString(),
-  };
-  return '$prefix$amount$suffix';
+  return '$prefix${formatting.number(numeric, precision: precision)}$suffix';
 }
 
 Widget _enumBadge(BeakColumn column, Object raw) {
@@ -386,7 +370,7 @@ Widget _booleanBadge(BeakColumn column, Object raw, BeakLocalizations strings) {
   );
 }
 
-String _dateText(BeakColumn column, Object raw, [BeakFormatting? formatting]) {
+String _dateText(BeakColumn column, Object raw, BeakFormatting formatting) {
   final DateTime? instant = _asDateTime(raw);
   if (instant == null) {
     return raw.toString();
@@ -395,40 +379,28 @@ String _dateText(BeakColumn column, Object raw, [BeakFormatting? formatting]) {
     BeakDateTimeColumn(:final format) => format,
     _ => BeakDateFormat.standard,
   };
-  if (formatting != null) {
-    return switch (format) {
-      BeakDateFormat.dateOnly => formatting.date(instant),
-      BeakDateFormat.timeOnly => formatting.time(instant),
-      BeakDateFormat.iso => instant.toIso8601String(),
-      BeakDateFormat.standard ||
-      BeakDateFormat.relative => formatting.dateTime(instant),
-    };
-  }
-  String two(int part) => part.toString().padLeft(2, '0');
-  final String date =
-      '${instant.year}-${two(instant.month)}-${two(instant.day)}';
-  final String time = '${two(instant.hour)}:${two(instant.minute)}';
   return switch (format) {
-    BeakDateFormat.dateOnly => date,
-    BeakDateFormat.timeOnly => time,
+    BeakDateFormat.dateOnly => formatting.date(instant),
+    BeakDateFormat.timeOnly => formatting.time(instant),
     BeakDateFormat.iso => instant.toIso8601String(),
-    BeakDateFormat.standard || BeakDateFormat.relative => '$date $time',
+    BeakDateFormat.standard ||
+    BeakDateFormat.relative => formatting.dateTime(instant),
   };
 }
 
 String _relativeText(
   Object rawValue,
-  DateTime now, [
-  BeakLocalizations strings = BeakLocalizations.english,
-  BeakFormatting? formatting,
-]) {
+  DateTime now,
+  BeakLocalizations strings,
+  BeakFormatting formatting,
+) {
   final DateTime? raw = _asDateTime(rawValue);
   if (raw == null) {
     return rawValue.toString();
   }
   final Duration elapsed = now.difference(raw);
   if (elapsed.isNegative) {
-    return formatting?.date(raw) ?? _dateTextOf(raw);
+    return formatting.date(raw);
   }
   if (elapsed.inMinutes < 1) {
     return strings.justNow;
@@ -442,12 +414,7 @@ String _relativeText(
   if (elapsed.inDays < 30) {
     return strings.daysAgo(elapsed.inDays);
   }
-  return formatting?.date(raw) ?? _dateTextOf(raw);
-}
-
-String _dateTextOf(DateTime instant) {
-  String two(int part) => part.toString().padLeft(2, '0');
-  return '${instant.year}-${two(instant.month)}-${two(instant.day)}';
+  return formatting.date(raw);
 }
 
 Widget _image(BeakColumn column, Object raw, {required int sizeInPixels}) =>
@@ -506,11 +473,9 @@ String _jsonText(Object raw) {
 // --8<-- [start:custom]
 Widget _custom(BuildContext context, BeakColumn column, BeakRecord record) {
   if (column case BeakCustomColumn(:final tag)) {
-    final builder = BeakCustomRenderers.builderFor(tag);
-    if (builder != null) {
+    if (BeakCustomRenderers.builderFor(tag) case final builder?) {
       return builder(context, column, record);
     }
-    return OiLabel.caption(BeakLocalizations.of(context).unavailable);
   }
   return OiLabel.caption(BeakLocalizations.of(context).unavailable);
 }

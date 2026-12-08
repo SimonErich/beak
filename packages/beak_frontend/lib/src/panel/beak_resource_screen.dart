@@ -1,13 +1,13 @@
 import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 
-import '../filters/beak_filter_widget.dart';
-import '../form/beak_form_layout.dart';
+import '../filters/beak_filter_def.dart';
 import '../form/beak_form_drafts.dart';
-import '../query/beak_list_definition.dart';
+import '../form/beak_form_layout.dart';
 import '../presentation/beak_action_presentation.dart';
 import '../presentation/beak_record_template.dart';
 import '../query/beak_list_defaults.dart';
+import '../query/beak_list_definition.dart';
 import '../query/beak_query_controller.dart';
 import 'beak_standard_resource.dart';
 
@@ -27,7 +27,7 @@ enum BeakScreenRole {
 }
 
 /// Presentation owned by a resource; its model and transport are inherited.
-abstract class BeakResourceScreen {
+sealed class BeakResourceScreen {
   /// Creates a screen for the supplied route roles.
   const BeakResourceScreen({required this.roles});
 

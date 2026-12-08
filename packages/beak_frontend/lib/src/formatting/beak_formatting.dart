@@ -65,7 +65,8 @@ class BeakFormatting extends BeakFormatPolicy {
   static BeakFormatting of(BuildContext context) =>
       maybeOf(context) ?? const BeakFormatting();
 
-  /// The nearest explicit policy; null preserves legacy column formatting.
+  /// The nearest explicit policy, or null when no [BeakFormattingScope] is above
+  /// [context]; use [of] to get the default policy instead.
   static BeakFormatting? maybeOf(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<BeakFormattingScope>()
       ?.formatting;

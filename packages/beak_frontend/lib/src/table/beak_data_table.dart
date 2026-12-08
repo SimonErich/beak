@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beak_core/beak_core.dart';
 import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/widgets.dart';
@@ -5,17 +7,17 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:obers_ui/obers_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
+import '../data/beak_optimistic.dart';
 import '../data/beak_relation_loads.dart';
-import '../data/beak_resource_repository.dart';
-import '../data/optimistic.dart';
 import '../localization/beak_localizations.dart';
 import '../overlays/beak_overlays.dart';
-import 'beak_table_action.dart';
-import 'column_cell_renderer.dart';
-import 'beak_table_view_model.dart';
-import '../query/beak_query_controller.dart';
-import '../presentation/beak_record_template.dart';
 import '../presentation/beak_action_presentation.dart';
+import '../presentation/beak_record_template.dart';
+import '../query/beak_query_controller.dart';
+import '../state/use_beak_pending.dart';
+import 'beak_cell_renderer.dart';
+import 'beak_table_action.dart';
+import 'beak_table_view_model.dart';
 
 /// A visible-page selection snapshot; identities retain their model wire type.
 final class BeakTableSelection {
@@ -196,38 +198,34 @@ class BeakDataTable extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final strings = BeakLocalizations.of(context);
+    final actionFields = [
+      for (final action in actions) ...?action.labelValue?.dependencies,
+    ];
+    final queryFields = [
+      ...?fields,
+      ...actionFields,
+      for (final column in presentations ?? const <BeakTableColumn>[])
+        ...column.fields,
+    ];
     final viewModel = useMemoized(
       () => BeakTableViewModel(
         model,
         dataSource,
         // The table renders a column per to-one relationship, so the table is
         // what asks for them — every caller gets names instead of uuids
-        // without knowing to request it.
+        // without knowing to request it. The view model adds the loads its
+        // field dependencies need.
         initial: queryController != null
-            ? beakWithFieldLoads(queryController!.query, [
-                ...?fields,
-                for (final action in actions)
-                  ...?action.labelValue?.dependencies,
-                for (final column in presentations ?? const <BeakTableColumn>[])
-                  ...column.fields,
-              ])
+            ? queryController!.query
             : fields != null
-            ? beakWithFieldLoads(
-                initialSpec ?? BeakQuerySpec(table: model.table),
-                fields!,
-              )
+            ? initialSpec
             : beakWithToOneLoads(
                 initialSpec ?? BeakQuerySpec(table: model.table),
                 model,
               ),
         baseFilter: baseFilter,
         queryController: queryController,
-        queryFields: [
-          ...?fields,
-          for (final action in actions) ...?action.labelValue?.dependencies,
-          for (final column in presentations ?? const <BeakTableColumn>[])
-            ...column.fields,
-        ],
+        queryFields: queryFields,
       ),
       [
         model,
@@ -236,14 +234,7 @@ class BeakDataTable extends HookWidget {
         baseFilter,
         fields,
         presentations,
-        actions
-            .expand(
-              (action) =>
-                  action.labelValue?.dependencies ??
-                  const <BeakFieldRef<Object>>[],
-            )
-            .map((field) => field.qualifiedKey)
-            .join(','),
+        actionFields.map((field) => field.qualifiedKey).join(','),
       ],
     );
     // --8<-- [start:viewModelLifecycle]
@@ -735,10 +726,7 @@ class BeakDataTable extends HookWidget {
       apply: () => removed = viewModel.removeLocally(id),
       rollback: restore,
       commit: () async {
-        final result = await BeakResourceRepository(
-          dataSource,
-        ).delete(model.table, id);
-        if (result case BeakErr(:final error)) {
+        if (await viewModel.delete(id) case final BeakException error) {
           // The server refused, or could not confirm, the deletion: the row
           // comes back and the person is told why, instead of the generic
           // "Action failed" the undo window would show.
@@ -786,16 +774,11 @@ final class _RowActionButton extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pending = useState(false);
+    final pending = useBeakPending();
     final id = recordId;
     Future<void> run() async {
-      if (pending.value || id == null) return;
-      pending.value = true;
-      try {
-        await action.onRun([id]);
-      } finally {
-        if (context.mounted) pending.value = false;
-      }
+      if (id == null) return;
+      await pending.run(() => action.onRun([id]));
     }
 
     if (action.placement == BeakActionPlacement.primary) {
@@ -807,47 +790,47 @@ final class _RowActionButton extends HookWidget {
             ? action.semanticLabel
             : null,
         fullWidth: false,
-        loading: pending.value,
-        onTap: id == null || pending.value ? null : run,
+        loading: pending.isPending,
+        onTap: id == null || pending.isPending ? null : run,
       );
     }
     return OiButton.icon(
       size: OiButtonSize.small,
       icon: action.icon ?? OiIcons.play,
       label: action.label,
-      onTap: id == null || pending.value ? null : run,
+      onTap: id == null || pending.isPending ? null : run,
     );
   }
 }
 
 /// The bulk-action bar shown above the table while rows are selected.
-final class _BulkActionBar extends StatelessWidget {
+final class _BulkActionBar extends HookWidget {
   const _BulkActionBar({required this.actions, required this.selectedIds});
 
   final List<BeakTableAction> actions;
   final List<Object> selectedIds;
 
   @override
-  Widget build(BuildContext context) => OiRow(
-    breakpoint: context.breakpoint,
-    gap: const OiResponsive<double>(8),
-    children: [
-      OiLabel.smallStrong(
-        BeakLocalizations.of(context).selectedCount(selectedIds.length),
-      ),
-      for (final action in actions)
-        if (action.destructive)
-          OiButton.destructive(
-            label: action.label,
-            onTap: () => action.onRun([...selectedIds]),
-          )
-        else
-          OiButton.secondary(
-            label: action.label,
-            onTap: () => action.onRun([...selectedIds]),
-          ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final pending = useBeakPending();
+    VoidCallback? run(BeakTableAction action) => pending.isPending
+        ? null
+        : () => unawaited(pending.run(() => action.onRun([...selectedIds])));
+    return OiRow(
+      breakpoint: context.breakpoint,
+      gap: const OiResponsive<double>(8),
+      children: [
+        OiLabel.smallStrong(
+          BeakLocalizations.of(context).selectedCount(selectedIds.length),
+        ),
+        for (final action in actions)
+          if (action.destructive)
+            OiButton.destructive(label: action.label, onTap: run(action))
+          else
+            OiButton.secondary(label: action.label, onTap: run(action)),
+      ],
+    );
+  }
 }
 
 class _RowOverflowActions extends HookWidget {
@@ -861,7 +844,7 @@ class _RowOverflowActions extends HookWidget {
   final List<BeakTableAction> actions;
   @override
   Widget build(BuildContext context) {
-    final pending = useState(false);
+    final pending = useBeakPending();
     return OiActionBar(
       label: BeakLocalizations.of(context).recordActions,
       separator: true,
@@ -878,14 +861,10 @@ class _RowOverflowActions extends HookWidget {
             variant: action.destructive
                 ? OiButtonVariant.destructive
                 : OiButtonVariant.ghost,
-            enabled: recordId != null && !pending.value,
+            enabled: recordId != null && !pending.isPending,
             onTap: () async {
-              if (pending.value || recordId == null) return;
-              pending.value = true;
-              try {
-                await action.onRun([recordId!]);
-              } finally {
-                if (context.mounted) pending.value = false;
+              if (recordId case final Object id) {
+                await pending.run(() => action.onRun([id]));
               }
             },
           ),

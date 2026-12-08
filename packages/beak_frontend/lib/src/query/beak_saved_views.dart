@@ -6,12 +6,12 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:obers_ui/obers_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
-import '../data/beak_data_changes.dart';
 import '../data/beak_resource_repository.dart';
 import '../form/beak_configured_form.dart';
 import '../form/beak_form_layout.dart';
 import '../form/beak_form_session.dart';
 import '../localization/beak_localizations.dart';
+import '../state/use_beak_read.dart';
 import 'beak_query_controller.dart';
 
 /// One named saved view, resolved through normal resource authorization.
@@ -85,6 +85,22 @@ final class BeakSavedViewStore {
             ),
     ];
   }
+
+  /// [list] with a failure reported as a result.
+  Future<BeakResult<List<BeakSavedView>>> read(
+    BeakDataSource source,
+    String table,
+  ) => BeakResourceRepository(source).run(() => list(source, table));
+
+  /// Makes [view]'s choices the list's, reporting a view the list can no
+  /// longer show (a dropped preset or column) as a result.
+  Future<BeakResult<void>> apply(
+    BeakDataSource source,
+    BeakQueryController controller,
+    BeakSavedView view,
+  ) => BeakResourceRepository(
+    source,
+  ).run(() async => controller.restore(view.state));
 
   /// [decode] for a row of a shared list: a view somebody saved with another
   /// version, or by hand, is left out instead of hiding every other view.
@@ -176,56 +192,41 @@ class BeakSavedViews extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final views = useState(const <BeakSavedView>[]);
-    final error = useState<BeakException?>(null);
+    final refused = useState<BeakException?>(null);
     final refresh = useState(0);
-    final revision = useBeakDataRevision(source, table: store.model.table);
-    useEffect(() {
-      var active = true;
-      BeakResourceRepository(
-        source,
-      ).run(() => store.list(source, controller.model.table)).then((result) {
-        if (!active) return;
-        switch (result) {
-          case BeakOk(:final value):
-            views.value = value;
-            error.value = null;
-          case BeakErr(error: final failure):
-            error.value = failure;
-        }
-      });
-      return () => active = false;
-    }, [store, source, controller, revision, refresh.value]);
+    final saved = useBeakRead<List<BeakSavedView>>(
+      () => store.read(source, controller.model.table),
+      initial: const [],
+      keys: [store, source, controller, refresh.value],
+      source: source,
+      table: store.model.table,
+    );
+    final views = saved.data;
+    final BeakException? failure = refused.value ?? saved.failure;
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (showSelector && views.value.isNotEmpty)
+        if (showSelector && views.isNotEmpty)
           SizedBox(
             width: 220,
             child: OiSelect<Object>(
               label: BeakLocalizations.of(context).savedViews,
               options: [
-                for (final view in views.value)
+                for (final view in views)
                   OiSelectOption(value: view.id, label: view.name),
               ],
               onChanged: (id) async {
-                final view = views.value
-                    .where((view) => view.id == id)
-                    .firstOrNull;
+                final view = views.where((view) => view.id == id).firstOrNull;
                 if (view == null) return;
-                final result = await BeakResourceRepository(
-                  source,
-                ).run(() async => controller.restore(view.state));
-                if (result is BeakOk<void> && context.mounted) {
-                  onSelected?.call();
-                }
-                if (context.mounted) {
-                  if (result case BeakErr(error: final failure)) {
-                    error.value = failure;
-                  }
-                }
+                final result = await store.apply(source, controller, view);
+                if (!context.mounted) return;
+                refused.value = switch (result) {
+                  BeakErr(:final error) => error,
+                  BeakOk() => null,
+                };
+                if (result is BeakOk<void>) onSelected?.call();
               },
             ),
           ),
@@ -249,7 +250,7 @@ class BeakSavedViews extends HookWidget {
                   if (context.mounted) refresh.value++;
                 },
         ),
-        if (error.value case final BeakException failure)
+        if (failure != null)
           OiLabel.caption(BeakLocalizations.of(context).errorMessage(failure)),
       ],
     );

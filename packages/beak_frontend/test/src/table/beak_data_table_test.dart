@@ -604,6 +604,45 @@ void main() {
       expect(received.single, unorderedEquals(['n1', 'n3']));
     });
 
+    testWidgets('a bulk action tapped twice while it runs acts once', (
+      tester,
+    ) async {
+      var runs = 0;
+      final release = Completer<void>();
+      await pumpTable(
+        tester,
+        bulkActions: [
+          BeakTableAction(
+            id: 'archive',
+            label: 'Archive',
+            onRun: (ids) async {
+              runs += 1;
+              await release.future;
+            },
+          ),
+        ],
+      );
+      controller.selectRow('n1', multi: true);
+      await tester.pumpAndSettle();
+      final archive = find.byWidgetPredicate(
+        (widget) => widget is OiButton && widget.label == 'Archive',
+      );
+
+      _tapButton(tester, archive);
+      await tester.pump();
+      // The control is not tappable until the first run finishes; a tap that
+      // still got through would run the action again.
+      tester.widget<OiButton>(archive.first).onTap?.call();
+      await tester.pump();
+      expect(runs, 1);
+
+      release.complete();
+      await tester.pumpAndSettle();
+      _tapButton(tester, archive);
+      await tester.pumpAndSettle();
+      expect(runs, 2);
+    });
+
     testWidgets('a selection does not follow the person to another page', (
       tester,
     ) async {

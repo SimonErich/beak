@@ -66,7 +66,7 @@ void main() {
   ) async {
     await pump(tester, articleWizard());
 
-    expect(find.text('1 / 2 — Basics'), findsOneWidget);
+    expect(find.text('Step 1 of 2: Basics'), findsOneWidget);
     // Step one's description and its field are visible…
     expect(find.text('Name the article.'), findsOneWidget);
     expect(find.byType(OiAfTextInput<Enum>), findsWidgets);

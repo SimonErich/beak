@@ -41,7 +41,7 @@ void main() {
           title: 'Basics',
           trailing: trailing,
           divider: true,
-          dividerAfterSpacingInPixels: 12,
+          dividerSpacingInPixels: 12,
           children: const [],
         ),
       ],
@@ -53,8 +53,8 @@ void main() {
           .having((section) => section.trailing, 'trailing', same(trailing))
           .having((section) => section.divider, 'divider', isTrue)
           .having(
-            (section) => section.dividerAfterSpacingInPixels,
-            'dividerAfterSpacingInPixels',
+            (section) => section.dividerSpacingInPixels,
+            'dividerSpacingInPixels',
             12,
           ),
     );

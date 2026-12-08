@@ -15,15 +15,6 @@ class _BeakMetricBlockView extends HookWidget {
   Widget build(BuildContext context) {
     // --8<-- [start:metricState]
     final dataSource = beakDependencies(context)<BeakDataSource>();
-    final loaded = useState<({num value, num? previous})?>(null);
-    final loading = useState(true);
-    final error = useState<BeakException?>(null);
-    final attempt = useState(0);
-    final revision = useBeakDataRevision(
-      dataSource,
-      table: block.aggregate.table,
-    );
-    // --8<-- [end:metricState]
     final priorTable = block.previous?.table;
     final priorRevision = useBeakDataRevision(
       priorTable == null || priorTable == block.aggregate.table
@@ -31,47 +22,24 @@ class _BeakMetricBlockView extends HookWidget {
           : dataSource,
       table: priorTable,
     );
-    useEffect(
-      () {
-        var cancelled = false;
-        Future<void> load() async {
-          final result = await BeakResourceRepository(dataSource).run(
-            () async => (
-              value: await dataSource.aggregate(block.aggregate),
-              previous: switch (block.previous) {
-                final BeakAggregateSpec prior => await dataSource.aggregate(
-                  prior,
-                ),
-                null => null,
-              },
-            ),
-          );
-          if (cancelled) {
-            return;
-          }
-          loading.value = false;
-          switch (result) {
-            case BeakOk(:final value):
-              loaded.value = value;
-              error.value = null;
-            case BeakErr(error: final failure):
-              error.value = failure;
-          }
-        }
-
-        loading.value = true;
-        load();
-        return () => cancelled = true;
-      },
-      [
-        dataSource,
-        block.aggregate,
-        block.previous,
-        revision,
-        priorRevision,
-        attempt.value,
-      ],
+    // Both numbers come from one guarded read: a failure of either is the
+    // metric's failure, and a write to either table reads both again.
+    final metric = useBeakRead<({num value, num? previous})?>(
+      () => BeakResourceRepository(dataSource).run(
+        () async => (
+          value: await dataSource.aggregate(block.aggregate),
+          previous: switch (block.previous) {
+            final BeakAggregateSpec prior => await dataSource.aggregate(prior),
+            null => null,
+          },
+        ),
+      ),
+      initial: null,
+      keys: [dataSource, block.aggregate, block.previous, priorRevision],
+      source: dataSource,
+      table: block.aggregate.table,
     );
+    // --8<-- [end:metricState]
 
     final strings = BeakLocalizations.of(context);
     final formatting = BeakFormatting.of(context);
@@ -104,7 +72,7 @@ class _BeakMetricBlockView extends HookWidget {
               ],
             ],
           ),
-          if (loading.value && loaded.value == null)
+          if (metric.isLoading && metric.data == null)
             Semantics(
               label: strings.loading,
               child: Align(
@@ -119,17 +87,17 @@ class _BeakMetricBlockView extends HookWidget {
                 ),
               ),
             )
-          else if (error.value case final BeakException failure) ...[
+          else if (metric.failure case final BeakException failure) ...[
             OiLabel.small(strings.errorMessage(failure)),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: OiButton.ghost(
                 label: strings.retry,
                 size: OiButtonSize.small,
-                onTap: () => attempt.value++,
+                onTap: metric.retry,
               ),
             ),
-          ] else if (loaded.value case (:final value, :final previous)) ...[
+          ] else if (metric.data case (:final value, :final previous)) ...[
             _value(context, formatting, _formatted(formatting, value)),
             if (previous case final num prior when prior != 0)
               _delta(context, formatting, (value - prior) / prior.abs())

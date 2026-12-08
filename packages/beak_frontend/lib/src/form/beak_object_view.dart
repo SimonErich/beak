@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:obers_ui/obers_ui.dart';
 
-import '../table/column_cell_renderer.dart';
+import '../table/beak_cell_renderer.dart';
 
 /// A structured read view that shares the declared object's field formatting.
 class BeakObjectView extends HookWidget {

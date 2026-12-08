@@ -1,13 +1,3 @@
-import '../presentation/beak_record_template.dart';
-import '../actions/beak_model_action_runner.dart';
-import '../auth/beak_auth_adapter.dart';
-import '../auth/beak_session_store.dart';
-import '../query/beak_list_definition.dart';
-import '../formatting/beak_formatting.dart';
-import '../query/beak_list_export.dart';
-import '../presentation/beak_action_presentation.dart';
-import '../panel/beak_back_button.dart';
-import '../form/beak_form_session.dart';
 import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -16,32 +6,43 @@ import 'package:obers_ui/obers_ui.dart';
 import 'package:signals/signals_flutter.dart';
 
 import '../actions/beak_action.dart';
-import '../localization/beak_localizations.dart';
 import '../actions/beak_action_button.dart';
 import '../actions/beak_action_menu.dart';
+import '../actions/beak_model_action_runner.dart';
+import '../auth/beak_auth_adapter.dart';
+import '../auth/beak_session_store.dart';
 import '../blocks/beak_block_host.dart';
-import '../blocks/beak_block.dart';
 import '../data/beak_data_changes.dart';
-import '../di/beak_locator.dart';
-import '../data/beak_resource_repository.dart';
 import '../data/beak_table_capabilities.dart';
-import '../filters/beak_filter_widget.dart';
+import '../di/beak_locator.dart';
+import '../filters/beak_filter_bar.dart';
+import '../filters/beak_filter_def.dart';
 import '../form/beak_configured_form.dart';
-import '../form/beak_form_controller_builder.dart' show BeakFormValueMode;
+import '../form/beak_form_controller.dart' show BeakFormValueMode;
 import '../form/beak_form_layout.dart';
-import '../panel/beak_resource_screen.dart';
-import '../panel/beak_panel_access.dart';
+import '../form/beak_form_session.dart';
+import '../formatting/beak_formatting.dart';
+import '../localization/beak_localizations.dart';
+import '../panel/beak_back_button.dart';
 import '../panel/beak_metadata_aside.dart';
+import '../panel/beak_panel_access.dart';
 import '../panel/beak_panel_config.dart';
+import '../panel/beak_resource_screen.dart';
 import '../panel/beak_routes.dart';
+import '../presentation/beak_action_presentation.dart';
+import '../presentation/beak_record_template.dart';
+import '../query/beak_list_definition.dart';
+import '../query/beak_list_export.dart';
+import '../query/beak_list_toolbar.dart';
+import '../query/beak_query_controller.dart';
+import '../query/beak_query_scope.dart';
+import '../state/use_beak_pending.dart';
 import '../table/beak_data_table.dart';
 import '../table/beak_table_action.dart';
 import '../table/beak_table_view_model.dart';
 import 'beak_default_show_layout.dart';
 import 'beak_page_scaffold.dart';
-import '../query/beak_query_controller.dart';
-import '../query/beak_query_scope.dart';
-import '../query/beak_list_toolbar.dart';
+import 'beak_resource_list_view_model.dart';
 
 /// The generated list page: the resource's filter bar, its global actions
 /// (create built in), and a [BeakDataTable] whose rows navigate to the
@@ -127,15 +128,13 @@ class BeakResourceListPage extends HookWidget {
       canExecute: (action) => resource.allowsActionTo(panelAccess, action),
     );
 
-    final repository = BeakResourceRepository(dataSource);
+    final listModel = useMemoized(
+      () => BeakResourceListViewModel(model, dataSource),
+      [model, dataSource],
+    );
 
     Future<List<BeakRecord>?> recordsOf(List<Object> ids) async {
-      final result = ids.length == 1
-          ? (await repository.getOne(
-              model.table,
-              ids.single,
-            )).map((record) => [record])
-          : await repository.batchGet(model.table, ids);
+      final result = await listModel.recordsOf(ids);
       return switch (result) {
         BeakOk(:final value) => value,
         BeakErr(:final error) => () {
@@ -217,10 +216,9 @@ class BeakResourceListPage extends HookWidget {
     );
 
     Widget content() {
-      final listDefaults =
-          beakDependencies(context).isRegistered<BeakPanelConfig>()
-          ? beakDependencies(context)<BeakPanelConfig>().defaults
-          : null;
+      final listDefaults = beakDependencies(
+        context,
+      ).maybeGet<BeakPanelConfig>()?.defaults;
       var spec =
           sharedQuery?.query ??
           tableScreen?.query ??
@@ -234,15 +232,7 @@ class BeakResourceListPage extends HookWidget {
         _ => base,
       };
       if (combined case final BeakFilter active) {
-        spec = BeakQuerySpec(
-          table: spec.table,
-          filter: active,
-          sorts: spec.sorts,
-          search: spec.search,
-          relationLoads: spec.relationLoads,
-          pagination: spec.pagination,
-          withTrashed: spec.withTrashed,
-        );
+        spec = spec.replacingFilter(active);
       }
 
       final availableBulkActions = <BeakTableAction>[
@@ -312,6 +302,7 @@ class BeakResourceListPage extends HookWidget {
                           context,
                           session,
                           action,
+                          strings: BeakLocalizations.of(context),
                         );
                         cancelled = arguments == null;
                         return arguments;
@@ -344,13 +335,10 @@ class BeakResourceListPage extends HookWidget {
                     value: BeakValue.of(id),
                   ),
               ]);
-              final result = await repository.run(
-                () => export.download(
-                  query: query.withFilter(selected),
-                  model: model,
-                  source: dataSource,
-                  formatting: BeakFormatting.of(context),
-                ),
+              final result = await listModel.download(
+                export,
+                query.withFilter(selected),
+                BeakFormatting.of(context),
               );
               if (result case BeakErr(:final error)) {
                 actionContext.reportError(error);
@@ -366,9 +354,8 @@ class BeakResourceListPage extends HookWidget {
               availableBulkActions,
             );
       final Widget table = BeakDataTable(
-        rowHeightInPixels: sharedQuery?.presets
-            .where((preset) => preset.key == sharedQuery.state.value.preset)
-            .firstOrNull
+        rowHeightInPixels: sharedQuery
+            ?.presetOf(sharedQuery.state.value)
             ?.rowHeightInPixels,
         key: ValueKey((filter.value, generation.value)),
         model: model,
@@ -390,7 +377,10 @@ class BeakResourceListPage extends HookWidget {
           }
         },
         onOpenRelation: (relation, related) {
-          final Object? id = related['id']?.raw;
+          final Object? id = beakDependencies(context)
+              .maybeGet<BeakModelRegistry>()
+              ?.byTable(relation.relatedTable)
+              ?.primaryKeyOf(related);
           if (id != null) {
             router.go(BeakRoutes.show(relation.relatedTable, id));
           }
@@ -415,28 +405,15 @@ class BeakResourceListPage extends HookWidget {
               onRun: (ids) async {
                 if (ids.isEmpty) return;
                 final registry =
-                    beakDependencies(context).isRegistered<BeakModelRegistry>()
-                    ? beakDependencies(context)<BeakModelRegistry>()
-                    : BeakModelRegistry();
+                    beakDependencies(context).maybeGet<BeakModelRegistry>() ??
+                    BeakModelRegistry();
                 if (registry.byTable(model.table) == null) {
                   registry.register(model);
                 }
-                final result = await repository.run(
-                  () =>
-                      BeakRecordDuplicator(
-                        source: dataSource,
-                        registry: registry,
-                      ).duplicate(
-                        model,
-                        BeakRecord(
-                          values: {
-                            model.primaryKey.key: BeakValue.of(ids.single),
-                          },
-                        ),
-                        saveId:
-                            'duplicate-${DateTime.now().microsecondsSinceEpoch}',
-                        spec: resource.duplication!,
-                      ),
+                final result = await listModel.duplicate(
+                  registry,
+                  ids.single,
+                  resource.duplication!,
                 );
                 if (!context.mounted) return;
                 switch (result) {
@@ -653,32 +630,15 @@ class BeakResourceListPage extends HookWidget {
         resource: resource,
         variant: OiResourcePageVariant.list,
         actions: pageActions,
-        filters: sharedQuery != null
-            ? null
-            : switch (filters) {
-                [] => null,
-                final List<BeakFilterDef> active => BeakFilterBar(
-                  filters: active,
-                  dataSource: dataSource,
-                  onChanged: (combined) => filter.value = combined,
-                ),
-              },
-        child: sharedQuery != null
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (definition!.header case final BeakBlock header)
-                    BeakBlockHost(block: header),
-                  BeakListToolbar(
-                    controller: sharedQuery,
-                    definition: definition,
-                    source: dataSource,
-                    filters: filters,
-                  ),
-                  Expanded(child: table),
-                ],
-              )
-            : table,
+        filters: switch (filters) {
+          [] => null,
+          final List<BeakFilterDef> active => BeakFilterBar(
+            filters: active,
+            dataSource: dataSource,
+            onChanged: (combined) => filter.value = combined,
+          ),
+        },
+        child: table,
       );
     }
 
@@ -721,9 +681,7 @@ class BeakResourceShowPage extends HookWidget {
   Widget build(BuildContext context) {
     final panelAccess = BeakPanelAccess.of(context);
     final screen = resource.screenFor(BeakScreenRole.read);
-    final registry = beakDependencies(context).isRegistered<BeakModelRegistry>()
-        ? beakDependencies(context)<BeakModelRegistry>()
-        : null;
+    final registry = beakDependencies(context).maybeGet<BeakModelRegistry>();
     final layout = useMemoized(
       () => screen is BeakFormScreen
           ? null
@@ -739,53 +697,15 @@ class BeakResourceShowPage extends HookWidget {
         form: screen,
         resource: resource,
         variant: OiResourcePageVariant.show,
-        child: BeakConfiguredForm(
-          frameBuilder: _pageFrame(
-            screen,
-            resource,
-            OiResourcePageVariant.show,
-          ),
-          onClose: () => context.go(
-            BeakBackButton.destination(
-              GoRouterState.of(context).uri,
-              resource.route,
-            ),
-          ),
-          filePicker: resource.filePicker,
-          uploader: resource.uploader,
-          registry: registry,
-          model: resource.model,
+        child: _ResourceForm(
+          resource: resource,
           dataSource: dataSource,
-          recordId: recordId,
+          screen: screen,
+          variant: OiResourcePageVariant.show,
           mode: BeakFormMode.read,
+          model: resource.model,
+          recordId: recordId,
           canEdit: resource.allowsEditTo(panelAccess),
-          submitAction: screen.submitAction,
-          submitLabel: screen.submitLabel,
-          submitIcon: screen.submitIcon,
-          outlinedCancel: screen.outlinedCancel,
-          showActionsWhileEditing: screen.showActionsWhileEditing,
-          editLabel: screen.editLabel,
-          prominentEdit: screen.prominentEdit,
-          compactActions: screen.compactActions,
-          showChangeBar: screen.showChangeBar,
-          header: screen.header,
-          recordHeader: screen.recordHeader,
-          aside:
-              screen.aside ??
-              (screen.showMetadataAside
-                  ? beakMetadataAside(context, resource.model)
-                  : null),
-          asideWidthInPixels: screen.asideWidthInPixels,
-          asideFraction: screen.asideFraction,
-          asideFooter: screen.asideFooter,
-          footer: screen.footer,
-          navigation: screen.navigation,
-          navigationDescription: screen.navigationDescription,
-          layout: screen.layout,
-          steps: screen.steps,
-          drafts: screen.drafts,
-          reviewBeforeSave: screen.reviewBeforeSave,
-          showInspector: screen.showInspector,
         ),
       );
     }
@@ -903,53 +823,17 @@ class BeakResourceCreatePage extends HookWidget {
       resource: resource,
       variant: OiResourcePageVariant.create,
       title: BeakLocalizations.of(context).createTitle(resource.effectiveLabel),
-      child: BeakConfiguredForm(
-        frameBuilder: _pageFrame(form, resource, OiResourcePageVariant.create),
-        onClose: () => router.go(
-          BeakBackButton.destination(
-            GoRouterState.of(context).uri,
-            resource.route,
-          ),
-        ),
-        filePicker: resource.filePicker,
-        uploader: resource.uploader,
-        registry: beakDependencies(context).isRegistered<BeakModelRegistry>()
-            ? beakDependencies(context)<BeakModelRegistry>()
-            : null,
-        model: resource.model.createModel ?? resource.model,
+      child: _ResourceForm(
+        resource: resource,
         dataSource: dataSource,
+        screen: form,
+        variant: OiResourcePageVariant.create,
         mode: BeakFormMode.create,
+        model: resource.model.createModel ?? resource.model,
         initialValues: switch (extra) {
           final BeakRecord record => record,
           _ => null,
         },
-        submitAction: form?.submitAction,
-        submitLabel: form?.submitLabel,
-        submitIcon: form?.submitIcon,
-        outlinedCancel: form?.outlinedCancel ?? false,
-        showActionsWhileEditing: form?.showActionsWhileEditing ?? true,
-        editLabel: form?.editLabel,
-        prominentEdit: form?.prominentEdit ?? false,
-        compactActions: form?.compactActions ?? false,
-        showChangeBar: form?.showChangeBar ?? false,
-        header: form?.header,
-        recordHeader: form?.recordHeader,
-        aside:
-            form?.aside ??
-            ((form?.showMetadataAside ?? true)
-                ? beakMetadataAside(context, resource.model)
-                : null),
-        asideWidthInPixels: form?.asideWidthInPixels ?? 360,
-        asideFraction: form?.asideFraction,
-        asideFooter: form?.asideFooter,
-        footer: form?.footer,
-        navigation: form?.navigation ?? BeakWizardNavigation.inline,
-        navigationDescription: form?.navigationDescription,
-        layout: form?.layout,
-        steps: form?.steps ?? const [],
-        drafts: form?.drafts,
-        reviewBeforeSave: form?.reviewBeforeSave ?? false,
-        showInspector: form?.showInspector ?? false,
         valueMode: _valueModeOf(resource.model),
         onSaved: (_) => router.go(
           BeakBackButton.destination(
@@ -1001,50 +885,14 @@ class BeakResourceEditPage extends HookWidget {
       form: form,
       resource: resource,
       variant: OiResourcePageVariant.edit,
-      child: BeakConfiguredForm(
-        frameBuilder: _pageFrame(form, resource, OiResourcePageVariant.edit),
-        onClose: () => router.go(
-          BeakBackButton.destination(
-            GoRouterState.of(context).uri,
-            resource.route,
-          ),
-        ),
-        filePicker: resource.filePicker,
-        uploader: resource.uploader,
-        registry: beakDependencies(context).isRegistered<BeakModelRegistry>()
-            ? beakDependencies(context)<BeakModelRegistry>()
-            : null,
-        model: resource.model.editModel ?? resource.model,
+      child: _ResourceForm(
+        resource: resource,
         dataSource: dataSource,
-        recordId: recordId,
+        screen: form,
+        variant: OiResourcePageVariant.edit,
         mode: BeakFormMode.edit,
-        submitAction: form?.submitAction,
-        submitLabel: form?.submitLabel,
-        submitIcon: form?.submitIcon,
-        outlinedCancel: form?.outlinedCancel ?? false,
-        showActionsWhileEditing: form?.showActionsWhileEditing ?? true,
-        editLabel: form?.editLabel,
-        prominentEdit: form?.prominentEdit ?? false,
-        compactActions: form?.compactActions ?? false,
-        showChangeBar: form?.showChangeBar ?? false,
-        header: form?.header,
-        recordHeader: form?.recordHeader,
-        aside:
-            form?.aside ??
-            ((form?.showMetadataAside ?? true)
-                ? beakMetadataAside(context, resource.model)
-                : null),
-        asideWidthInPixels: form?.asideWidthInPixels ?? 360,
-        asideFraction: form?.asideFraction,
-        asideFooter: form?.asideFooter,
-        footer: form?.footer,
-        navigation: form?.navigation ?? BeakWizardNavigation.inline,
-        navigationDescription: form?.navigationDescription,
-        layout: form?.layout,
-        steps: form?.steps ?? const [],
-        drafts: form?.drafts,
-        reviewBeforeSave: form?.reviewBeforeSave ?? false,
-        showInspector: form?.showInspector ?? false,
+        model: resource.model.editModel ?? resource.model,
+        recordId: recordId,
         valueMode: _valueModeOf(resource.model),
         editValues: editLoader,
         onSaved: (_) => router.go(
@@ -1054,6 +902,95 @@ class BeakResourceEditPage extends HookWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The form of a generated show, create or edit page, configured by the
+/// resource's form screen or, without one, by [BeakFormScreen]'s defaults.
+class _ResourceForm extends StatelessWidget {
+  const _ResourceForm({
+    required this.resource,
+    required this.dataSource,
+    required this.screen,
+    required this.variant,
+    required this.mode,
+    required this.model,
+    this.recordId,
+    this.canEdit = true,
+    this.initialValues,
+    this.valueMode = BeakFormValueMode.populated,
+    this.editValues,
+    this.onSaved,
+  });
+
+  final BeakResource resource;
+  final BeakDataSource dataSource;
+
+  /// The resource's form screen for this page; null uses the defaults.
+  final BeakFormScreen? screen;
+  final OiResourcePageVariant variant;
+  final BeakFormMode mode;
+
+  /// The model the form edits: the resource's, or its create or edit command.
+  final BeakModel model;
+  final Object? recordId;
+  final bool canEdit;
+  final BeakRecord? initialValues;
+  final BeakFormValueMode valueMode;
+  final Future<BeakRecord> Function(Object id)? editValues;
+  final void Function(BeakRecord record)? onSaved;
+
+  @override
+  Widget build(BuildContext context) {
+    final form = screen ?? const BeakFormScreen();
+    return BeakConfiguredForm(
+      frameBuilder: _pageFrame(screen, resource, variant),
+      onClose: () => context.go(
+        BeakBackButton.destination(
+          GoRouterState.of(context).uri,
+          resource.route,
+        ),
+      ),
+      filePicker: resource.filePicker,
+      uploader: resource.uploader,
+      registry: beakDependencies(context).maybeGet<BeakModelRegistry>(),
+      model: model,
+      dataSource: dataSource,
+      recordId: recordId,
+      initialValues: initialValues,
+      mode: mode,
+      canEdit: canEdit,
+      valueMode: valueMode,
+      editValues: editValues,
+      onSaved: onSaved,
+      submitAction: form.submitAction,
+      submitLabel: form.submitLabel,
+      submitIcon: form.submitIcon,
+      outlinedCancel: form.outlinedCancel,
+      showActionsWhileEditing: form.showActionsWhileEditing,
+      editLabel: form.editLabel,
+      prominentEdit: form.prominentEdit,
+      compactActions: form.compactActions,
+      showChangeBar: form.showChangeBar,
+      header: form.header,
+      recordHeader: form.recordHeader,
+      aside:
+          form.aside ??
+          (form.showMetadataAside
+              ? beakMetadataAside(context, resource.model)
+              : null),
+      asideWidthInPixels: form.asideWidthInPixels,
+      asideFraction: form.asideFraction,
+      asideFooter: form.asideFooter,
+      footer: form.footer,
+      navigation: form.navigation,
+      navigationDescription: form.navigationDescription,
+      layout: form.layout,
+      steps: form.steps,
+      drafts: form.drafts,
+      reviewBeforeSave: form.reviewBeforeSave,
+      showInspector: form.showInspector,
     );
   }
 }
@@ -1078,10 +1015,7 @@ Future<void> _executeModelAction({
   final dependencies = beakDependencies(context);
   final config = dependencies<BeakPanelConfig>();
   final auth =
-      config.auth?.adapter ??
-      (dependencies.isRegistered<BeakSessionStore>()
-          ? dependencies<BeakSessionStore>()
-          : null);
+      config.auth?.adapter ?? dependencies.maybeGet<BeakSessionStore>();
   final principal = switch (auth?.state.value) {
     BeakAuthAuthenticated(:final identity) => identity.id,
     _ => null,
@@ -1092,14 +1026,18 @@ Future<void> _executeModelAction({
     recordId: recordId,
     action: action,
     principal: principal,
-    registry: dependencies.isRegistered<BeakModelRegistry>()
-        ? dependencies<BeakModelRegistry>()
-        : null,
+    registry: dependencies.maybeGet<BeakModelRegistry>(),
+    strings: () => BeakLocalizations.of(context),
     prepare: (session) async {
       if (!context.mounted) return null;
       final arguments =
           await (prepare?.call(session) ??
-              showBeakActionInput(context, session, action));
+              showBeakActionInput(
+                context,
+                session,
+                action,
+                strings: BeakLocalizations.of(context),
+              ));
       final currentPrincipal = switch (auth?.state.value) {
         BeakAuthAuthenticated(:final identity) => identity.id,
         _ => null,
@@ -1125,19 +1063,10 @@ final class _ModelActionButton extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pending = useState(false);
+    final pending = useBeakPending();
     return OiButton.secondary(
       label: action.label,
-      onTap: pending.value
-          ? null
-          : () async {
-              pending.value = true;
-              try {
-                await onRun();
-              } finally {
-                if (context.mounted) pending.value = false;
-              }
-            },
+      onTap: pending.isPending ? null : () => pending.run(onRun),
     );
   }
 }
@@ -1298,7 +1227,8 @@ class _FloatingSelectionBar extends HookWidget {
   final BeakTableSelection selection;
   @override
   Widget build(BuildContext context) {
-    final pending = useState<String?>(null);
+    final pending = useBeakPending();
+    final running = useState<String?>(null);
     return OiBulkBar(
       selectedCount: selection.ids.length,
       totalCount: selection.total,
@@ -1306,9 +1236,10 @@ class _FloatingSelectionBar extends HookWidget {
       compact: true,
       inverse: true,
       showSelectAll: false,
-      onDismiss: pending.value == null ? selection.clear : null,
+      onDismiss: pending.isPending ? null : selection.clear,
       labels: OiBulkBarLabels(
-        selectionCount: (count, _, _) => '$count $recordNoun selected',
+        selectionCount: (count, _, _) =>
+            BeakLocalizations.of(context).selectedCount(count),
       ),
       actions: [
         for (final action in actions)
@@ -1320,15 +1251,11 @@ class _FloatingSelectionBar extends HookWidget {
             variant: action.destructive
                 ? OiBulkActionVariant.destructive
                 : OiBulkActionVariant.ghost,
-            loading: pending.value == action.id,
+            loading: pending.isPending && running.value == action.id,
             onTap: () async {
-              if (pending.value != null) return;
-              pending.value = action.id;
-              try {
-                await action.onRun([...selection.ids]);
-              } finally {
-                if (context.mounted) pending.value = null;
-              }
+              if (pending.isPending) return;
+              running.value = action.id;
+              await pending.run(() => action.onRun([...selection.ids]));
             },
           ),
       ],

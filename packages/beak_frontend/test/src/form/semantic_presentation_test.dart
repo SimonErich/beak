@@ -265,7 +265,7 @@ final class _Model extends BeakModel {
     label: 'Percent',
     precision: 4,
     filterable: true,
-    semantic: BeakSemantic.percentage(scale: 1),
+    semantic: BeakSemantic.percentage(percentageScale: 1),
   );
   static const email = BeakStringColumn(
     key: 'email',

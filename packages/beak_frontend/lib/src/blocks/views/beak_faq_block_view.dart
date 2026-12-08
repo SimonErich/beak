@@ -17,7 +17,7 @@ class _BeakFaqBlockView extends HookWidget {
         table: block.model.table,
         filter: block.filter,
         sorts: [
-          if (block.sortField case final BeakColumn column)
+          if (block.sortField?.column case final BeakColumn column)
             BeakSort(column.key),
         ],
         pagination: _modulePage,
@@ -26,18 +26,18 @@ class _BeakFaqBlockView extends HookWidget {
 
     return _withTruncationNote(
       context,
-      rows.value,
+      rows,
       OiHelpCenter(
         label: block.label,
         showContact: false,
         showKnowledgeBase: false,
         showFeedback: false,
         faq: [
-          for (final record in rows.value.records)
+          for (final record in rows.records)
             OiFaqItem(
-              question: _readString(record, block.questionField) ?? '',
-              answer: _readString(record, block.answerField) ?? '',
-              category: _readString(record, block.categoryField),
+              question: _readString(record, block.questionField.column) ?? '',
+              answer: _readString(record, block.answerField.column) ?? '',
+              category: _readString(record, block.categoryField?.column),
             ),
         ],
       ),

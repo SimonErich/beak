@@ -1,11 +1,48 @@
-import 'dart:convert';
-
 import '../query/beak_query_controller.dart';
 
 /// The canonical route paths of a Beak panel — every navigation and route
 /// registration derives from these builders, so the path shapes live in
 /// exactly one place.
 abstract final class BeakRoutes {
+  /// The panel's home, which forwards to its first destination.
+  static const String home = '/';
+
+  /// The access-denied page.
+  static const String forbidden = '/403';
+
+  /// The server-error page.
+  static const String serverError = '/500';
+
+  /// The sign-in page.
+  static const String login = '/login';
+
+  /// The registration page.
+  static const String register = '/register';
+
+  /// The password-recovery page.
+  static const String recover = '/recover';
+
+  /// The idle-lock screen.
+  static const String lock = '/lock';
+
+  /// The maintenance page.
+  static const String maintenance = '/maintenance';
+
+  /// The coming-soon page.
+  static const String comingSoon = '/coming-soon';
+
+  /// The name of the path parameter that carries a record id.
+  static const String idParameter = 'id';
+
+  /// The route pattern of the create page below the list at [listPath].
+  static String createPattern(String listPath) => '$listPath/create';
+
+  /// The route pattern of the show page below the list at [listPath].
+  static String showPattern(String listPath) => '$listPath/:$idParameter';
+
+  /// The route pattern of the edit page below the list at [listPath].
+  static String editPattern(String listPath) => '${showPattern(listPath)}/edit';
+
   /// The list page of [table], opened on its [preset] tab when one is
   /// named.
   static String list(String table, {String? preset}) =>
@@ -17,9 +54,7 @@ abstract final class BeakRoutes {
       : Uri(
           path: path,
           queryParameters: {
-            'list': base64Url.encode(
-              utf8.encode(jsonEncode(BeakQueryState(preset: preset).toJson())),
-            ),
+            BeakQueryState.uriParameter: BeakQueryState(preset: preset).encoded,
           },
         ).toString();
 

@@ -12,7 +12,7 @@ import 'package:beak_core/beak_core.dart';
 /// ```dart
 /// final repository = BeakUploadRepository(uploadClient);
 /// final result = await repository.upload(
-///   'products',
+///   const ProductModel().table,
 ///   ProductModel.image.column,
 ///   file,
 /// );

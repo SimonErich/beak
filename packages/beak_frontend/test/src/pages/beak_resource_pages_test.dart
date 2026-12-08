@@ -211,6 +211,57 @@ void main() {
     expect(find.text('First note'), findsNothing);
   });
 
+  testWidgets('a relation link opens the record by its own primary key', (
+    tester,
+  ) async {
+    final source = FakeDataSource(
+      models: const [_TicketModel(), _OwnerModel()],
+      records: {
+        'tickets': {
+          't1': BeakRecord.fromRow(const {
+            'id': 't1',
+            'title': 'Broken',
+            'owner_ref': 'o7',
+          }),
+        },
+        'owners': {
+          'o7': BeakRecord.fromRow(const {
+            'id': 'unrelated',
+            'owner_ref': 'o7',
+            'name': 'Ada',
+          }),
+        },
+      },
+    );
+    await tester.binding.setSurfaceSize(const Size(1500, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      BeakPanel(
+        config: const BeakPanelConfig(
+          title: 'Beak Admin',
+          resources: [
+            BeakResource(model: _TicketModel()),
+            BeakResource(model: _OwnerModel()),
+          ],
+        ),
+        dataSource: source,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tickets').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Ada'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<BeakResourceShowPage>(find.byType(BeakResourceShowPage)),
+      isA<BeakResourceShowPage>()
+          .having((page) => page.resource.model.table, 'table', 'owners')
+          .having((page) => page.recordId, 'record', 'o7'),
+    );
+  });
+
   // --8<-- [start:showPageQueryTest]
   testWidgets('the show page costs one query, relations included', (
     tester,
@@ -388,4 +439,57 @@ abstract final class NotePageRelations {
     displayColumnKey: 'text',
     foreignKey: 'note_id',
   );
+}
+
+/// A model whose to-one target keys its rows by a column not named `id`.
+final class _TicketModel extends BeakModel {
+  const _TicketModel();
+
+  @override
+  String get table => 'tickets';
+
+  @override
+  String get displayColumnKey => 'title';
+
+  @override
+  List<BeakColumn> get columns => const [
+    BeakStringColumn(key: 'id', label: 'Id'),
+    BeakStringColumn(key: 'title', label: 'Title'),
+    BeakStringColumn(key: 'owner_ref', label: 'Owner'),
+  ];
+
+  @override
+  List<BeakRelationship> get relationships => const [
+    BeakBelongsTo(
+      key: 'owner',
+      label: 'Owner',
+      relatedTable: 'owners',
+      displayColumnKey: 'name',
+      foreignKey: 'owner_ref',
+    ),
+  ];
+
+  @override
+  List<BeakModel> get relatedModels => const [_OwnerModel()];
+}
+
+/// A related model keyed by `owner_ref`.
+final class _OwnerModel extends BeakModel {
+  const _OwnerModel();
+
+  @override
+  String get table => 'owners';
+
+  @override
+  String get displayColumnKey => 'name';
+
+  @override
+  List<BeakColumn> get columns => const [
+    BeakStringColumn(key: 'id', label: 'Id'),
+    BeakStringColumn(key: 'owner_ref', label: 'Reference'),
+    BeakStringColumn(key: 'name', label: 'Name'),
+  ];
+
+  @override
+  BeakColumn get primaryKey => columns[1];
 }

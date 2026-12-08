@@ -1,6 +1,8 @@
-import 'package:meta/meta.dart';
+import 'package:flutter/widgets.dart';
 
 import '../auth/beak_auth_adapter.dart';
+import '../auth/beak_session_store.dart';
+import '../di/beak_locator.dart';
 
 /// Authentication screens over one existing backend session authority.
 ///
@@ -43,4 +45,9 @@ final class BeakAuthConfig {
 
   /// Validates unlocking; an absent callback never accepts a password.
   final Future<bool> Function(String password)? onUnlock;
+
+  /// The session authority the panel signs people in through: [adapter], else
+  /// the session store registered for the panel above [context].
+  BeakAuthAdapter? resolveAdapter(BuildContext context) =>
+      adapter ?? beakDependencies(context).maybeGet<BeakSessionStore>();
 }

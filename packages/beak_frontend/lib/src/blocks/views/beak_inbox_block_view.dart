@@ -24,7 +24,7 @@ class _BeakInboxBlockView extends HookWidget {
         table: block.model.table,
         filter: block.filter,
         sorts: [
-          if (block.timeField case final BeakColumn column)
+          if (block.timeField?.column case final BeakColumn column)
             BeakSort(column.key, descending: true),
         ],
         relationLoads: [?block.folderRelation?.relationLoad],
@@ -34,9 +34,9 @@ class _BeakInboxBlockView extends HookWidget {
     final selectedRow = useState<BeakRecord?>(null);
     final selectedFolder = useState<String?>(null);
 
-    final List<String> folders = _folderLabels(rows.value.records);
+    final List<String> folders = _folderLabels(rows.records);
     final List<BeakRecord> visible = [
-      for (final record in rows.value.records)
+      for (final record in rows.records)
         if (selectedFolder.value == null ||
             _folderOf(record) == selectedFolder.value)
           record,
@@ -44,7 +44,7 @@ class _BeakInboxBlockView extends HookWidget {
 
     return _withTruncationNote(
       context,
-      rows.value,
+      rows,
       OiThreeColumnLayout(
         label: block.label,
         leftColumnWidth: block.leftWidthInPixels,
@@ -58,12 +58,12 @@ class _BeakInboxBlockView extends HookWidget {
 
   /// Whether the rail filters (a folder relation is bound) or is static.
   bool get _railFilters =>
-      block.folderRelation != null && block.folderLabelField != null;
+      block.folderRelation != null && block.folderLabelField?.column != null;
 
   /// The related folder label of [record], or `null` when unbound/unloaded.
   String? _folderOf(BeakRecord record) {
     final BeakToOneField? relation = block.folderRelation;
-    final BeakColumn? label = block.folderLabelField;
+    final BeakColumn? label = block.folderLabelField?.column;
     if (relation == null || label == null) {
       return null;
     }
@@ -116,10 +116,10 @@ class _BeakInboxBlockView extends HookWidget {
 
   /// Whether [record] is unread, honoring whichever convention is bound.
   bool _isUnread(BeakRecord record) {
-    if (block.unreadField case final BeakColumn column) {
+    if (block.unreadField?.column case final BeakColumn column) {
       return _readBool(record, column);
     }
-    if (block.readField case final BeakColumn column) {
+    if (block.readField?.column case final BeakColumn column) {
       return !_readBool(record, column);
     }
     return false;
@@ -138,10 +138,10 @@ class _BeakInboxBlockView extends HookWidget {
       leading: _isUnread(record)
           ? const OiIcon.decorative(icon: OiIcons.circleSmall, size: 10)
           : null,
-      title: _readString(record, block.subjectField) ?? '',
+      title: _readString(record, block.subjectField.column) ?? '',
       subtitle:
-          _readString(record, block.previewField) ??
-          _readString(record, block.senderField),
+          _readString(record, block.previewField?.column) ??
+          _readString(record, block.senderField.column),
       trailing: _timeLabel(context, record),
       selected: identical(record, selected.value),
       onTap: () => selected.value = record,
@@ -149,7 +149,7 @@ class _BeakInboxBlockView extends HookWidget {
   );
 
   Widget? _timeLabel(BuildContext context, BeakRecord record) {
-    final BeakColumn? column = block.timeField;
+    final BeakColumn? column = block.timeField?.column;
     if (column == null) {
       return null;
     }
@@ -175,15 +175,15 @@ class _BeakInboxBlockView extends HookWidget {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: OiKeyValue.group(
-        title: _readString(record, block.subjectField),
+        title: _readString(record, block.subjectField.column),
         children: [
           OiKeyValue(
-            label: block.senderField.label,
-            value: _readString(record, block.senderField),
+            label: block.senderField.column.label,
+            value: _readString(record, block.senderField.column),
           ),
-          if (block.previewField case final BeakColumn column)
+          if (block.previewField?.column case final BeakColumn column)
             OiKeyValue(label: column.label, value: _readString(record, column)),
-          if (block.timeField case final BeakColumn column)
+          if (block.timeField?.column case final BeakColumn column)
             OiKeyValue(
               label: column.label,
               value: beakCellText(

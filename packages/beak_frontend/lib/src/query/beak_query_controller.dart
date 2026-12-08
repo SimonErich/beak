@@ -4,10 +4,10 @@ import 'dart:math' as math;
 import 'package:beak_core/beak_core.dart';
 import 'package:signals/signals.dart';
 
-import '../state/beak_view_model.dart';
 import '../data/beak_resource_repository.dart';
-import '../filters/beak_filter_widget.dart';
+import '../filters/beak_filter_def.dart';
 import '../presentation/beak_record_template.dart';
+import '../state/beak_view_model.dart';
 
 /// A named, counted view over the same resource and permanent query scope.
 final class BeakQueryPreset {
@@ -141,6 +141,32 @@ final class BeakQueryState {
   };
   // --8<-- [end:BeakQueryStateJson]
 
+  /// The query parameter a list's state travels in.
+  static const String uriParameter = 'list';
+
+  /// This state as the value of [uriParameter]: url-safe base64 of its JSON.
+  String get encoded => base64Url.encode(utf8.encode(jsonEncode(toJson())));
+
+  /// Decodes a value written by [encoded].
+  ///
+  /// Throws a [BeakConfigurationException] when [encoded] is too large or is
+  /// not a state this version wrote.
+  factory BeakQueryState.decode(String encoded) {
+    if (encoded.length > 16384) {
+      throw const BeakConfigurationException('Saved list state is too large.');
+    }
+    try {
+      return switch (jsonDecode(utf8.decode(base64Url.decode(encoded)))) {
+        final Map<String, Object?> value => BeakQueryState.fromJson(value),
+        _ => throw const BeakConfigurationException(
+          'Invalid saved list state.',
+        ),
+      };
+    } on FormatException {
+      throw const BeakConfigurationException('Invalid saved list state.');
+    }
+  }
+
   /// Decodes only the current version and rejects malformed state.
   factory BeakQueryState.fromJson(Map<String, Object?> json) {
     if (json['version'] != 1 || json['filters'] is! Map<String, Object?>) {
@@ -265,6 +291,14 @@ final class BeakQueryController extends BeakViewModel {
     });
   }
 
+  /// How many records [spec] matches on [source], or why that is unknown.
+  Future<BeakResult<int>> countOf(
+    BeakDataSource source,
+    BeakQuerySpec spec,
+  ) async => (await BeakResourceRepository(
+    source,
+  ).query(spec.paginate(page: 1, perPage: 1))).map((page) => page.total);
+
   /// Full server query; table pagination does not affect summary filtering.
   BeakQuerySpec get query => queryFor(_state.value);
 
@@ -272,37 +306,41 @@ final class BeakQueryController extends BeakViewModel {
   /// [excludingFilter] omits one editable facet, preserving permanent scopes.
   BeakQuerySpec queryFor(BeakQueryState value, {String? excludingFilter}) {
     _checkState(value);
-    final preset = presets
-        .where((preset) => preset.key == value.preset)
-        .firstOrNull;
+    final preset = presetOf(value);
     final searchKeys = searchFields.isEmpty
         ? [
             for (final column in model.columns)
               if (column.searchable) column.key,
           ]
         : [for (final field in searchFields) field.qualifiedKey];
-    return BeakQuerySpec(
-      table: model.table,
-      filter: BeakFilter.allOf([
-        ?base.filter,
-        ?preset?.filter,
-        for (final entry in effectiveFilters(value).entries)
-          if (entry.key != excludingFilter) entry.value,
-      ]),
-      search: value.search.trim().isEmpty || searchKeys.isEmpty
-          ? base.search
-          : BeakSearch(value.search.trim(), searchKeys),
-      sorts: value.sorts,
-      relationLoads: base.relationLoads,
-      pagination: BeakPagination(page: value.page, perPage: value.perPage),
-      withTrashed: base.withTrashed,
-    );
+    return base
+        .replacingFilter(
+          BeakFilter.allOf([
+            ?base.filter,
+            ?preset?.filter,
+            for (final entry in effectiveFilters(value).entries)
+              if (entry.key != excludingFilter) entry.value,
+          ]),
+        )
+        .replacingSearch(
+          value.search.trim().isEmpty || searchKeys.isEmpty
+              ? base.search
+              : BeakSearch(value.search.trim(), searchKeys),
+        )
+        .copyWith(
+          sorts: value.sorts,
+          pagination: BeakPagination(page: value.page, perPage: value.perPage),
+        );
   }
+
+  /// The preset [value] selects, or null when it selects none.
+  BeakQueryPreset? presetOf(BeakQueryState value) =>
+      presets.where((preset) => preset.key == value.preset).firstOrNull;
 
   /// Preset defaults plus explicitly supplied filter values.
   Map<String, BeakFilter> effectiveFilters(BeakQueryState value) => {
     for (final entry in {
-      for (final preset in presets.where((p) => p.key == value.preset))
+      for (final preset in [?presetOf(value)])
         for (final entry in preset.defaults.entries) entry.key.key: entry.value,
       ...value.filters,
     }.entries)
@@ -316,17 +354,19 @@ final class BeakQueryController extends BeakViewModel {
   };
 
   /// A preset badge counts the permanent scope plus that preset, not page filters.
-  BeakQuerySpec countQuery(BeakQueryPreset preset) => BeakQuerySpec(
-    table: model.table,
-    filter: BeakFilter.allOf([
-      ?base.filter,
-      ?preset.filter,
-      ...preset.defaults.values,
-    ]),
-    search: base.search,
-    pagination: const BeakPagination(perPage: 1),
-    withTrashed: base.withTrashed,
-  );
+  BeakQuerySpec countQuery(BeakQueryPreset preset) => base
+      .replacingFilter(
+        BeakFilter.allOf([
+          ?base.filter,
+          ?preset.filter,
+          ...preset.defaults.values,
+        ]),
+      )
+      .copyWith(
+        sorts: const [],
+        relationLoads: const [],
+        pagination: const BeakPagination(perPage: 1),
+      );
 
   /// Replaces user choices atomically, for history navigation or a saved view.
   void restore(BeakQueryState value) {
@@ -362,7 +402,7 @@ final class BeakQueryController extends BeakViewModel {
   Map<String, BeakFilter> _withClearedDefaults(
     Map<String, BeakFilter> filters,
   ) => {
-    for (final preset in presets.where((p) => p.key == _state.value.preset))
+    for (final preset in [?presetOf(_state.value)])
       for (final definition in preset.defaults.keys)
         if (!filters.containsKey(definition.key))
           definition.key: const BeakAndFilter([]),
@@ -390,8 +430,7 @@ final class BeakQueryController extends BeakViewModel {
 
   /// Available columns for the selected preset.
   List<BeakTableColumn> get availableColumns =>
-      presets.where((p) => p.key == _state.value.preset).firstOrNull?.columns ??
-      columns;
+      presetOf(_state.value)?.columns ?? columns;
   String? _columnCacheKey;
   List<BeakTableColumn>? _columnCache;
 
@@ -449,9 +488,7 @@ final class BeakQueryController extends BeakViewModel {
   void _checkState(BeakQueryState value) {
     _checkPreset(value.preset);
     final keys = value.visibleColumns;
-    final available =
-        presets.where((p) => p.key == value.preset).firstOrNull?.columns ??
-        columns;
+    final available = presetOf(value)?.columns ?? columns;
     if (keys != null &&
         (keys.isEmpty ||
             keys.toSet().length != keys.length ||
@@ -469,34 +506,20 @@ final class BeakQueryController extends BeakViewModel {
   }
 
   /// Writes only this list's parameter and preserves unrelated query parameters.
-  Uri writeUri(Uri uri, {String parameter = 'list'}) => uri.replace(
-    queryParameters: {
-      ...uri.queryParameters,
-      parameter: base64Url.encode(
-        utf8.encode(jsonEncode(_state.value.toJson())),
-      ),
-    },
-  );
+  Uri writeUri(Uri uri, {String parameter = BeakQueryState.uriParameter}) =>
+      uri.replace(
+        queryParameters: {
+          ...uri.queryParameters,
+          parameter: _state.value.encoded,
+        },
+      );
 
   /// Reads a bookmarked view. A missing parameter leaves the default untouched.
-  static BeakQueryState? readUri(Uri uri, {String parameter = 'list'}) {
-    final encoded = uri.queryParameters[parameter];
-    if (encoded == null) return null;
-    if (encoded.length > 16384) {
-      throw const BeakConfigurationException('Saved list state is too large.');
-    }
-    try {
-      final Object? decoded = jsonDecode(
-        utf8.decode(base64Url.decode(encoded)),
-      );
-      return switch (decoded) {
-        final Map<String, Object?> value => BeakQueryState.fromJson(value),
-        _ => throw const BeakConfigurationException(
-          'Invalid saved list state.',
-        ),
-      };
-    } on FormatException {
-      throw const BeakConfigurationException('Invalid saved list state.');
-    }
-  }
+  static BeakQueryState? readUri(
+    Uri uri, {
+    String parameter = BeakQueryState.uriParameter,
+  }) => switch (uri.queryParameters[parameter]) {
+    null => null,
+    final String encoded => BeakQueryState.decode(encoded),
+  };
 }

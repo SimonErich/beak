@@ -7,12 +7,12 @@ import 'beak_auth_adapter.dart';
 ///
 /// Registered as a singleton by `registerBeakDependencies`, which also points
 /// the [BeakClient]'s token provider at it — so signing in through
-/// [BeakSessionStore.signIn] authenticates every later request without any
+/// [BeakSessionStore.login] authenticates every later request without any
 /// wiring in between.
 ///
 /// ```dart
 /// final store = beakDependencies(context)<BeakSessionStore>();
-/// await store.signIn(username: email, password: password);
+/// final result = await store.login(email: email, password: password);
 /// ```
 final class BeakSessionStore extends BeakAuthAdapter {
   /// Creates an empty store over [client].
@@ -37,17 +37,9 @@ final class BeakSessionStore extends BeakAuthAdapter {
   /// Whether someone is signed in.
   bool get isSignedIn => _session.value != null;
 
-  /// Signs in and remembers the session.
+  /// Signs in with [email] (a username works too) and remembers the session.
   ///
-  /// Returns whether authentication completed. Use [login] when the caller
-  /// needs to distinguish credential rejection from another typed failure.
-  Future<bool> signIn({
-    required String username,
-    required String password,
-  }) async {
-    return (await login(email: username, password: password)).isOk;
-  }
-
+  /// A rejected credential and a failed transport come back as the failure.
   @override
   Future<BeakResult<void>> login({
     required String email,
@@ -63,7 +55,10 @@ final class BeakSessionStore extends BeakAuthAdapter {
       }
       _session.value = session;
       _state.value = BeakAuthAuthenticated(
-        BeakAuthIdentity(id: session.principalId, roles: session.roles),
+        BeakAuthIdentity(
+          id: session.principal.id,
+          roles: session.principal.roles,
+        ),
       );
       return const BeakOk(null);
     } on BeakException catch (error) {
@@ -78,10 +73,20 @@ final class BeakSessionStore extends BeakAuthAdapter {
   @override
   Future<BeakResult<void>> refresh() async => const BeakOk(null);
 
+  /// Ends the session, server-side included.
+  ///
+  /// The local session is gone before the server confirms, so the panel never
+  /// shows a signed-in state while the revocation is in flight.
   @override
   Future<BeakResult<void>> logout() async {
+    _authIntent++;
+    final BeakSession? current = _session.value;
+    _session.value = null;
+    _state.value = const BeakAuthGuest();
     try {
-      await signOut();
+      if (current != null) {
+        await client.logout(current.token);
+      }
       return const BeakOk(null);
     } on BeakException catch (error) {
       return BeakErr(error);
@@ -89,17 +94,6 @@ final class BeakSessionStore extends BeakAuthAdapter {
       return const BeakErr(
         BeakConfigurationException('Session revocation failed.'),
       );
-    }
-  }
-
-  /// Ends the session, server-side included.
-  Future<void> signOut() async {
-    _authIntent++;
-    final BeakSession? current = _session.value;
-    _session.value = null;
-    _state.value = const BeakAuthGuest();
-    if (current != null) {
-      await client.logout(current.token);
     }
   }
 }

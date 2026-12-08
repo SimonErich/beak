@@ -2,6 +2,7 @@ import 'package:beak_core/beak_core.dart';
 import 'package:signals/signals.dart';
 
 import '../form/beak_form_session.dart';
+import '../localization/beak_localizations.dart';
 
 /// The result of a command, including an unresolved server receipt.
 final class BeakModelActionOutcome {
@@ -70,6 +71,8 @@ final class BeakModelActionRunner {
   ReadonlySignal<List<BeakPendingModelAction>> get unresolved => _unresolved;
 
   /// Confirms/collects inputs once, then uses the existing graph transaction.
+  ///
+  /// Messages the runner words itself use [strings], English by default.
   Future<BeakModelActionOutcome> execute({
     required BeakModel model,
     required BeakDataSource source,
@@ -78,6 +81,7 @@ final class BeakModelActionRunner {
     required Future<BeakRecord?> Function(BeakFormSession) prepare,
     Object? principal,
     BeakModelRegistry? registry,
+    BeakLocalizations Function() strings = _english,
   }) {
     if (_disposed) throw StateError('Command runner was disposed.');
     final key = (principal, model.table, recordId.toString(), action.name);
@@ -90,6 +94,7 @@ final class BeakModelActionRunner {
           action,
           prepare,
           registry,
+          strings,
         ).whenComplete(() {
           _running.remove(key);
         });
@@ -103,6 +108,7 @@ final class BeakModelActionRunner {
     BeakModelAction action,
     Future<BeakRecord?> Function(BeakFormSession) prepare,
     BeakModelRegistry? registry,
+    BeakLocalizations Function() strings,
   ) async {
     final retained = _pending[key];
     final session =
@@ -112,6 +118,7 @@ final class BeakModelActionRunner {
           dataSource: source,
           recordId: recordId,
           registry: registry,
+          strings: strings,
         );
     _pending[key] = session;
     try {
@@ -125,8 +132,8 @@ final class BeakModelActionRunner {
           return BeakModelActionOutcome(error: error);
         }
         if (!session.canExecuteAction(action)) {
-          return const BeakModelActionOutcome(
-            error: BeakAuthorizationException('This action is not permitted.'),
+          return BeakModelActionOutcome(
+            error: BeakAuthorizationException(strings().formActionNotPermitted),
           );
         }
         final arguments = await prepare(session);
@@ -141,9 +148,7 @@ final class BeakModelActionRunner {
       return BeakModelActionOutcome(
         receipt: receipt,
         error: session.hasUnknown
-            ? const BeakConflictException(
-                'The outcome is not yet known. Run this action again to check its existing receipt; it will not be submitted twice.',
-              )
+            ? BeakConflictException(strings().formActionOutcomeUnknown)
             : session.error.value ??
                   BeakValidationException(
                     session.root.errors.values
@@ -196,3 +201,5 @@ final class BeakModelActionRunner {
     _unresolved.dispose();
   }
 }
+
+BeakLocalizations _english() => BeakLocalizations.english;

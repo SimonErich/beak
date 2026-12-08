@@ -4,10 +4,10 @@ import 'dart:typed_data';
 import 'package:beak_core/beak_core.dart';
 import 'package:file_selector/file_selector.dart';
 
-import 'beak_record_document.dart';
 import 'beak_document_delivery_stub.dart'
     if (dart.library.js_interop) 'beak_document_delivery_web.dart'
     as platform;
+import 'beak_record_document.dart';
 
 /// One presentation attempt, opened during the originating user gesture.
 abstract interface class BeakDocumentDelivery {

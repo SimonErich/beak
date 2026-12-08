@@ -2,17 +2,61 @@ import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obers_ui_autoforms/obers_ui_autoforms.dart';
 
-import 'beak_form_controller_builder.dart';
-import 'upload_field.dart';
-import 'beak_value_input.dart';
+import 'beak_form_controller.dart';
+import 'beak_form_layout.dart';
+import 'beak_input_presentation.dart';
+import 'beak_upload_field.dart';
 
-/// Maps [column]'s form render intent onto the matching `OiAf*` field
-/// widget bound to [controller] — the single place column types become
-/// form inputs.
+/// The editor family that renders a form input.
+enum BeakInputEditor {
+  /// A string-backed configurable attribute, rendered by `BeakAttributeInput`.
+  attribute,
+
+  /// Beak's value input: a presentation or choices the placement asks for, or
+  /// a column a plain field cannot edit (semantic values, JSON, dates and
+  /// times, foreign keys and three-state booleans).
+  value,
+
+  /// A money amount, rendered by `BeakCurrencyField`.
+  currency,
+
+  /// The `OiAf*` field [beakFormFieldFor] maps the column to.
+  field,
+}
+
+/// Decides which editor renders [input] in a form over [model]. It is the one
+/// place a placement and its column choose an editor family.
+BeakInputEditor beakInputEditorFor(BeakInput<Object> input, BeakModel model) {
+  if (input.attributeType != null || input.attributeDefinition != null) {
+    return BeakInputEditor.attribute;
+  }
+  final column = input.field.column;
+  if (input.presentation != BeakInputPresentation.automatic ||
+      input.choices != null ||
+      input.maxLines != null ||
+      input.controlHeightInPixels != null ||
+      input.multilineContentPadding != null ||
+      column.semantic.kind != BeakSemanticKind.none ||
+      model.relationships.whereType<BeakBelongsTo>().any(
+        (relation) => relation.foreignKey == column.key,
+      ) ||
+      switch (column) {
+        BeakJsonColumn() || BeakDateTimeColumn() => true,
+        BeakBoolColumn(:final tristate) => tristate,
+        _ => false,
+      }) {
+    return BeakInputEditor.value;
+  }
+  return input.currency ? BeakInputEditor.currency : BeakInputEditor.field;
+}
+
+/// The `OiAf*` field bound to [controller] for a column that
+/// [beakInputEditorFor] assigns to [BeakInputEditor.field].
 ///
-/// Returns `null` for [BeakCustomColumn]s (rendered through the custom
-/// escape hatch, never auto-formed). Image and file columns render a
-/// [BeakUploadField] wired to [uploader]/[filePicker].
+/// Image and file columns render the upload field wired to
+/// [uploader]/[filePicker]. Returns `null` for the columns that never get a
+/// plain field: [BeakCustomColumn]s, which render through the custom escape
+/// hatch, and the JSON and date-time columns the value input edits.
 Widget? beakFormFieldFor({
   required BeakFormController controller,
   required BeakColumn column,
@@ -24,19 +68,8 @@ Widget? beakFormFieldFor({
   bool? obscureText,
 }) {
   Enum slot() => controller.slotOf(column);
-  if (column.semantic.kind != BeakSemanticKind.none ||
-      column is BeakJsonColumn ||
-      (column is BeakBoolColumn && column.tristate)) {
-    return BeakBoundValueInput(
-      controller: controller,
-      column: column,
-      label: label,
-      description: description,
-      enabled: enabled,
-    );
-  }
   return switch (column) {
-    BeakCustomColumn() => null,
+    BeakCustomColumn() || BeakJsonColumn() || BeakDateTimeColumn() => null,
     BeakStringColumn(:final placeholder, :final maxLength) => OiAfTextInput(
       field: slot(),
       label: label ?? column.label,
@@ -46,7 +79,7 @@ Widget? beakFormFieldFor({
       obscureText: obscureText ?? false,
       hint: description,
     ),
-    BeakTextColumn() || BeakJsonColumn() => OiAfTextInput.multiline(
+    BeakTextColumn() => OiAfTextInput.multiline(
       field: slot(),
       label: label ?? column.label,
       enabled: enabled,
@@ -82,12 +115,6 @@ Widget? beakFormFieldFor({
         for (final option in enumColumn.values)
           OiAfOption(value: option, label: enumColumn.labelFor(option)),
       ],
-    ),
-    BeakDateTimeColumn() => OiAfDateTimeInput(
-      field: slot(),
-      label: label ?? column.label,
-      enabled: enabled,
-      hint: description,
     ),
     BeakColorColumn() => OiAfColorInput(
       field: slot(),

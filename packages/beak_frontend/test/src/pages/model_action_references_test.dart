@@ -25,7 +25,7 @@ abstract final class _TicketActions {
   );
 }
 
-final class _TicketModel extends BeakModel {
+base class _TicketModel extends BeakModel {
   const _TicketModel();
 
   @override
@@ -60,15 +60,18 @@ Future<void> _pumpTickets(
   BeakListDefinition definition, {
   List<BeakResourceScreen> more = const [],
   bool canEdit = true,
+  Locale? locale,
+  BeakModel model = const _TicketModel(),
 }) async {
   await tester.binding.setSurfaceSize(const Size(1400, 900));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     BeakPanel(
       dataSource: _source(),
+      locale: locale,
       resources: [
         BeakResource(
-          model: const _TicketModel(),
+          model: model,
           canEdit: canEdit,
           screens: [
             BeakTableScreen(definition: definition),
@@ -150,6 +153,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a refused bulk command is worded in the panel language', (
+    tester,
+  ) async {
+    var available = true;
+    await _pumpTickets(
+      tester,
+      BeakListDefinition(
+        columns: [BeakTableColumn.field(_title)],
+        bulkModelActions: const [_TicketActions.close],
+      ),
+      locale: const Locale('de'),
+      model: _GatedTicketModel(() => available),
+    );
+    await _selectFirstRow(tester);
+    available = false;
+
+    await tester.tap(find.text('Close ticket'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close ticket').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Diese Aktion ist nicht erlaubt.'),
+      findsWidgets,
+    );
+    expect(find.textContaining('This action is not permitted.'), findsNothing);
+  });
+
   testWidgets('a bulk presentation includes and relabels its command', (
     tester,
   ) async {
@@ -189,4 +220,23 @@ void main() {
     expect(find.text('Open ticket'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+}
+
+/// A ticket model whose close command can be made unavailable after the list
+/// has offered it.
+final class _GatedTicketModel extends _TicketModel {
+  const _GatedTicketModel(this._available);
+
+  final bool Function() _available;
+
+  @override
+  BeakModelBehavior get behavior => BeakModelBehavior(
+    actions: [
+      BeakModelAction(
+        name: 'close',
+        label: 'Close ticket',
+        availableWhen: (_) => _available(),
+      ),
+    ],
+  );
 }

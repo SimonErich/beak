@@ -1,6 +1,7 @@
 import 'package:beak_core/beak_core.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 
+import '../state/use_beak_read.dart';
 import 'beak_resource_repository.dart';
 
 // --8<-- [start:useBeakTableCapabilities]
@@ -17,19 +18,19 @@ BeakAccessCapabilities useBeakTableCapabilities(
   String table, {
   Object? recordId,
 }) {
-  final capabilities = useState(const BeakAccessCapabilities());
-  useEffect(() {
-    var active = true;
-    if (source case final BeakCapabilityDataSource capable) {
-      BeakResourceRepository(
-        source,
-      ).run(() => capable.capabilities(table, id: recordId)).then((result) {
-        if (!active) return;
-        if (result case BeakOk(:final value)) capabilities.value = value;
-      });
-    }
-    return () => active = false;
-  }, [source, table, recordId]);
-  return capabilities.value;
+  final repository = useMemoized(() => BeakResourceRepository(source), [
+    source,
+  ]);
+  final read = useBeakRead<BeakAccessCapabilities>(
+    () => switch (source) {
+      final BeakCapabilityDataSource capable => repository.run(
+        () => capable.capabilities(table, id: recordId),
+      ),
+      _ => Future.value(const BeakOk(BeakAccessCapabilities())),
+    },
+    initial: const BeakAccessCapabilities(),
+    keys: [source, table, recordId],
+  );
+  return read.data;
 }
 // --8<-- [end:useBeakTableCapabilities]

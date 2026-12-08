@@ -15,11 +15,11 @@ final class BeakGalleryBlock extends BeakBlock {
   /// The query producing one row per image.
   final BeakQuerySpec query;
 
-  /// The column holding each image's URL.
-  final BeakColumn imageUrlField;
+  /// The field holding each image's URL.
+  final BeakScalarField<String> imageUrlField;
 
-  /// The column holding each image's caption, if any.
-  final BeakColumn? captionField;
+  /// The field holding each image's caption, if any.
+  final BeakScalarField<Object>? captionField;
 
   /// The number of columns.
   final int columns;

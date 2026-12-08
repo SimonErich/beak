@@ -1,12 +1,12 @@
 import 'package:beak_core/beak_core.dart';
 
 import '../blocks/beak_block.dart';
-import '../filters/beak_filter_widget.dart';
-import '../presentation/beak_record_template.dart';
+import '../filters/beak_filter_def.dart';
 import '../presentation/beak_action_presentation.dart';
+import '../presentation/beak_record_template.dart';
+import 'beak_list_export.dart';
 import 'beak_query_controller.dart';
 import 'beak_saved_views.dart';
-import 'beak_list_export.dart';
 
 /// Which surface owns the list's vertical scrolling.
 enum BeakListScrollMode {

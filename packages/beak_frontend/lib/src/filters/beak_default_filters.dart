@@ -1,6 +1,6 @@
 import 'package:beak_core/beak_core.dart';
 
-import 'beak_filter_widget.dart';
+import 'beak_filter_def.dart';
 
 /// The filter bar [model] implies: one control per column marked
 /// `filterable`, of the kind that column's type calls for.

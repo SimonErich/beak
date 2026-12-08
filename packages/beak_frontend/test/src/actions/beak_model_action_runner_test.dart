@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:beak_core/beak_core.dart';
 import 'package:beak_frontend/beak_frontend.dart';
-import '../../support/panel_fixtures.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/panel_fixtures.dart';
 
 void main() {
   test(
@@ -35,6 +37,23 @@ void main() {
       expect(confirmations, 1);
     },
   );
+
+  test('an unknown outcome is worded in the panel language', () async {
+    const german = BeakLocalizations(Locale('de'));
+    final runner = BeakModelActionRunner();
+    addTearDown(runner.dispose);
+
+    final outcome = await runner.execute(
+      model: const _Model(),
+      source: _Source(),
+      recordId: 'one',
+      action: _action,
+      prepare: (_) async => const BeakRecord(values: {}),
+      strings: () => german,
+    );
+
+    expect(outcome.error?.message, german.formActionOutcomeUnknown);
+  });
 
   test(
     'concurrent invocations coalesce and another principal cannot reuse the pending record',

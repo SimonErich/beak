@@ -11,8 +11,8 @@ part of 'beak_block.dart';
 /// BeakMapBlock(
 ///   title: 'Live users by country',
 ///   query: const CountryStatModel().query(),
-///   regionCodeField: CountryStatModel.countryCode.column,
-///   valueField: CountryStatModel.activeUsers.column,
+///   regionCodeField: CountryStatModel.countryCode,
+///   valueField: CountryStatModel.activeUsers,
 ///   valueLabel: 'Active users',
 /// );
 /// ```
@@ -34,11 +34,11 @@ final class BeakMapBlock extends BeakBlock {
   /// The query producing one row per region.
   final BeakQuerySpec query;
 
-  /// The column holding each row's ISO 3166-1 alpha-2 region code.
-  final BeakColumn regionCodeField;
+  /// The field holding each row's ISO 3166-1 alpha-2 region code.
+  final BeakScalarField<Object> regionCodeField;
 
-  /// The column holding each row's value (drives the shade).
-  final BeakColumn valueField;
+  /// The field holding each row's value (drives the shade).
+  final BeakScalarField<num> valueField;
 
   /// The tooltip/legend caption for the value.
   final String valueLabel;

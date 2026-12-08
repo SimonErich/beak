@@ -12,10 +12,10 @@ part of 'beak_block.dart';
 /// ```dart
 /// BeakFileManagerBlock(
 ///   model: const AssetModel(),
-///   nameField: AssetModel.name.column,
-///   isFolderField: AssetModel.isFolder.column,
-///   sizeField: AssetModel.sizeInBytes.column,
-///   modifiedField: AssetModel.updatedAt.column,
+///   nameField: AssetModel.name,
+///   isFolderField: AssetModel.isFolder,
+///   sizeField: AssetModel.sizeInBytes,
+///   modifiedField: AssetModel.updatedAt,
 ///   onOpen: (record) => openedAsset.value = AssetModel.id.readFrom(record),
 /// );
 /// ```
@@ -37,20 +37,20 @@ final class BeakFileManagerBlock extends BeakBlock {
   /// The model whose records become file/folder entries.
   final BeakModel model;
 
-  /// Column supplying each entry's name.
-  final BeakColumn nameField;
+  /// Field supplying each entry's name.
+  final BeakScalarField<Object> nameField;
 
-  /// Boolean column marking folder entries, when the table has both.
-  final BeakColumn? isFolderField;
+  /// Boolean field marking folder entries, when the table has both.
+  final BeakScalarField<bool>? isFolderField;
 
-  /// Integer column supplying each file's size in bytes, when bound.
-  final BeakColumn? sizeField;
+  /// Integer field supplying each file's size in bytes, when bound.
+  final BeakScalarField<num>? sizeField;
 
-  /// Column supplying each entry's last-modified instant, when bound.
-  final BeakColumn? modifiedField;
+  /// Field supplying each entry's last-modified instant, when bound.
+  final BeakScalarField<DateTime>? modifiedField;
 
-  /// Column supplying each file's thumbnail URL, when bound.
-  final BeakColumn? thumbnailField;
+  /// Field supplying each file's thumbnail URL, when bound.
+  final BeakScalarField<String>? thumbnailField;
 
   /// Accessibility label for the manager.
   final String label;

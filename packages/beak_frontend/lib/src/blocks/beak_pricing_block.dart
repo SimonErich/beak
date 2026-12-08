@@ -13,11 +13,11 @@ part of 'beak_block.dart';
 /// ```dart
 /// BeakPricingBlock(
 ///   model: const PlanModel(),
-///   nameField: PlanModel.name.column,
-///   priceField: PlanModel.monthlyPrice.column,
-///   featuredField: PlanModel.recommended.column,
+///   nameField: PlanModel.name,
+///   priceField: PlanModel.monthlyPrice,
+///   featuredField: PlanModel.recommended,
 ///   featuresRelation: PlanModel.features.relation,
-///   featureLabelField: FeatureModel.label.column,
+///   featureLabelField: FeatureModel.label,
 /// );
 /// ```
 final class BeakPricingBlock extends BeakBlock {
@@ -42,32 +42,32 @@ final class BeakPricingBlock extends BeakBlock {
   /// The plans model whose records become pricing cards.
   final BeakModel model;
 
-  /// Column supplying each plan's name.
-  final BeakColumn nameField;
+  /// Field supplying each plan's name.
+  final BeakScalarField<Object> nameField;
 
-  /// Column supplying each plan's monthly price.
-  final BeakColumn priceField;
+  /// Field supplying each plan's monthly price.
+  final BeakScalarField<Object> priceField;
 
-  /// Column supplying each plan's annual price, when bound.
-  final BeakColumn? yearlyPriceField;
+  /// Field supplying each plan's annual price, when bound.
+  final BeakScalarField<Object>? yearlyPriceField;
 
-  /// Boolean column flagging the recommended plan, when bound.
-  final BeakColumn? featuredField;
+  /// Boolean field flagging the recommended plan, when bound.
+  final BeakScalarField<bool>? featuredField;
 
-  /// Column supplying each plan's description, when bound.
-  final BeakColumn? descriptionField;
+  /// Field supplying each plan's description, when bound.
+  final BeakScalarField<Object>? descriptionField;
 
-  /// Column supplying each plan's call-to-action label, when bound.
-  final BeakColumn? ctaField;
+  /// Field supplying each plan's call-to-action label, when bound.
+  final BeakScalarField<Object>? ctaField;
 
   /// The relation whose eager-loaded records list each plan's features.
   final BeakRelationship? featuresRelation;
 
-  /// Column read for each feature record's bullet label.
-  final BeakColumn? featureLabelField;
+  /// Field read for each feature record's bullet label.
+  final BeakScalarField<Object>? featureLabelField;
 
-  /// Column ordering the plans left-to-right, when bound.
-  final BeakColumn? sortField;
+  /// Field ordering the plans left-to-right, when bound.
+  final BeakScalarField<Object>? sortField;
 
   /// Accessibility label for the table.
   final String label;

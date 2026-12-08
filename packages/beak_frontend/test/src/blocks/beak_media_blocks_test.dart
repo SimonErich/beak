@@ -76,11 +76,17 @@ void main() {
   ) async {
     await pump(
       tester,
-      const BeakMapBlock(
+      BeakMapBlock(
         title: 'Users by country',
-        query: BeakQuerySpec(table: 'regions'),
-        regionCodeField: BeakStringColumn(key: 'code', label: 'Code'),
-        valueField: BeakIntColumn(key: 'value', label: 'Value'),
+        query: const BeakQuerySpec(table: 'regions'),
+        regionCodeField: adHocField<String>(
+          'regions',
+          const BeakStringColumn(key: 'code', label: 'Code'),
+        ),
+        valueField: adHocField<int>(
+          'regions',
+          const BeakIntColumn(key: 'value', label: 'Value'),
+        ),
       ),
     );
 
@@ -94,9 +100,12 @@ void main() {
   ) async {
     await pump(
       tester,
-      const BeakCarouselBlock(
-        query: BeakQuerySpec(table: 'regions'),
-        imageUrlField: BeakStringColumn(key: 'url', label: 'Url'),
+      BeakCarouselBlock(
+        query: const BeakQuerySpec(table: 'regions'),
+        imageUrlField: adHocField<String>(
+          'regions',
+          const BeakStringColumn(key: 'url', label: 'Url'),
+        ),
       ),
     );
 
@@ -108,9 +117,12 @@ void main() {
   testWidgets('video plays the first row on OiVideoPlayer', (tester) async {
     await pump(
       tester,
-      const BeakVideoBlock(
-        query: BeakQuerySpec(table: 'regions'),
-        urlField: BeakStringColumn(key: 'url', label: 'Url'),
+      BeakVideoBlock(
+        query: const BeakQuerySpec(table: 'regions'),
+        urlField: adHocField<String>(
+          'regions',
+          const BeakStringColumn(key: 'url', label: 'Url'),
+        ),
         title: 'Clip',
       ),
     );

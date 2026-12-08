@@ -1,14 +1,13 @@
-import 'beak_input_presentation.dart';
 import 'dart:async';
 
 import 'package:beak_core/beak_core.dart';
 import 'package:flutter/widgets.dart';
 
-import '../localization/beak_localizations.dart';
-
-import 'beak_form_session.dart';
 import '../formatting/beak_field_format.dart';
+import '../localization/beak_localizations.dart';
 import '../presentation/beak_record_template.dart';
+import 'beak_form_session.dart';
+import 'beak_input_presentation.dart';
 
 /// The presentation mode of a configured form.
 enum BeakFormMode {
@@ -68,7 +67,10 @@ typedef BeakFieldValidator<T extends Object> =
 
 // --8<-- [start:BeakFormNode]
 /// A pure node in a reusable form and detail layout.
-abstract class BeakFormNode {
+///
+/// The family is sealed, so the form host renders every node type and a new
+/// one cannot be forgotten. Custom content goes in a [BeakFormWidget].
+sealed class BeakFormNode {
   /// Creates a layout node with an optional visibility condition.
   const BeakFormNode({this.visibleIf, this.enabledIf});
 
@@ -85,14 +87,15 @@ class BeakFormLayout extends BeakFormNode {
   /// Creates a reusable, declarative layout.
   const BeakFormLayout({
     required this.children,
-    this.spacingInPixels = 16,
+    this.gapInPixels = 16,
     this.showChangeIndicators = false,
     super.visibleIf,
     super.enabledIf,
-  });
+  }) : assert(gapInPixels >= 0);
 
-  /// Vertical spacing for plain layouts and tab contents.
-  final double spacingInPixels;
+  /// Space between consecutive children: stacked rows, a row's columns, or a
+  /// section's heading and content.
+  final double gapInPixels;
 
   /// Marks modified field headings and added owned rows while editing a
   /// persisted record. Markers use the existing draft baseline, not extra state.
@@ -150,7 +153,7 @@ final class BeakFormDivider extends BeakFormNode {
 /// A responsive review row with a label and an optional wizard edit link.
 /// Content uses the existing draft in read mode; returning to its source step
 /// preserves the same fields, validation, and staged relationship changes.
-class BeakReviewSection extends BeakFormLayout {
+final class BeakReviewSection extends BeakFormLayout {
   /// Groups review content and optionally links back to its source step.
   const BeakReviewSection({
     required this.title,
@@ -174,7 +177,7 @@ class BeakReviewSection extends BeakFormLayout {
   /// Separates review rows; the final row can lead directly into totals.
   final bool divider;
 
-  /// Space between this row and its optional separator.
+  /// Space between the review content and its optional separator.
   final double dividerSpacingInPixels;
 
   /// Insets around the review content, before its separator.
@@ -197,7 +200,7 @@ enum BeakCardPresentation {
 }
 
 /// A card containing reusable form nodes, with an optional heading.
-class BeakCard extends BeakFormLayout {
+final class BeakCard extends BeakFormLayout {
   /// Groups related inputs in a titled card.
   const BeakCard({
     this.title,
@@ -212,7 +215,7 @@ class BeakCard extends BeakFormLayout {
     this.collapsible = false,
     this.initiallyExpanded = true,
     this.presentation = BeakCardPresentation.surface,
-    super.spacingInPixels,
+    super.gapInPixels,
     super.visibleIf,
     super.enabledIf,
   }) : _standardTitle = null;
@@ -228,7 +231,7 @@ class BeakCard extends BeakFormLayout {
     this.collapsible = false,
     this.initiallyExpanded = true,
     this.presentation = BeakCardPresentation.surface,
-    super.spacingInPixels,
+    super.gapInPixels,
     super.visibleIf,
     super.enabledIf,
   }) : title = null,
@@ -312,13 +315,13 @@ final class BeakFormLock extends BeakFormNode {
 }
 
 /// Responsive side-by-side form content.
-class BeakRow extends BeakFormLayout {
+final class BeakRow extends BeakFormLayout {
   /// Places child sections side by side.
   const BeakRow({
     required super.children,
     this.columns = 2,
     this.minColumnWidthInPixels = 280,
-    this.gapInPixels = 16,
+    super.gapInPixels,
     this.columnWidths = const [],
     this.padding = EdgeInsets.zero,
     super.visibleIf,
@@ -332,9 +335,6 @@ class BeakRow extends BeakFormLayout {
   /// Minimum comfortable column width before the layout stacks vertically.
   final double minColumnWidthInPixels;
 
-  /// Gap between columns and stacked children.
-  final double gapInPixels;
-
   /// Optional fixed widths; null cells share the remaining available width.
   final List<double?> columnWidths;
 
@@ -343,7 +343,7 @@ class BeakRow extends BeakFormLayout {
 }
 
 /// A lightweight form section with a heading and optional explanation.
-class BeakSection extends BeakFormLayout {
+final class BeakSection extends BeakFormLayout {
   /// Groups a related set of inputs without adding another card border.
   const BeakSection({
     required this.title,
@@ -354,13 +354,12 @@ class BeakSection extends BeakFormLayout {
     this.titleColor,
     this.trailing,
     this.headingGapInPixels = 4,
-    this.gapInPixels = 16,
+    super.gapInPixels,
     this.divider = false,
-    this.dividerAfterSpacingInPixels = 0,
+    this.dividerSpacingInPixels = 0,
     super.visibleIf,
     super.enabledIf,
-  }) : assert(headingGapInPixels >= 0),
-       assert(gapInPixels >= 0);
+  }) : assert(headingGapInPixels >= 0);
 
   /// Section heading.
   final String title;
@@ -383,23 +382,21 @@ class BeakSection extends BeakFormLayout {
   /// Spacing between the heading and its supporting description.
   final double headingGapInPixels;
 
-  /// Spacing between the heading group and each content node.
-  final double gapInPixels;
-
-  /// Additional spacing after a section separator, independent of content gaps.
-  final double dividerAfterSpacingInPixels;
+  /// Space between the separator and the section heading, independent of
+  /// content gaps.
+  final double dividerSpacingInPixels;
 
   /// Separates this section from a preceding section with the themed divider.
   final bool divider;
 }
 
 /// A tab whose inputs belong to the same draft as the other tabs.
-class BeakTab extends BeakFormLayout {
+final class BeakTab extends BeakFormLayout {
   /// Creates a tab with optional visibility and an icon.
   const BeakTab({
     required this.title,
     required super.children,
-    super.spacingInPixels,
+    super.gapInPixels,
     this.icon,
     this.badge,
     this.showValidationBadge = true,
@@ -410,7 +407,7 @@ class BeakTab extends BeakFormLayout {
   /// A tab titled "General" in the panel's language, for a record's main fields.
   const BeakTab.general({
     required super.children,
-    super.spacingInPixels,
+    super.gapInPixels,
     this.icon,
     this.badge,
     this.showValidationBadge = true,
@@ -423,7 +420,7 @@ class BeakTab extends BeakFormLayout {
   /// secondary fields.
   const BeakTab.details({
     required super.children,
-    super.spacingInPixels,
+    super.gapInPixels,
     this.icon,
     this.badge,
     this.showValidationBadge = true,
@@ -453,7 +450,7 @@ class BeakTab extends BeakFormLayout {
 }
 
 /// A tabbed layout; every tab is validated and saved by the enclosing form.
-class BeakTabs extends BeakFormLayout {
+final class BeakTabs extends BeakFormLayout {
   /// Creates tabs without introducing extra form controllers or save handlers.
   const BeakTabs({
     required List<BeakTab> tabs,
@@ -476,7 +473,7 @@ class BeakTabs extends BeakFormLayout {
 }
 
 /// One automatically validated page of a configured wizard.
-class BeakWizardStep extends BeakFormLayout {
+final class BeakWizardStep extends BeakFormLayout {
   /// Creates one page of an automatically validated wizard.
   const BeakWizardStep({
     required this.title,
@@ -490,7 +487,7 @@ class BeakWizardStep extends BeakFormLayout {
     this.footerHint,
     this.footerHintBuilder,
     this.dependencies = const [],
-    super.spacingInPixels,
+    super.gapInPixels,
     super.visibleIf,
     super.enabledIf,
   });
@@ -565,7 +562,7 @@ final class BeakFormSections {
               headingGapInPixels: section.headingGapInPixels,
               gapInPixels: section.gapInPixels,
               divider: section.divider,
-              dividerAfterSpacingInPixels: section.dividerAfterSpacingInPixels,
+              dividerSpacingInPixels: section.dividerSpacingInPixels,
               children: section.children,
             ),
           ],
@@ -588,7 +585,7 @@ final class BeakFormSections {
 // --8<-- [end:BeakFormSections]
 
 /// A typed input placement, including its local presentation and validation.
-class BeakInput<T extends Object> extends BeakFormNode {
+final class BeakInput<T extends Object> extends BeakFormNode {
   /// Places a typed scalar input in a form.
   const BeakInput({
     required this.field,
@@ -723,6 +720,7 @@ class BeakInput<T extends Object> extends BeakFormNode {
     final value = state.read(field);
     final raw = state.draft.controller.validationValueOf(field.column);
     final translate = state.draft.session.validateRule;
+    final strings = state.draft.session.strings();
     final errors = [...state.draft.localizedColumnErrors(field.column, raw)];
     for (final rule in validate) {
       if (value == null && rule is! BeakRequired) continue;
@@ -744,13 +742,13 @@ class BeakInput<T extends Object> extends BeakFormNode {
     if (value != null &&
         attribute == BeakAttributeType.number &&
         (value is! String || num.tryParse(value)?.isFinite != true)) {
-      errors.add('Enter a valid number.');
+      errors.add(strings.formEnterValidNumber);
     }
     if (value != null &&
         attribute == BeakAttributeType.boolean &&
         value != 'true' &&
         value != 'false') {
-      errors.add('Choose Yes or No.');
+      errors.add(strings.formChooseYesOrNo);
     }
     if (options != null &&
         !allowCustom &&
@@ -761,7 +759,7 @@ class BeakInput<T extends Object> extends BeakFormNode {
         (item) =>
             !options.any((option) => option.enabled && option.value == item),
       )) {
-        errors.add('Choose an available option.');
+        errors.add(strings.formChooseAvailableOption);
       }
     }
     for (final validator in validators) {
@@ -773,7 +771,7 @@ class BeakInput<T extends Object> extends BeakFormNode {
 }
 
 /// A searchable relationship picker whose query follows draft dependencies.
-class BeakRelationInput extends BeakFormNode {
+final class BeakRelationInput extends BeakFormNode {
   /// Places an automatically bound relationship lookup.
   const BeakRelationInput({
     required this.field,
@@ -801,7 +799,7 @@ class BeakRelationInput extends BeakFormNode {
     this.defaultOption,
     this.defaultOptionMatch,
     this.selectDefaultOption = false,
-    this.defaultOptionLabel = 'Default',
+    this.defaultOptionLabel,
     this.compact = false,
     this.cardPadding,
     this.codeField,
@@ -835,8 +833,9 @@ class BeakRelationInput extends BeakFormNode {
   /// Manual selections remain authoritative until the query invalidates them.
   final bool selectDefaultOption;
 
-  /// Caption shown on the recommended option, independently of selection.
-  final String defaultOptionLabel;
+  /// Caption shown on the recommended option, independently of selection;
+  /// the localized "Default" when null.
+  final String? defaultOptionLabel;
 
   /// Places short guidance beside the heading, wrapping on narrow screens.
   final bool descriptionInline;
@@ -1142,8 +1141,8 @@ final class BeakRelationCatalog {
     required this.template,
     this.options,
     this.disabledReason,
-    this.searchLabel = 'Search catalog',
-    this.addLabel = 'Add',
+    this.searchLabel,
+    this.addLabel,
     this.groupBy,
     this.variantLabel,
     this.price,
@@ -1245,11 +1244,11 @@ final class BeakRelationCatalog {
   /// across pages, search terms and filter changes.
   final int? pageSize;
 
-  /// Search field label.
-  final String searchLabel;
+  /// Search field label; the localized "Search catalog" when null.
+  final String? searchLabel;
 
-  /// Action label for adding one row.
-  final String addLabel;
+  /// Action label for adding one row; the localized "Add" when null.
+  final String? addLabel;
 }
 
 /// A named typed catalog query constraint; null represents all options.
@@ -1944,7 +1943,7 @@ enum BeakCalculatedPresentation {
 const _readOnlyValueStyle = TextStyle(fontWeight: FontWeight.w400);
 
 /// A reactive display calculation. It is never written as a model field.
-class BeakCalculated extends BeakFormNode {
+final class BeakCalculated extends BeakFormNode {
   /// Displays a reactive calculation from the live draft.
   const BeakCalculated({
     required this.value,
@@ -2335,7 +2334,7 @@ extension BeakToOneInputs on BeakToOneField {
     BeakToOneField? defaultOption,
     bool Function(BeakRecord option, BeakFormReader state)? defaultOptionMatch,
     bool selectDefaultOption = false,
-    String defaultOptionLabel = 'Default',
+    String? defaultOptionLabel,
     bool compact = false,
     EdgeInsetsGeometry? cardPadding,
     bool exclusive = true,

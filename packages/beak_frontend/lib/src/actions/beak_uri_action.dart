@@ -1,6 +1,8 @@
 import 'package:beak_core/beak_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../localization/beak_localizations.dart';
+
 /// Platform boundary for declarative contact and link actions.
 /// A host may inject a launcher for managed navigation or tests.
 typedef BeakUriLauncher = Future<bool> Function(Uri uri);
@@ -12,24 +14,28 @@ typedef BeakUriLauncher = Future<bool> Function(Uri uri);
 /// Failures remain typed so action runners and form hosts use their normal
 /// accessible error presentation. The launcher is invoked directly, without a
 /// capability preflight that could lose the browser's user-gesture activation.
-Future<void> launchBeakUri(Uri uri, {BeakUriLauncher? launcher}) async {
+///
+/// Failure messages use [strings], English by default.
+Future<void> launchBeakUri(
+  Uri uri, {
+  BeakUriLauncher? launcher,
+  BeakLocalizations strings = BeakLocalizations.english,
+}) async {
   const allowed = {'https', 'http', 'mailto', 'tel', 'sms'};
   final web = uri.scheme == 'https' || uri.scheme == 'http';
   if (!allowed.contains(uri.scheme) ||
       (web ? uri.host.isEmpty : uri.path.trim().isEmpty)) {
-    throw const BeakValidationException('This link address is not supported.');
+    throw BeakValidationException(strings.linkUnsupported);
   }
   try {
     final opened = await (launcher ?? _launch)(uri);
     if (!opened) {
-      throw const BeakValidationException(
-        'No application is available to open this link.',
-      );
+      throw BeakValidationException(strings.linkNoApplication);
     }
   } on BeakException {
     rethrow;
   } catch (_) {
-    throw const BeakValidationException('The link could not be opened.');
+    throw BeakValidationException(strings.linkCouldNotOpen);
   }
 }
 

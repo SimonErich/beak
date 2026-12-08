@@ -80,12 +80,7 @@ class BeakGallery extends BeakRelationTable {
 
   /// Moves a picture locally; only the eventual graph save persists ordering.
   void move(BeakDraftRecord parent, BeakDraftRecord row, int offset) {
-    if (parent.session.submitting.value ||
-        parent.session.hasUnknown ||
-        !allowEdit ||
-        !parent.enabled(this)) {
-      return;
-    }
+    if (!allowEdit || !parent.isInteractive(this)) return;
     final rows = orderedRows(parent);
     final index = rows.indexOf(row);
     final target = index + offset;
@@ -162,11 +157,7 @@ class BeakGalleryView extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = BeakLocalizations.of(context);
     final rows = gallery.orderedRows(draft);
-    final locked =
-        readOnly ||
-        draft.session.submitting.value ||
-        draft.session.hasUnknown ||
-        !draft.enabled(gallery);
+    final locked = readOnly || !draft.isInteractive(gallery);
     final label = gallery.label ?? gallery.field.label;
     return OiCard(
       title: OiLabel.h4(label),

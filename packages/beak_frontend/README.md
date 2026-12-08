@@ -155,16 +155,6 @@ any obers_ui widget). Against `beak_backend`, a form save goes through
 
 ## Limits
 
-- **The obers_ui pin does not compile yet.** This package pins obers_ui,
-  obers_ui_autoforms and obers_ui_charts by git commit. The commit is fetchable
-  but predates components this package uses: `OiFilterChip`, `OiPageLayout`,
-  `OiCapacityIndicator`, `OiHatchPlaceholder`, `OiIcon.raw`, and in
-  `lib/src/form/beak_value_input.dart` `OiFieldLabel`,
-  `OiComponentThemes.radio` and `OiTextInputThemeData.labelStyle`. The obers_ui
-  state that has them is not published, so a project resolved from the pin fails
-  to build. Until the pin moves to a published commit that has them, work from a
-  checkout of the Beak repo with an `obers_ui` checkout beside it and run
-  `melos run link-obers-ui`.
 - **`BeakWizardScreen` takes every `BeakFormScreen` option but three.** It has
   no `layout` (the steps are the layout), `recordHeader` or `editingLabel`,
   which belong to the single-page heading. Write `BeakFormScreen(steps: [...])`

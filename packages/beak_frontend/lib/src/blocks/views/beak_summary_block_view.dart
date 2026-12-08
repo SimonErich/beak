@@ -33,60 +33,35 @@ class _SummaryQueryView extends HookWidget {
     final dependencies = beakDependencies(context);
     final source = dependencies<BeakDataSource>();
     final groupColumn = switch (query.groupByKey) {
-      final String key when dependencies.isRegistered<BeakModelRegistry>() =>
-        dependencies<BeakModelRegistry>()
-            .byTable(query.table)
+      final String key =>
+        dependencies
+            .maybeGet<BeakModelRegistry>()
+            ?.byTable(query.table)
             ?.columnByKey(key),
       _ => null,
     };
-    final revision = useBeakDataRevision(source, table: query.table);
-    final attempt = useState(0);
     final table = useState(false);
-    final result = useState<BeakSummaryResult?>(null);
-    final error = useState<BeakException?>(null);
-    final loading = useState(true);
+    final read = useBeakRead<BeakSummaryResult?>(
+      () => BeakResourceRepository(source).run(() async {
+        if (source case final BeakSummaryDataSource summaries) {
+          return summaries.summary(query);
+        }
+        throw const BeakConfigurationException(
+          'This source does not support grouped summaries.',
+        );
+      }),
+      initial: null,
+      keys: [source, query],
+      source: source,
+      table: query.table,
+    );
     final groupNames = _useGroupNames(
       context,
       block.groupRelation,
-      result.value?.rows ?? const [],
+      read.data?.rows ?? const [],
     );
-    useEffect(() {
-      var current = true;
-      loading.value = true;
-      error.value = null;
-      BeakResourceRepository(source)
-          .run(() async {
-            if (source case final BeakSummaryDataSource summaries) {
-              return summaries.summary(query);
-            }
-            throw const BeakConfigurationException(
-              'This source does not support grouped summaries.',
-            );
-          })
-          .then((response) {
-            if (!current) return;
-            switch (response) {
-              case BeakOk(:final value):
-                result.value = value;
-              case BeakErr(error: final failure):
-                error.value = failure;
-            }
-            loading.value = false;
-          });
-      return () => current = false;
-    }, [source, jsonEncode(query.toJson()), revision, attempt.value]);
     final strings = BeakLocalizations.of(context);
-    if (error.value case final BeakException failure) {
-      return OiCard(
-        title: OiLabel.h4(block.title),
-        child: OiEmptyState.error(
-          description: strings.errorMessage(failure),
-          actionLabel: strings.retry,
-          onAction: () => attempt.value++,
-        ),
-      );
-    }
-    if (loading.value) {
+    if (read.isLoading || (!read.hasData && read.failure == null)) {
       return OiCard(
         title: block.presentation == BeakSummaryPresentation.strip
             ? null
@@ -102,7 +77,17 @@ class _SummaryQueryView extends HookWidget {
         ),
       );
     }
-    final summary = result.value;
+    if (read.failure case final BeakException failure) {
+      return OiCard(
+        title: OiLabel.h4(block.title),
+        child: OiEmptyState.error(
+          description: strings.errorMessage(failure),
+          actionLabel: strings.retry,
+          onAction: read.retry,
+        ),
+      );
+    }
+    final summary = read.data;
     if (summary == null || summary.rows.isEmpty) {
       return OiCard(
         title: OiLabel.h4(block.title),
@@ -247,20 +232,9 @@ class _SummaryQueryView extends HookWidget {
                               OiIcon.raw(
                                 icon,
                                 size: 16,
-                                color: switch (entries[i].$2.iconColor) {
-                                  BeakColor.primary =>
-                                    context.colors.primary.base,
-                                  BeakColor.secondary =>
-                                    context.colors.accent.base,
-                                  BeakColor.success =>
-                                    context.colors.success.base,
-                                  BeakColor.warning =>
-                                    context.colors.warning.base,
-                                  BeakColor.error => context.colors.error.base,
-                                  BeakColor.info => context.colors.info.base,
-                                  BeakColor.muted ||
-                                  null => context.colors.textMuted,
-                                },
+                                color:
+                                    entries[i].$2.iconColor?.resolve(context) ??
+                                    context.colors.textMuted,
                               ),
                               const SizedBox(width: 8),
                             ],

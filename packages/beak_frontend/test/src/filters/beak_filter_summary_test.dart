@@ -14,11 +14,15 @@ const _price = BeakScalarField<double>(
 Future<String> _summary(
   WidgetTester tester,
   BeakFilterDef definition,
-  BeakFilter filter,
-) async {
+  BeakFilter filter, {
+  Locale locale = const Locale('en'),
+}) async {
   late String summary;
   await tester.pumpWidget(
     OiApp(
+      locale: locale,
+      supportedLocales: BeakLocalizations.supportedLocales,
+      localizationsDelegates: const [BeakLocalizations.delegate],
       theme: OiThemeData.light(),
       home: Builder(
         builder: (context) {
@@ -35,6 +39,38 @@ BeakFieldFilter _bound(BeakOperator operator, double value) =>
     BeakFieldFilter.forKey('price', operator, BeakDoubleValue(value));
 
 void main() {
+  group('a date range summary is worded in the panel language', () {
+    final definition = BeakDateRangeFilter(
+      field: const BeakScalarField<DateTime>(
+        model: ArticleModel(),
+        column: ArticleColumns.publishedAt,
+      ),
+    );
+    BeakFieldFilter bound(BeakOperator operator) => BeakFieldFilter.forKey(
+      'published_at',
+      operator,
+      BeakDateTimeValue(DateTime.utc(2026, 9, 26)),
+    );
+
+    testWidgets('an upper bound alone', (tester) async {
+      final filter = BeakAndFilter([bound(BeakOperator.lte)]);
+      expect(await _summary(tester, definition, filter), startsWith('Through'));
+      expect(
+        await _summary(tester, definition, filter, locale: const Locale('de')),
+        startsWith('Bis'),
+      );
+    });
+
+    testWidgets('a lower bound alone', (tester) async {
+      final filter = BeakAndFilter([bound(BeakOperator.gte)]);
+      expect(await _summary(tester, definition, filter), startsWith('From'));
+      expect(
+        await _summary(tester, definition, filter, locale: const Locale('de')),
+        startsWith('Ab'),
+      );
+    });
+  });
+
   group('a number range summary', () {
     final definition = _price.numberRangeFilter();
 

@@ -16,7 +16,7 @@ class _BeakPricingBlockView extends HookWidget {
         table: block.model.table,
         filter: block.filter,
         sorts: [
-          if (block.sortField case final BeakColumn column)
+          if (block.sortField?.column case final BeakColumn column)
             BeakSort(column.key),
         ],
         relationLoads: [
@@ -31,13 +31,13 @@ class _BeakPricingBlockView extends HookWidget {
 
     return _withTruncationNote(
       context,
-      rows.value,
+      rows,
       OiPricingTable(
         label: block.label,
         currencySymbol: block.currencySymbol,
-        showBillingToggle: block.yearlyPriceField != null,
+        showBillingToggle: block.yearlyPriceField?.column != null,
         plans: [
-          for (final (index, record) in rows.value.records.indexed)
+          for (final (index, record) in rows.records.indexed)
             _planOf(index, record),
         ],
       ),
@@ -46,18 +46,18 @@ class _BeakPricingBlockView extends HookWidget {
 
   OiPricingPlan _planOf(int index, BeakRecord record) => OiPricingPlan(
     key: (block.model.primaryKeyOf(record) ?? index).toString(),
-    name: _readString(record, block.nameField) ?? '',
-    monthlyPrice: _readDouble(record, block.priceField) ?? 0,
-    yearlyPrice: _readDouble(record, block.yearlyPriceField),
-    description: _readString(record, block.descriptionField),
-    recommended: _readBool(record, block.featuredField),
-    ctaLabel: _readString(record, block.ctaField) ?? 'Get Started',
+    name: _readString(record, block.nameField.column) ?? '',
+    monthlyPrice: _readDouble(record, block.priceField.column) ?? 0,
+    yearlyPrice: _readDouble(record, block.yearlyPriceField?.column),
+    description: _readString(record, block.descriptionField?.column),
+    recommended: _readBool(record, block.featuredField?.column),
+    ctaLabel: _readString(record, block.ctaField?.column) ?? 'Get Started',
     features: _featuresOf(record),
   );
 
   List<String> _featuresOf(BeakRecord record) {
     final BeakRelationship? relation = block.featuresRelation;
-    final BeakColumn? labelField = block.featureLabelField;
+    final BeakColumn? labelField = block.featureLabelField?.column;
     if (relation == null || labelField == null) {
       return const [];
     }

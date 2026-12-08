@@ -2,13 +2,13 @@ import 'package:beak_core/beak_core.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:obers_ui/obers_ui.dart';
 import 'package:mime/mime.dart';
+import 'package:obers_ui/obers_ui.dart';
 
 import '../data/beak_upload_repository.dart';
 import '../localization/beak_localizations.dart';
-import 'beak_form_controller_builder.dart';
 import 'beak_draft_uploads.dart';
+import 'beak_form_controller.dart';
 import 'beak_resolved_image.dart';
 
 /// Supplies a picked file's bytes and metadata, or `null` when the user
@@ -37,13 +37,17 @@ typedef BeakFilePicker = Future<BeakUpload?> Function();
 // --8<-- [end:BeakFilePicker]
 
 /// Default platform picker; hosts may replace it with camera or asset selection.
-Future<BeakUpload?> beakPickFile({int? maxSizeInBytes}) async {
+///
+/// A file larger than [maxSizeInBytes] is rejected with a message in the
+/// language of [strings].
+Future<BeakUpload?> beakPickFile({
+  int? maxSizeInBytes,
+  BeakLocalizations strings = const BeakLocalizations(Locale('en')),
+}) async {
   final file = await openFile();
   if (file == null) return null;
   if (maxSizeInBytes != null && await file.length() > maxSizeInBytes) {
-    throw BeakValidationException(
-      'The file exceeds the limit of $maxSizeInBytes bytes.',
-    );
+    throw BeakValidationException(strings.formFileTooLarge(maxSizeInBytes));
   }
   final bytes = await file.readAsBytes();
   return BeakUpload(
@@ -56,24 +60,16 @@ Future<BeakUpload?> beakPickFile({int? maxSizeInBytes}) async {
   );
 }
 
-/// The form field for [BeakImageColumn]/[BeakFileColumn]: picking a file
-/// validates the column's size/type rules client-side (identical messages
-/// to the backend), uploads through the configured [BeakUploadClient], and
-/// stores the returned storage key as the field value — with a thumbnail
-/// preview for images.
+/// The input Beak's forms render for a [BeakImageColumn] or [BeakFileColumn].
 ///
-/// [BeakConfiguredForm] wires one automatically for each upload column; construct
-/// it directly only in a hand-composed form. Without an [uploader] it renders
-/// read-only. A [filePicker] override is optional.
+/// Picking a file validates the column's size and type rules on the client,
+/// with the same messages as the backend, uploads it through the form's
+/// [BeakUploadClient], and stores the returned storage key as the field value.
+/// Images get a thumbnail preview.
 ///
-/// ```dart
-/// BeakUploadField(
-///   controller: controller,
-///   column: ProductColumns.heroImage, // a BeakImageColumn
-///   uploader: dataSource, // an HTTP data source is also a BeakUploadClient
-///   filePicker: pickImageFromDisk,
-/// )
-/// ```
+/// The form maps every upload column to this input itself, so apps never
+/// build one. To change how files are chosen, give the resource or form a
+/// [BeakFilePicker]; without an upload transport the input is read-only.
 class BeakUploadField extends HookWidget {
   /// Creates the upload field for [column] bound to [controller].
   ///
@@ -123,6 +119,7 @@ class BeakUploadField extends HookWidget {
             BeakUploadColumn(:final maxSizeInBytes) => maxSizeInBytes,
             _ => null,
           },
+          strings: strings,
         );
 
     Future<void> pick() async {

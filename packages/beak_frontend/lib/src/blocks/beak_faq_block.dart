@@ -11,9 +11,9 @@ part of 'beak_block.dart';
 /// ```dart
 /// BeakFaqBlock(
 ///   model: const FaqModel(),
-///   questionField: FaqModel.question.column,
-///   answerField: FaqModel.answer.column,
-///   categoryField: FaqModel.category.column,
+///   questionField: FaqModel.question,
+///   answerField: FaqModel.answer,
+///   categoryField: FaqModel.category,
 /// );
 /// ```
 final class BeakFaqBlock extends BeakBlock {
@@ -32,17 +32,17 @@ final class BeakFaqBlock extends BeakBlock {
   /// The model whose records become FAQ entries.
   final BeakModel model;
 
-  /// Column supplying each entry's question.
-  final BeakColumn questionField;
+  /// Field supplying each entry's question.
+  final BeakScalarField<Object> questionField;
 
-  /// Column supplying each entry's answer (Markdown supported).
-  final BeakColumn answerField;
+  /// Field supplying each entry's answer (Markdown supported).
+  final BeakScalarField<Object> answerField;
 
-  /// Column grouping entries into categories, when bound.
-  final BeakColumn? categoryField;
+  /// Field grouping entries into categories, when bound.
+  final BeakScalarField<Object>? categoryField;
 
-  /// Column ordering the entries, when bound.
-  final BeakColumn? sortField;
+  /// Field ordering the entries, when bound.
+  final BeakScalarField<Object>? sortField;
 
   /// Accessibility label for the help center.
   final String label;

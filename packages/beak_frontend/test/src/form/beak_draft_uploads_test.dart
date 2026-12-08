@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:typed_data';
+
 import 'package:beak_core/beak_core.dart';
 import 'package:beak_frontend/beak_frontend.dart';
-import '../../support/panel_fixtures.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/panel_fixtures.dart';
 
 void main() {
   final file = BeakUpload(

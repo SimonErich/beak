@@ -3,11 +3,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 
 import '../common/use_beak_hour.dart';
-import '../data/beak_data_changes.dart';
 import '../data/beak_relation_loads.dart';
 import '../data/beak_resource_repository.dart';
 import '../di/beak_locator.dart';
 import '../panel/beak_panel_access.dart';
+import '../state/use_beak_read.dart';
 import 'beak_attention_source.dart';
 
 /// What [useBeakAttention] has loaded.
@@ -54,36 +54,26 @@ BeakAttentionState useBeakAttention(
     ],
     [sources, access],
   );
-  final revision = useBeakDataRevision(source);
   // Relative filters resolve on every load; the day changing is a reason to
   // load again.
   final today = useBeakHour();
   final day = DateTime(today.year, today.month, today.day);
-  final attempt = useState(0);
-  final loaded = useState<({List<BeakAttentionItem> items, int total})?>(null);
-  final error = useState<BeakException?>(null);
-  useEffect(() {
-    var active = true;
-    BeakResourceRepository(
-      source,
-    ).run(() => _load(source, readable, limit)).then((result) {
-      if (!active) return;
-      switch (result) {
-        case BeakOk(:final value):
-          loaded.value = value;
-          error.value = null;
-        case BeakErr(error: final failure):
-          error.value = failure;
-      }
-    });
-    return () => active = false;
-  }, [source, readable, limit, revision, day, attempt.value]);
+  final repository = useMemoized(() => BeakResourceRepository(source), [
+    source,
+  ]);
+  final read = useBeakRead<({List<BeakAttentionItem> items, int total})?>(
+    () => repository.run(() => _load(source, readable, limit)),
+    initial: null,
+    keys: [source, readable, limit, day],
+    source: source,
+  );
+  final loaded = read.data;
   return BeakAttentionState(
-    items: loaded.value?.items ?? const [],
-    total: loaded.value?.total ?? 0,
-    loading: loaded.value == null && error.value == null,
-    error: error.value,
-    retry: () => attempt.value++,
+    items: loaded?.items ?? const [],
+    total: loaded?.total ?? 0,
+    loading: loaded == null && read.failure == null,
+    error: read.failure,
+    retry: read.retry,
   );
 }
 

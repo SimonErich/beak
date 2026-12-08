@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:beak_core/beak_core.dart';
 import 'package:beak_frontend/beak_frontend.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _nameColumn = BeakStringColumn(
@@ -254,6 +255,38 @@ void main() {
     await first;
     expect(source.calls, ['batch-2']);
   });
+  test('an import words its failures in the panel language', () {
+    const de = BeakLocalizations(Locale('de'));
+    final preview = definition.preview(
+      'Name,Quantity,Active\nOne,1.5,maybe',
+      strings: de,
+    );
+    expect(preview.rows.single.errors['qty'], [de.importWholeNumber]);
+    expect(preview.rows.single.errors['active'], [de.importBoolean]);
+    for (final (csv, message) in [
+      ('', de.importEmptyCsv),
+      ('Unknown\nx', de.importUnknownHeaders),
+      ('Name,Quantity\nx', de.importRowWidth(2, 1, 2)),
+      ('Name\n"unclosed', de.importUnclosedQuote),
+      ('Name\n"x"invalid', de.importMalformedQuoting),
+    ]) {
+      expect(
+        () => definition.preview(csv, strings: de),
+        throwsA(
+          isA<BeakValidationException>().having(
+            (error) => error.message,
+            'message',
+            message,
+          ),
+        ),
+      );
+    }
+    expect(
+      de.importWholeNumber,
+      isNot(BeakLocalizations.english.importWholeNumber),
+    );
+  });
+
   test('quoted CSV headers accept a UTF8 byte-order mark', () {
     final preview = definition.preview(
       '\ufeff"Name","Quantity"\r\n"One",1\r\n',

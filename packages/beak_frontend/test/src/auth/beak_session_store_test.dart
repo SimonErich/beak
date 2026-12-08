@@ -67,11 +67,14 @@ void main() {
       );
       store = BeakSessionStore(client);
       expect(
-        await store.signIn(username: 'person@example.com', password: 'secret'),
+        (await store.login(
+          email: 'person@example.com',
+          password: 'secret',
+        )).isOk,
         true,
       );
       expect(store.state.value, isA<BeakAuthAuthenticated>());
-      expect(store.session.value?.hasRole('admin'), true);
+      expect(store.session.value?.principal.hasRole('admin'), true);
       expect(jsonDecode(requests.first.body), {
         'username': 'person@example.com',
         'password': 'secret',
@@ -99,10 +102,10 @@ void main() {
         ),
       );
       expect(
-        await rejected.signIn(
-          username: 'person@example.com',
+        (await rejected.login(
+          email: 'person@example.com',
           password: 'wrong',
-        ),
+        )).isOk,
         false,
       );
       expect(rejected.isSignedIn, false);

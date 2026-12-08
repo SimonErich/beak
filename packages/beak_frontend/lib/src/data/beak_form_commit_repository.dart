@@ -39,7 +39,9 @@ final class BeakFormCommitRepository {
               status: rejected
                   ? BeakWriteOutcome.unapplied
                   : BeakWriteOutcome.unknown,
-              reason: rejected ? 'rejected' : 'responseUnavailable',
+              reason: rejected
+                  ? BeakOperationReason.rejected
+                  : BeakOperationReason.responseUnavailable,
               error: _failureFor(error, isRoot: operation.target == plan.root),
             ),
         ],
@@ -82,10 +84,10 @@ final class BeakFormCommitRepository {
               status: proven
                   ? BeakWriteOutcome.unapplied
                   : BeakWriteOutcome.unknown,
-              reason: proven ? 'notReceived' : 'receiptLost',
-              error: proven
-                  ? null
-                  : BeakSaveError(code: 'unknown', message: _receiptLostText),
+              reason: proven
+                  ? BeakOperationReason.notReceived
+                  : BeakOperationReason.receiptLost,
+              error: proven ? null : BeakSaveError(message: _receiptLostText),
             ),
         ],
       );

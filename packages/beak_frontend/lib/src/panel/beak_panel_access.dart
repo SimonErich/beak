@@ -99,9 +99,7 @@ final class BeakPanelAccess {
         .dependOnInheritedWidgetOfExactType<BeakPanelAccessScope>();
     if (scoped != null) return scoped.access;
     final container = beakDependencies(context);
-    return container.isRegistered<BeakPanelAccess>()
-        ? container<BeakPanelAccess>()
-        : anonymous;
+    return container.maybeGet<BeakPanelAccess>() ?? anonymous;
   }
 }
 

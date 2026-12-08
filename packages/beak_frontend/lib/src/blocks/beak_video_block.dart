@@ -18,11 +18,11 @@ final class BeakVideoBlock extends BeakBlock {
   /// The query whose first row supplies the video.
   final BeakQuerySpec query;
 
-  /// The column holding the video source URL.
-  final BeakColumn urlField;
+  /// The field holding the video source URL.
+  final BeakScalarField<String> urlField;
 
-  /// The column holding an optional poster image URL.
-  final BeakColumn? posterField;
+  /// The field holding an optional poster image URL.
+  final BeakScalarField<String>? posterField;
 
   /// An accessible label / caption for the player.
   final String? title;
