@@ -13,14 +13,15 @@ import 'package:beak_theme_gabel/testing.dart';
 /// A verified viewport and the height its delivery slot rows are given.
 typedef _Viewport = ({Size size, double slotRowsHeightInPixels});
 
-/// The viewports the example is verified at: desktop, phone, phone rotated.
+/// The viewports the example is verified at: desktop, tablet, phone, narrow phone, phone rotated.
 ///
-/// Only the phone stacks the overview cards narrowly enough for every time
-/// range to wrap, so only there do the slot rows get their taller box.
+/// Only a narrow phone stacks the overview cards narrowly enough for every
+/// time range to wrap, so only there do the slot rows get their taller box.
 const _viewports = <String, _Viewport>{
   'desktop': (size: Size(1440, 900), slotRowsHeightInPixels: 216),
   'tablet': (size: Size(768, 1024), slotRowsHeightInPixels: 216),
-  'phone': (size: Size(375, 812), slotRowsHeightInPixels: 306),
+  'phone': (size: Size(375, 812), slotRowsHeightInPixels: 216),
+  'narrow phone': (size: Size(360, 780), slotRowsHeightInPixels: 306),
   'rotated phone': (size: Size(812, 375), slotRowsHeightInPixels: 216),
 };
 

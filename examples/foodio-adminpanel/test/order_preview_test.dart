@@ -225,7 +225,6 @@ void main() {
     expect(
       session.root.read(OrderModel.deliveryDate),
       const BeakDate(2026, 10, 1),
-      reason: '${session.root.controller.buildData()["delivery_date"]}',
     );
     expect(budgetFor(state)?.period, '2026-10');
     expect(projectedBudgetUsed(state), 4330);

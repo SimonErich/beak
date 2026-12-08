@@ -96,10 +96,7 @@ void main() {
   test(
     'semantic policy values round-trip through generated fields, HTTP and SQLite',
     () async {
-      final page = await client.query(
-        'fulfillment_policies',
-        const FulfillmentPolicyModel().query(),
-      );
+      final page = await client.query(const FulfillmentPolicyModel().query());
       final row = page.items.single;
       expect(
         FulfillmentPolicyModel.deliveryFee.readFrom(row),
@@ -139,7 +136,6 @@ void main() {
       );
       expect(FulfillmentPolicyModel.regions.readFrom(updated), ['AT', 'IT']);
       final filtered = await client.query(
-        'fulfillment_policies',
         const FulfillmentPolicyModel().query(
           filter: FulfillmentPolicyModel.deliveryFee.gte(
             const BeakDecimal(12344, scale: 2),
@@ -158,7 +154,6 @@ void main() {
     'semantic constraints and shared date rules reject direct API writes',
     () async {
       final row = (await client.query(
-        'fulfillment_policies',
         const FulfillmentPolicyModel().query(),
       )).items.single;
       final id = row['id']!.raw!;
@@ -198,7 +193,7 @@ void main() {
       final choices = UserProfileConnectionModel.options(
         filter: UserProfileConnectionModel.userId.eq(ShopSeedIds.ada),
       );
-      final page = await client.query(choices.model.table, choices.query);
+      final page = await client.query(choices.query);
       expect(page.items.map((row) => row.asUserProfileConnection.name), [
         'Ada — Home',
       ]);
@@ -219,7 +214,6 @@ void main() {
       expect(recovered.identities, result.identities);
 
       final orders = await client.query(
-        'orders',
         const OrderModel().query(
           filter: OrderModel.reference.eq('SHOP-001'),
           relationLoads: const [BeakRelationLoad('items')],
@@ -244,7 +238,7 @@ void main() {
         ),
         isTrue,
       );
-      final orders = await client.query('orders', const OrderModel().query());
+      final orders = await client.query(const OrderModel().query());
       expect(orders.total, 1);
       expect(orders.items.single.asOrder.id, ShopSeedIds.order);
     },
@@ -400,7 +394,6 @@ void main() {
         );
       }
       final invoices = await client.query(
-        'invoices',
         const BeakQuerySpec(table: 'invoices'),
       );
       expect(
@@ -427,7 +420,6 @@ void main() {
         BeakSearch('COF-ETH-1000', ['variants.sku']),
       ]) {
         final products = await client.query(
-          'products',
           BeakQuerySpec(table: 'products', search: search),
         );
         expect(products.items.map((row) => row['id']?.raw), [
@@ -440,7 +432,6 @@ void main() {
         BeakSearch('WELCOME10', ['vouchers.code_snapshot']),
       ]) {
         final invoices = await client.query(
-          'invoices',
           BeakQuerySpec(table: 'invoices', search: search),
         );
         expect(invoices.items.map((row) => row['id']?.raw), [
@@ -448,7 +439,6 @@ void main() {
         ]);
       }
       final filtered = await client.query(
-        'invoices',
         const InvoiceModel().query(
           filter: BeakAndFilter([
             InvoiceModel.status.eq(InvoiceStatus.issued),
@@ -460,7 +450,6 @@ void main() {
       );
       expect(filtered.total, 1);
       final active = await client.query(
-        'product_variants',
         const BeakQuerySpec(
           table: 'product_variants',
           filter: BeakFieldFilter.forKey(
@@ -588,7 +577,6 @@ void main() {
         ShopSeedIds.filterCoffeeLarge,
       );
       final found = await client.query(
-        'product_variants',
         const BeakQuerySpec(
           table: 'product_variants',
           search: BeakSearch('Whole bean', ['attributes.value']),
@@ -637,7 +625,6 @@ void main() {
       );
       expect(edited.complete, isTrue, reason: '${edited.toJson()}');
       final searched = await client.query(
-        'product_variants',
         const BeakQuerySpec(
           table: 'product_variants',
           search: BeakSearch('citrus', ['attributes.value']),
@@ -645,7 +632,6 @@ void main() {
       );
       expect(searched.items.single['id']?.raw, variant.id);
       final products = await client.query(
-        'products',
         const BeakQuerySpec(
           table: 'products',
           relationLoads: [
@@ -917,7 +903,6 @@ void main() {
         ShopSeedIds.filterCoffee,
       );
       final current = await client.query(
-        'product_variants',
         const BeakQuerySpec(
           table: 'product_variants',
           relationLoads: [BeakRelationLoad('attributes')],
@@ -965,7 +950,6 @@ void main() {
       expect(duplicate.complete, isFalse);
       expect(duplicate.hasUnknown, isFalse);
       final remaining = await client.query(
-        'product_variants',
         const BeakQuerySpec(table: 'product_variants'),
       );
       expect(remaining.total, current.total);

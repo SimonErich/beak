@@ -81,7 +81,7 @@ abstract final class FulfillmentPolicyColumns {
     label: 'Insurance Rate',
     rules: [BeakRequired(), BeakMin(0), BeakMax(1)],
     precision: 4,
-    semantic: BeakSemantic.percentage(scale: 1),
+    semantic: BeakSemantic.percentage(percentageScale: 1),
     defaultValue: 0.025,
   );
 

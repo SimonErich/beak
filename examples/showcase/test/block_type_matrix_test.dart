@@ -16,6 +16,7 @@ import 'package:showcase/resources/keepers/keeper_sheet.dart';
 enum _BlockKind {
   accordion,
   alert,
+  attention,
   badge,
   breadcrumbs,
   bubbleChart,
@@ -76,6 +77,7 @@ enum _BlockKind {
     [for (final item in items) item.content],
   ),
   BeakAlertBlock() => (_BlockKind.alert, const []),
+  BeakAttentionBlock() => (_BlockKind.attention, const []),
   BeakBadgeBlock() => (_BlockKind.badge, const []),
   BeakBreadcrumbsBlock() => (_BlockKind.breadcrumbs, const []),
   BeakBubbleChartBlock() => (_BlockKind.bubbleChart, const []),

@@ -13,7 +13,7 @@ customers, organizations, profiles, locations, staff, budgets, vouchers, deliver
 slots, menus, complaints and settings.
 
 [Design contracts](DESIGN.md) explains how the prototype maps to shared Beak
-layouts, Obers components and the Gabel theme, including hover, surface ownership,
+layouts, obers_ui components and the Gabel theme, including hover, surface ownership,
 variable-font typography and responsive composition. [DOMAIN.md](DOMAIN.md) has
 the accounting, capacity, approval and snapshot rules, and
 [VERIFICATION.md](VERIFICATION.md) the tests and browser checks.
@@ -25,8 +25,7 @@ dependency resolution, generation, tests and builds alike. The checks in
 [VERIFICATION.md](VERIFICATION.md) ran on Flutter 3.44.0 and Dart 3.12.0.
 
 From a clean clone, resolve the workspace at the repository root first
-(`melos bootstrap`, and `melos run link-obers-ui` until the obers_ui pin catches
-up; the root README explains both). Then, from this directory:
+(`melos bootstrap`). Then, from this directory:
 
 ```sh
 flutter pub get

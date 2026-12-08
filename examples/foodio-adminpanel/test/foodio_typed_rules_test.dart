@@ -77,7 +77,6 @@ void main() {
 
   Future<BeakRecord> firstOf(BeakModel model, BeakFilter filter) async =>
       (await client.query(
-        model.table,
         model.query(
           filter: filter,
           pagination: const BeakPagination(perPage: 1),

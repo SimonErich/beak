@@ -287,7 +287,7 @@ BeakRelationTable orderItems({
   advancedForm: review
       ? null
       : BeakFormLayout(
-          spacingInPixels: catalog ? 8 : 16,
+          gapInPixels: catalog ? 8 : 16,
           children: [
             if (catalog)
               BeakCalculated(

@@ -48,7 +48,6 @@ void main() {
   });
 
   Future<int> count(BeakFilter? filter) async => (await client.query(
-    'orders',
     const OrderModel().query(
       filter: filter,
       pagination: const BeakPagination(perPage: 1),
@@ -83,7 +82,6 @@ void main() {
         const BeakTime(18, 0),
       );
       final today = await client.query(
-        'delivery_slots',
         const DeliverySlotModel().query(
           filter: DeliverySlotModel.date.eq(const BeakDate(2026, 9, 28)),
         ),
@@ -96,7 +94,6 @@ void main() {
         isTrue,
       );
       final home = await client.query(
-        'delivery_slots',
         const DeliverySlotModel().query(
           filter: BeakAndFilter([
             DeliverySlotModel.date.eq(const BeakDate(2026, 9, 29)),
@@ -119,7 +116,6 @@ void main() {
       );
       for (final descending in [false, true]) {
         final result = await client.query(
-          'orders',
           const OrderModel()
               .query(
                 filter: OrderModel.deliveryDate.eq(const BeakDate(2026, 9, 28)),
@@ -145,7 +141,6 @@ void main() {
     () async {
       expect(await count(null), 48213);
       final allergenSnapshots = await client.query(
-        'order_items',
         const OrderItemModel().query(
           filter: OrderItemModel.orderId.eq(FoodioIds.order(24817)),
         ),
@@ -273,7 +268,6 @@ void main() {
       await const FoodioSeeder().run(adapter);
       expect(await count(null), 48213);
       final referenceItems = await client.query(
-        'order_items',
         const OrderItemModel().query(
           filter: OrderItemModel.orderId.eq(FoodioIds.order(24817)),
         ),
@@ -332,10 +326,7 @@ void main() {
       expect(await worker.drain(), 2);
       expect(await worker.drain(), 0);
       expect(
-        (await client.query(
-          'message_deliveries',
-          const MessageDeliveryModel().query(),
-        )).total,
+        (await client.query(const MessageDeliveryModel().query())).total,
         2,
       );
       // --8<-- [end:foodioDrainOnce]
@@ -494,7 +485,6 @@ void main() {
       expect(changed.rootRecord?['gross_cents']?.raw, 3590);
       expect(changed.rootRecord?['net_cents']?.raw, 3242);
       final activities = await client.query(
-        'order_activities',
         const OrderActivityModel().query(
           filter: OrderActivityModel.saveKey.eq('soup-edit'),
         ),
@@ -671,7 +661,6 @@ void main() {
       expect(await worker.drain(), 1);
       expect(
         (await client.query(
-          'payment_attempts',
           const PaymentAttemptModel().query(
             filter: PaymentAttemptModel.orderId.eq(id),
           ),
@@ -1095,7 +1084,6 @@ void main() {
       final id = created.rootRecord!['id']!.raw! as String;
       final before = await stored('orders', id);
       Future<BeakPage<BeakRecord>> notes() => client.query(
-        'order_notes',
         const OrderNoteModel().query(filter: OrderNoteModel.orderId.eq(id)),
       );
       final noteCount = (await notes()).total;
@@ -1168,7 +1156,6 @@ void main() {
     'Add note validates arguments and appends once to a finished order',
     () async {
       final delivered = await client.query(
-        'orders',
         const OrderModel().query(
           filter: OrderModel.status.eq(OrderStatus.delivered),
           pagination: const BeakPagination(perPage: 1),
@@ -1194,7 +1181,6 @@ void main() {
       expect(result.complete, isTrue, reason: '${result.toJson()}');
       expect((await client.commit(plan)).toJson(), result.toJson());
       final notes = await client.query(
-        'order_notes',
         const OrderNoteModel().query(filter: OrderNoteModel.orderId.eq(id)),
       );
       expect(notes.total, 1);
@@ -1228,7 +1214,6 @@ void main() {
     () async {
       final root = BeakRecordRef.existing('orders', FoodioIds.order(24817));
       final rows = await client.query(
-        'order_items',
         const OrderItemModel().query(
           filter: OrderItemModel.orderId.eq(root.id! as String),
         ),
@@ -1284,7 +1269,6 @@ void main() {
       );
       expect((await stored('orders', root.id! as String))['gross_cents'], 3140);
       final notes = await client.query(
-        'order_notes',
         const OrderNoteModel().query(
           filter: BeakAndFilter([
             OrderNoteModel.orderId.eq(root.id! as String),
@@ -1599,7 +1583,6 @@ void main() {
       expect(result.complete, isTrue, reason: '${result.toJson()}');
       expect((await client.commit(plan)).toJson(), result.toJson());
       final budgets = await client.query(
-        'budget_accounts',
         const BudgetAccountModel().query(
           filter: BudgetAccountModel.profileId.eq(
             DeliveryProfileModel.id.readFrom(result.rootRecord!),
@@ -1688,15 +1671,12 @@ void main() {
     'insufficient inline profile budget rolls back every staged identity and counter',
     () async {
       final beforeCustomers = (await client.query(
-        'customers',
         const CustomerModel().query(),
       )).total;
       final beforeProfiles = (await client.query(
-        'delivery_profiles',
         const DeliveryProfileModel().query(),
       )).total;
       final beforeBudgets = (await client.query(
-        'budget_accounts',
         const BudgetAccountModel().query(),
       )).total;
       final slotId = FoodioIds.slot('2026-09-29', 720);
@@ -1711,21 +1691,15 @@ void main() {
       expect(result.hasUnknown, isFalse);
       expect('${result.toJson()}', contains('Insufficient company budget'));
       expect(
-        (await client.query('customers', const CustomerModel().query())).total,
+        (await client.query(const CustomerModel().query())).total,
         beforeCustomers,
       );
       expect(
-        (await client.query(
-          'delivery_profiles',
-          const DeliveryProfileModel().query(),
-        )).total,
+        (await client.query(const DeliveryProfileModel().query())).total,
         beforeProfiles,
       );
       expect(
-        (await client.query(
-          'budget_accounts',
-          const BudgetAccountModel().query(),
-        )).total,
+        (await client.query(const BudgetAccountModel().query())).total,
         beforeBudgets,
       );
       expect(
@@ -1737,7 +1711,6 @@ void main() {
 
   test('inline private profile places without a company ledger', () async {
     final before = (await client.query(
-      'budget_accounts',
       const BudgetAccountModel().query(),
     )).total;
     final result = await client.commit(
@@ -1747,10 +1720,7 @@ void main() {
     expect(OrderModel.budgetReserved.readFrom(result.rootRecord!), isFalse);
     expect(OrderModel.budgetAccountId.readFrom(result.rootRecord!), isNull);
     expect(
-      (await client.query(
-        'budget_accounts',
-        const BudgetAccountModel().query(),
-      )).total,
+      (await client.query(const BudgetAccountModel().query())).total,
       before,
     );
     final cancelled = await client.commit(
@@ -1838,7 +1808,6 @@ void main() {
       expect(result.complete, isTrue, reason: '${result.toJson()}');
       final record = result.rootRecord!;
       final budgets = await client.query(
-        'budget_accounts',
         const BudgetAccountModel().query(
           filter: BudgetAccountModel.profileId.eq(
             OrderModel.profileId.readFrom(record),
@@ -1881,7 +1850,6 @@ void main() {
       final orderId = OrderModel.id.readFrom(original.rootRecord!)!;
       final root = BeakRecordRef.existing('orders', orderId);
       final item = (await client.query(
-        'order_items',
         const OrderItemModel().query(
           filter: BeakAndFilter([
             OrderItemModel.orderId.eq(orderId),

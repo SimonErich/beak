@@ -10,13 +10,13 @@ The design reference is
 [`design/food-ordering-shop.html`](design/food-ordering-shop.html).
 `tool/extract_reference.py` extracts its ten screens with their embedded fonts
 and native HTML elements restored. [DESIGN.md](DESIGN.md) explains how the
-prototype maps onto shared Beak layouts, Obers components and the Gabel theme.
+prototype maps onto shared Beak layouts, obers_ui components and the Gabel theme.
 
 ## Prerequisites
 
-- One Flutter installation, used for Dart, Flutter, generation and tests alike.
-  These checks were run with Flutter **3.44.0 stable** and Dart **3.12.0**. Link
-  the local Obers UI checkout as [README.md](README.md) describes.
+- One Flutter installation (Flutter 3.44 or newer, Dart `^3.12`), used for
+  Dart, Flutter, generation and tests alike. Resolve the workspace first, as
+  [README.md](README.md) describes.
 - Node.js with `npm`, and Google Chrome. The browser checks load Playwright
   through `npm exec` and launch the installed Chrome.
 - Python 3. `tool/verify_hover.cjs` also needs Pillow. A full token and font

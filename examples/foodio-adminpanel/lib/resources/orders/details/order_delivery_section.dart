@@ -131,7 +131,7 @@ BeakCard orderDeliveryCard() => BeakCard(
                 ),
               ),
               BeakFormLayout(
-                spacingInPixels: 6,
+                gapInPixels: 6,
                 children: [
                   OrderModel.slot.inputCombobox(
                     label: 'Slot',

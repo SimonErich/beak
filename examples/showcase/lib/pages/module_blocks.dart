@@ -82,10 +82,10 @@ BeakScreen faqPage() => BeakScreen(
 // --8<-- [start:chat]
 BeakBlock _chat() => BeakChatBlock(
   model: const MessageModel(),
-  authorField: MessageModel.sender.column,
-  bodyField: MessageModel.body.column,
-  timeField: MessageModel.sentAt.column,
-  isMineField: MessageModel.isMine.column,
+  authorField: MessageModel.sender,
+  bodyField: MessageModel.body,
+  timeField: MessageModel.sentAt,
+  isMineField: MessageModel.isMine,
   composeRecord: (String body) => const MessageModel().record([
     MessageModel.sender.to('You'),
     MessageModel.subject.to('Chat'),
@@ -101,11 +101,11 @@ BeakBlock _chat() => BeakChatBlock(
 // --8<-- [start:inbox]
 BeakBlock _inbox() => BeakInboxBlock(
   model: const MessageModel(),
-  senderField: MessageModel.sender.column,
-  subjectField: MessageModel.subject.column,
-  previewField: MessageModel.body.column,
-  timeField: MessageModel.sentAt.column,
-  readField: MessageModel.isRead.column,
+  senderField: MessageModel.sender,
+  subjectField: MessageModel.subject,
+  previewField: MessageModel.body,
+  timeField: MessageModel.sentAt,
+  readField: MessageModel.isRead,
 );
 // --8<-- [end:inbox]
 
@@ -125,10 +125,10 @@ BeakBlock _files() => BeakThreePaneBlock(
   middle: BeakFileManagerBlock(
     label: 'Files',
     model: const AssetModel(),
-    nameField: AssetModel.name.column,
-    isFolderField: AssetModel.isFolder.column,
-    sizeField: AssetModel.sizeInBytes.column,
-    modifiedField: AssetModel.modifiedAt.column,
+    nameField: AssetModel.name,
+    isFolderField: AssetModel.isFolder,
+    sizeField: AssetModel.sizeInBytes,
+    modifiedField: AssetModel.modifiedAt,
   ),
   right: BeakTableBlock(
     title: 'Keepers',
@@ -152,8 +152,8 @@ BeakBlock _carousel() => BeakCardBlock(
   title: 'Carousel',
   child: BeakCarouselBlock(
     query: _assets(AssetCollection.carousel),
-    imageUrlField: AssetModel.url.column,
-    captionField: AssetModel.caption.column,
+    imageUrlField: AssetModel.url,
+    captionField: AssetModel.caption,
     autoplay: false,
   ),
 );
@@ -165,8 +165,8 @@ BeakBlock _gallery() => BeakCardBlock(
   title: 'Gallery',
   child: BeakGalleryBlock(
     query: _assets(AssetCollection.gallery),
-    imageUrlField: AssetModel.url.column,
-    captionField: AssetModel.name.column,
+    imageUrlField: AssetModel.url,
+    captionField: AssetModel.name,
     columns: 4,
   ),
 );
@@ -179,7 +179,7 @@ BeakBlock _video() => BeakCardBlock(
   child: BeakVideoBlock(
     title: 'Morning chorus',
     query: _assets(AssetCollection.video),
-    urlField: AssetModel.url.column,
+    urlField: AssetModel.url,
   ),
 );
 // --8<-- [end:video]
@@ -189,11 +189,11 @@ BeakBlock _video() => BeakCardBlock(
 BeakBlock _profile() => BeakProfileBlock(
   model: const KeeperModel(),
   recordId: AviaryIds.ada,
-  nameField: KeeperModel.name.column,
-  emailField: KeeperModel.email.column,
-  roleField: KeeperModel.role.column,
-  avatarField: KeeperModel.avatar.column,
-  bioField: KeeperModel.bio.column,
+  nameField: KeeperModel.name,
+  emailField: KeeperModel.email,
+  roleField: KeeperModel.role,
+  avatarField: KeeperModel.avatar,
+  bioField: KeeperModel.bio,
 );
 // --8<-- [end:profile]
 
@@ -203,21 +203,21 @@ BeakBlock _invoice() => BeakInvoiceBlock(
   model: const InvoiceModel(),
   recordId: AviaryIds.invoice,
   lineItemsModel: const InvoiceItemModel(),
-  lineItemsForeignKey: InvoiceItemModel.invoiceId.column,
-  totalField: InvoiceModel.total.column,
-  fromFields: [InvoiceModel.supplier.column],
+  lineItemsForeignKey: InvoiceItemModel.invoiceId,
+  totalField: InvoiceModel.total,
+  fromFields: [InvoiceModel.supplier],
   metaFields: [
-    InvoiceModel.number.column,
-    InvoiceModel.status.column,
-    InvoiceModel.issuedOn.column,
-    InvoiceModel.dueOn.column,
+    InvoiceModel.number,
+    InvoiceModel.status,
+    InvoiceModel.issuedOn,
+    InvoiceModel.dueOn,
   ],
   toRelation: InvoiceRelations.orderedBy,
-  toPartyFields: [KeeperModel.name.column, KeeperModel.email.column],
-  subtotalField: InvoiceModel.subtotal.column,
-  discountField: InvoiceModel.discount.column,
-  shippingField: InvoiceModel.shipping.column,
-  taxField: InvoiceModel.tax.column,
+  toPartyFields: [KeeperModel.name, KeeperModel.email],
+  subtotalField: InvoiceModel.subtotal,
+  discountField: InvoiceModel.discount,
+  shippingField: InvoiceModel.shipping,
+  taxField: InvoiceModel.tax,
   title: 'Feed invoice',
 );
 // --8<-- [end:invoice]
@@ -226,13 +226,13 @@ BeakBlock _invoice() => BeakInvoiceBlock(
 // --8<-- [start:pricing]
 BeakBlock _pricing() => BeakPricingBlock(
   model: const PlanModel(),
-  nameField: PlanModel.name.column,
-  priceField: PlanModel.monthlyPrice.column,
-  yearlyPriceField: PlanModel.yearlyPrice.column,
-  featuredField: PlanModel.featured.column,
-  descriptionField: PlanModel.tagline.column,
+  nameField: PlanModel.name,
+  priceField: PlanModel.monthlyPrice,
+  yearlyPriceField: PlanModel.yearlyPrice,
+  featuredField: PlanModel.featured,
+  descriptionField: PlanModel.tagline,
   featuresRelation: PlanModel.perks.relation,
-  featureLabelField: PlanPerkModel.label.column,
+  featureLabelField: PlanPerkModel.label,
   currencySymbol: '€',
   label: 'Sponsor a bird',
 );
@@ -242,10 +242,10 @@ BeakBlock _pricing() => BeakPricingBlock(
 // --8<-- [start:faq]
 BeakBlock _faq() => BeakFaqBlock(
   model: const FaqModel(),
-  questionField: FaqModel.question.column,
-  answerField: FaqModel.answer.column,
-  categoryField: FaqModel.category.column,
-  sortField: FaqModel.position.column,
+  questionField: FaqModel.question,
+  answerField: FaqModel.answer,
+  categoryField: FaqModel.category,
+  sortField: FaqModel.position,
   label: 'Visiting the aviary',
 );
 // --8<-- [end:faq]

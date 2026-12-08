@@ -17,14 +17,8 @@ void main() {
   tearDown(() => api.dispose());
 
   test('migrating and seeding fills the tables the pages read', () async {
-    final specimens = await api.client.query(
-      'specimens',
-      const SpecimenModel().query(),
-    );
-    final habitats = await api.client.query(
-      'habitats',
-      const HabitatModel().query(),
-    );
+    final specimens = await api.client.query(const SpecimenModel().query());
+    final habitats = await api.client.query(const HabitatModel().query());
     expect(specimens.total, 14);
     expect(habitats.total, 6);
   });
@@ -67,7 +61,6 @@ void main() {
 
   test('a soft delete hides a specimen and a restore brings it back', () async {
     final page = await api.client.query(
-      'specimens',
       const SpecimenModel().query(filter: SpecimenModel.commonName.eq('Kea')),
     );
     final kea = page.items.single['id']!.raw!;
@@ -79,7 +72,6 @@ void main() {
 
   test('a habitat loads its keepers through the pivot table', () async {
     final page = await api.client.query(
-      'habitats',
       const HabitatModel().query(
         filter: HabitatModel.countryCode.eq('BR'),
         relationLoads: [BeakRelationLoad(HabitatModel.keepers.key)],
@@ -99,7 +91,6 @@ void main() {
     ]);
     Future<List<BeakRecord>> keepersOfSavanna() async {
       final page = await api.client.query(
-        'habitats',
         const HabitatModel().query(
           filter: HabitatModel.countryCode.eq('ZA'),
           relationLoads: [BeakRelationLoad(HabitatModel.keepers.key)],

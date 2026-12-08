@@ -44,6 +44,7 @@ BeakServeHost beakHost({Map<String, String>? environment}) => BeakServeHost(
   migrations: const [
     BeakCommitReceiptsMigration(),
     BeakOutboxMigration(),
+    BeakCommitReceiptsCreatedAtMigration(),
     CreateCompaniesTable(),
     CreateUsersTable(),
     CreateProfilesTable(),

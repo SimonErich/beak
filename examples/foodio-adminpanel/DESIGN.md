@@ -1,32 +1,10 @@
 # Prototype fidelity and reusable presentation contracts
 
 The reference is [`design/food-ordering-shop.html`](design/food-ordering-shop.html)
-in this example. Foodio uses Beak and the local **Obers UI** package. No Fluvie
-package is used by this app. The `beak_theme_gabel` package
-(`packages/beak_theme_gabel`) owns typography, surfaces, geometry and
+in this example. Foodio is built with Beak on obers_ui. The `beak_theme_gabel`
+package (`packages/beak_theme_gabel`) owns typography, surfaces, geometry and
 interaction colors; resources own their declarative composition and business
 content.
-
-## Why the earlier rendering differed
-
-- Navigation hover incorrectly reused the selected foreground without its
-  selected background. Dark icons became invisible on the dark rail.
-- Framed custom pages and generated record pages painted a card around content
-  that already declared cards, leaving an unwanted white slab between them.
-- The theme supplied a fixed variable-font `wght` axis even for ordinary
-  hundred-step weights. Component `fontWeight` overrides could not change it.
-- An opaque layout border replaced the reference's translucent outside shadow,
-  shifting every card's content by one pixel. The table also bypassed card tokens.
-- Button padding and variant hover/pressed colors were declared in themes but
-  ignored by the renderer. Ghost buttons changed weight and icon size on hover,
-  shifting content. The shared renderer now uses the existing tokens and keeps
-  geometry stable.
-- Compact table controls inherited ordinary form dimensions. Pagination applied
-  its size token inconsistently to page numbers, arrows and the page-size selector.
-- Charts forced small label fonts and their axis painter discarded the font
-  family. The overview configured the primary color instead of the chart palette.
-- Wizard titles scrolled away with the fields. Read-only collections reused
-  editing presentation, introducing redundant headers, controls and spacing.
 
 ## Contracts used by the example
 
@@ -90,7 +68,7 @@ content in short windows.
 workspace title and authorized create action with `OiSidebarHeader`. The desktop
 search control is an accessible `OiSearchTrigger`, with the real input inside
 the search overlay. Header action spacing and search geometry are theme tokens;
-the example no longer builds a custom workspace header. Notification counters
+the example builds no custom workspace header of its own. Notification counters
 and compact allergen tokens have independent badge metrics.
 Long titles and breadcrumbs consume the remaining header width, keeping the
 search and account controls visible without changing the Orders header geometry.
@@ -144,8 +122,8 @@ edit workflow is unnecessary.
 
 Gabel supplies semantic default/focus/error decoration colors together with its
 palette; `OiThemeData.copyWith` preserves independent explicit decoration and
-component overrides. The public construction recipe is documented in Obers'
-[Extending Themes](../../../obers_ui/doc/documentation/docs/theming/extending-themes.md).
+component overrides. The public construction recipe is documented in obers_ui's
+[Extending Themes](https://github.com/SimonErich/obers_ui/blob/2b99629135f1939567fc5e2351824196d86c4c34/doc/documentation/docs/theming/extending-themes.md).
 Labelled date presets share the theme's 500 weight and 2px gaps. Distributed
 pagination uses natural group widths and equal free space rather than equal
 left/right columns; wide pages retain the reference's natural alignment.

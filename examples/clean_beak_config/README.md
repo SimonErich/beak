@@ -13,8 +13,7 @@ a graph preparer, variants and custom widgets. The API listens on `:8080`.
 ## Run
 
 From a clean clone, resolve the workspace at the repository root first
-(`melos bootstrap`, and `melos run link-obers-ui` until the obers_ui pin catches
-up; the root README explains both). Then, from this directory:
+(`melos bootstrap`). Then, from this directory:
 
 ```sh
 flutter pub get

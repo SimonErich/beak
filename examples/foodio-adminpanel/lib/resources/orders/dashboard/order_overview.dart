@@ -24,7 +24,7 @@ final _capacity = BeakSummaryMeasure.sum(
 /// Height of the five single-line slot rows and their warning line.
 const _slotRowsHeightInPixels = 216.0;
 
-/// Height when every row wraps its time range, as on a phone.
+/// Height when every row wraps its time range, as on a 360 px wide phone.
 ///
 /// Two-line rows of 56, 40, 58, 40 and 40 px, four 16 px gaps and the 8 px
 /// the capacity view keeps above its first row.

@@ -83,7 +83,10 @@ void main() {
       );
       addTearDown(session.dispose);
       await session.load();
-      final options = await session.root.search(input, 'Nordlicht');
+      final options = (await session.root.search(
+        input,
+        'Nordlicht',
+      )).valueOrThrow;
       expect(
         options.map((record) => record.asCustomer.id),
         contains(FoodioIds.lena),
@@ -122,7 +125,7 @@ void main() {
         OrderModel.profile,
         await source.getOne('delivery_profiles', FoodioIds.lenaPrivate),
       );
-      final choices = await session.root.search(location, '');
+      final choices = (await session.root.search(location, '')).valueOrThrow;
       expect(choices.map((record) => record.asDeliveryLocation.id), [
         'location-home',
       ]);

@@ -16,7 +16,7 @@ BeakWizardStep paymentAndVouchersStep() => BeakWizardStep(
       '${foodioCompanyPaymentModes.contains(state.asOrder.profile?.paymentMode) ? 'Company invoice' : 'The payment method'} is preselected from the ${state.asOrder.profile?.name.split(' ').first ?? 'selected'} profile. Change it only if ${customerFirstName(state)} pays personally.',
   dependencies: [OrderModel.profile.name, OrderModel.customer.name],
   continueLabel: 'Continue to review',
-  spacingInPixels: 24,
+  gapInPixels: 24,
   description: 'Payment, cost centre, voucher',
   completedDescription: (state, _) => [
     foodioPaymentLabels[state.asOrder.paymentMode],
@@ -25,7 +25,7 @@ BeakWizardStep paymentAndVouchersStep() => BeakWizardStep(
   footerHint: 'Next: check everything, then place the order.',
   children: [
     BeakFormLayout(
-      spacingInPixels: 16,
+      gapInPixels: 16,
       children: [
         // --8<-- [start:paymentModeCards]
         OrderModel.paymentMode.inputRadio(
@@ -112,7 +112,7 @@ BeakWizardStep paymentAndVouchersStep() => BeakWizardStep(
     BeakSection(
       title: 'Voucher',
       gapInPixels: 12,
-      dividerAfterSpacingInPixels: 12,
+      dividerSpacingInPixels: 12,
       trailing: BeakValueBinding<String>.computed(
         dependencies: const [],
         compute: (_) => 'One voucher per order',
@@ -156,14 +156,14 @@ BeakWizardStep paymentAndVouchersStep() => BeakWizardStep(
       ],
     ),
     BeakFormLayout(
-      spacingInPixels: 4,
+      gapInPixels: 4,
       children: [
         BeakFormLayout(
-          spacingInPixels: 24,
+          gapInPixels: 24,
           children: [
             const BeakFormDivider(),
             BeakFormLayout(
-              spacingInPixels: 12,
+              gapInPixels: 12,
               children: [
                 // --8<-- [start:confirmationCheckboxes]
                 OrderModel.sendConfirmation.inputCheckbox(
@@ -192,7 +192,7 @@ BeakWizardStep paymentAndVouchersStep() => BeakWizardStep(
           ],
         ),
         BeakFormLayout(
-          spacingInPixels: 20,
+          gapInPixels: 20,
           children: [
             const BeakFormDivider(),
             BeakCard(

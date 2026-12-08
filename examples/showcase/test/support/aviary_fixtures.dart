@@ -26,21 +26,13 @@ InMemoryBeakDataSource aviarySource() {
   final source = InMemoryBeakDataSource(registry: buildBeakRegistry());
   final now = DateTime.now().toUtc();
 
-  BeakRecord row(BeakModel model, Map<String, Object?> overrides) =>
-      factory.build(
-        model,
-        overrides: {
-          for (final MapEntry(:key, :value) in overrides.entries)
-            key: BeakValue.of(value),
-        },
-      );
-
   List<BeakRecord> rows(
     BeakModel model,
     int count,
-    Map<String, Object?> Function(int index) overrides,
+    List<BeakFieldValue> Function(int index) overrides,
   ) => [
-    for (var index = 0; index < count; index++) row(model, overrides(index)),
+    for (var index = 0; index < count; index++)
+      factory.build(model, overrides: overrides(index)),
   ];
 
   const keeperIds = [
@@ -76,15 +68,16 @@ InMemoryBeakDataSource aviarySource() {
       rows(
         const KeeperModel(),
         keeperIds.length,
-        (index) => {
-          'id': keeperIds[index],
-          'name': keeperNames[index],
-          'email':
-              '${keeperNames[index].split(' ').first.toLowerCase()}'
-              '@aviary.example',
-          'bio': 'Looks after the ${habitatNames[index]}.',
-          'avatar': null,
-        },
+        (index) => [
+          KeeperModel.id.to(keeperIds[index]),
+          KeeperModel.name.to(keeperNames[index]),
+          KeeperModel.email.to(
+            '${keeperNames[index].split(' ').first.toLowerCase()}'
+            '@aviary.example',
+          ),
+          KeeperModel.bio.to('Looks after the ${habitatNames[index]}.'),
+          KeeperModel.avatar.to(null),
+        ],
       ),
     )
     ..seed(
@@ -92,14 +85,14 @@ InMemoryBeakDataSource aviarySource() {
       rows(
         const HabitatModel(),
         habitatIds.length,
-        (index) => {
-          'id': habitatIds[index],
-          'name': habitatNames[index],
-          'country_code': countries[index],
-          'capacity': 20 + index * 5,
-          'latitude': -20.0 + index * 10,
-          'longitude': -60.0 + index * 25,
-        },
+        (index) => [
+          HabitatModel.id.to(habitatIds[index]),
+          HabitatModel.name.to(habitatNames[index]),
+          HabitatModel.countryCode.to(countries[index]),
+          HabitatModel.capacity.to(20 + index * 5),
+          HabitatModel.latitude.to(-20.0 + index * 10),
+          HabitatModel.longitude.to(-60.0 + index * 25),
+        ],
       ),
     )
     ..seed(
@@ -107,13 +100,13 @@ InMemoryBeakDataSource aviarySource() {
       rows(
         const SpecimenModel(),
         8,
-        (index) => {
-          'id': 'specimen-$index',
-          'habitat_id': habitatIds[index % habitatIds.length],
-          'band_code': 'AV-${1000 + index}',
-          'photo': null,
-          'health_certificate': null,
-        },
+        (index) => [
+          SpecimenModel.id.to('specimen-$index'),
+          SpecimenModel.habitatId.to(habitatIds[index % habitatIds.length]),
+          SpecimenModel.bandCode.to('AV-${1000 + index}'),
+          SpecimenModel.photo.to(null),
+          SpecimenModel.healthCertificate.to(null),
+        ],
       ),
     )
     ..seed(
@@ -121,12 +114,14 @@ InMemoryBeakDataSource aviarySource() {
       rows(
         const TaskModel(),
         9,
-        (index) => {
-          'status': TaskStatus.values[index % TaskStatus.values.length].name,
-          'starts_at': now.add(Duration(hours: index * 5 - 20)),
-          'ends_at': now.add(Duration(hours: index * 5 - 18)),
-          'assignee_id': keeperIds[index % keeperIds.length],
-        },
+        (index) => [
+          TaskModel.status.to(
+            TaskStatus.values[index % TaskStatus.values.length],
+          ),
+          TaskModel.startsAt.to(now.add(Duration(hours: index * 5 - 20))),
+          TaskModel.endsAt.to(now.add(Duration(hours: index * 5 - 18))),
+          TaskModel.assigneeId.to(keeperIds[index % keeperIds.length]),
+        ],
       ),
     )
     ..seed(
@@ -134,11 +129,11 @@ InMemoryBeakDataSource aviarySource() {
       rows(
         const SightingModel(),
         28,
-        (index) => {
-          'spotted_on': DateTime.utc(2026, 9, 1 + index),
-          'birds_seen': 15 + (index * 7) % 23,
-          'habitat_id': null,
-        },
+        (index) => [
+          SightingModel.spottedOn.to(DateTime.utc(2026, 9, 1 + index)),
+          SightingModel.birdsSeen.to(15 + (index * 7) % 23),
+          SightingModel.habitatId.to(null),
+        ],
       ),
     )
     ..seed(
@@ -146,13 +141,13 @@ InMemoryBeakDataSource aviarySource() {
       rows(
         const PriceCandleModel(),
         8,
-        (index) => {
-          'traded_on': DateTime.utc(2026, 9, 1 + index),
-          'open': 4.0 + index * 0.1,
-          'high': 4.6 + index * 0.1,
-          'low': 3.8 + index * 0.1,
-          'close': 4.3 + index * 0.1,
-        },
+        (index) => [
+          PriceCandleModel.tradedOn.to(DateTime.utc(2026, 9, 1 + index)),
+          PriceCandleModel.open.to(4.0 + index * 0.1),
+          PriceCandleModel.high.to(4.6 + index * 0.1),
+          PriceCandleModel.low.to(3.8 + index * 0.1),
+          PriceCandleModel.close.to(4.3 + index * 0.1),
+        ],
       ),
     )
     ..seed(
@@ -160,11 +155,11 @@ InMemoryBeakDataSource aviarySource() {
       rows(
         const MessageModel(),
         4,
-        (index) => {
-          'is_mine': index.isOdd,
-          'is_read': index < 2,
-          'sent_at': now.subtract(Duration(hours: 10 - index)),
-        },
+        (index) => [
+          MessageModel.isMine.to(index.isOdd),
+          MessageModel.isRead.to(index < 2),
+          MessageModel.sentAt.to(now.subtract(Duration(hours: 10 - index))),
+        ],
       ),
     )
     ..seed(
@@ -172,26 +167,29 @@ InMemoryBeakDataSource aviarySource() {
       rows(
         const AssetModel(),
         9,
-        (index) => {
-          'collection': AssetCollection.values[index % 4].name,
-          'is_folder': index == 3,
-          'position': index,
-          'url': 'assets/photos/aviary-${index % 6 + 1}.jpg',
-        },
+        (index) => [
+          AssetModel.collection.to(AssetCollection.values[index % 4]),
+          AssetModel.isFolder.to(index == 3),
+          AssetModel.position.to(index),
+          AssetModel.url.to('assets/photos/aviary-${index % 6 + 1}.jpg'),
+        ],
       ),
     )
     ..seed(const InvoiceModel(), [
-      row(const InvoiceModel(), {
-        'id': AviaryIds.invoice,
-        'ordered_by_id': AviaryIds.linus,
-      }),
+      factory.build(
+        const InvoiceModel(),
+        overrides: [
+          InvoiceModel.id.to(AviaryIds.invoice),
+          InvoiceModel.orderedById.to(AviaryIds.linus),
+        ],
+      ),
     ])
     ..seed(
       const InvoiceItemModel(),
       rows(
         const InvoiceItemModel(),
         3,
-        (_) => {'invoice_id': AviaryIds.invoice},
+        (_) => [InvoiceItemModel.invoiceId.to(AviaryIds.invoice)],
       ),
     )
     ..seed(
@@ -199,12 +197,12 @@ InMemoryBeakDataSource aviarySource() {
       rows(
         const PlanModel(),
         3,
-        (index) => {
-          'id': 'plan-$index',
-          'featured': index == 1,
-          'monthly_price': 5.0 + index * 10,
-          'yearly_price': 50.0 + index * 100,
-        },
+        (index) => [
+          PlanModel.id.to('plan-$index'),
+          PlanModel.featured.to(index == 1),
+          PlanModel.monthlyPrice.to(5.0 + index * 10),
+          PlanModel.yearlyPrice.to(50.0 + index * 100),
+        ],
       ),
     )
     ..seed(
@@ -212,7 +210,7 @@ InMemoryBeakDataSource aviarySource() {
       rows(
         const PlanPerkModel(),
         6,
-        (index) => {'plan_id': 'plan-${index % 3}'},
+        (index) => [PlanPerkModel.planId.to('plan-${index % 3}')],
       ),
     )
     ..seed(
@@ -220,10 +218,10 @@ InMemoryBeakDataSource aviarySource() {
       rows(
         const FaqModel(),
         4,
-        (index) => {
-          'category': index.isEven ? 'Visiting' : 'Sponsoring',
-          'position': index,
-        },
+        (index) => [
+          FaqModel.category.to(index.isEven ? 'Visiting' : 'Sponsoring'),
+          FaqModel.position.to(index),
+        ],
       ),
     );
   return source;

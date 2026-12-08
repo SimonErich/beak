@@ -87,7 +87,7 @@ BeakFormLayout orderSummary() => BeakFormLayout(
       titleColor: BeakColor.muted,
       gapInPixels: 12,
       divider: true,
-      dividerAfterSpacingInPixels: 4,
+      dividerSpacingInPixels: 4,
       children: [
         BeakFormPlaceholder(
           label: 'Delivery not set',
@@ -166,7 +166,7 @@ BeakFormLayout orderSummary() => BeakFormLayout(
       titleColor: BeakColor.muted,
       gapInPixels: 12,
       divider: true,
-      dividerAfterSpacingInPixels: 4,
+      dividerSpacingInPixels: 4,
       children: [
         // --8<-- [start:basketSummary]
         BeakFormPlaceholder(
@@ -220,7 +220,7 @@ String _basketLabel(String? label) =>
 
 /// Totals stay visible while longer customer, delivery and dish summaries scroll.
 BeakFormLayout orderSummaryFooter() => BeakFormLayout(
-  spacingInPixels: 12,
+  gapInPixels: 12,
   children: [
     BeakSection(
       title: 'Total and budget',

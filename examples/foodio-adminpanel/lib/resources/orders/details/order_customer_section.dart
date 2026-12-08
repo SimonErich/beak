@@ -83,7 +83,7 @@ BeakCard orderCustomerProfileCard() => BeakCard(
       read: BeakFormLayout(
         children: [
           BeakFormLayout(
-            spacingInPixels: 6,
+            gapInPixels: 6,
             children: [
               // --8<-- [start:customerLinks]
               BeakFormLinks(
@@ -186,7 +186,7 @@ BeakCard orderCustomerProfileCard() => BeakCard(
     ),
     BeakModeLayout(
       read: BeakFormLayout(
-        spacingInPixels: 2,
+        gapInPixels: 2,
         children: [
           BeakCalculated(
             label: 'Payment method',
@@ -251,7 +251,7 @@ BeakCard orderCustomerProfileCard() => BeakCard(
       ),
     ),
     BeakFormLayout(
-      spacingInPixels: 0,
+      gapInPixels: 0,
       children: [
         BeakFormCapacity(
           label: 'Budget this month',
@@ -317,7 +317,7 @@ BeakCalculated orderApprovalNotice({required bool editing}) => BeakCalculated(
 );
 
 BeakFormLayout _profileRead() => BeakFormLayout(
-  spacingInPixels: 6,
+  gapInPixels: 6,
   children: [
     BeakFormTemplate(
       template: BeakRecordTemplate(
@@ -356,7 +356,7 @@ BeakRow orderDetailItemsFooter() => BeakRow(
   padding: const EdgeInsetsDirectional.only(end: 44),
   children: [
     BeakFormLayout(
-      spacingInPixels: 12,
+      gapInPixels: 12,
       children: [
         BeakModeLayout(
           read: BeakFormLayout(children: [_addDish()]),

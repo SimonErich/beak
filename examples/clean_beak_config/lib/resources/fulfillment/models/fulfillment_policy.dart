@@ -49,7 +49,7 @@ final class FulfillmentPolicy extends BeakSchema {
   // --8<-- [start:FulfillmentNumbers]
   /// Fractional insurance markup; 0.025 means 2.5%.
   @Column(
-    semantic: BeakSemantic.percentage(scale: 1),
+    semantic: BeakSemantic.percentage(percentageScale: 1),
     precision: 4,
     defaultValue: 0.025,
     rules: [BeakMin(0), BeakMax(1)],

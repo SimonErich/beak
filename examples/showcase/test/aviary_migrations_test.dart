@@ -39,16 +39,24 @@ void main() {
     });
   });
 
-  test('migrations run in the order their names declare', () {
-    final host = beakHost(
-      environment: const {
-        'DATABASE_URL': 'sqlite::memory:',
-        'BEAK_STORAGE_DRIVER': 'none',
-      },
-    );
-    final names = [for (final migration in host.migrations) migration.name];
+  test(
+    'framework migrations come first, then yours in the order their names declare',
+    () {
+      final host = beakHost(
+        environment: const {
+          'DATABASE_URL': 'sqlite::memory:',
+          'BEAK_STORAGE_DRIVER': 'none',
+        },
+      );
+      final names = [for (final migration in host.migrations) migration.name];
 
-    expect(names, [...names]..sort());
-    expect(names.toSet(), hasLength(names.length));
-  });
+      final framework = names.takeWhile((name) => name.contains('_beak_'));
+      final project = names.skip(framework.length).toList();
+
+      expect(framework, hasLength(3));
+      expect(framework.toList(), [...framework]..sort());
+      expect(project, [...project]..sort());
+      expect(names.toSet(), hasLength(names.length));
+    },
+  );
 }

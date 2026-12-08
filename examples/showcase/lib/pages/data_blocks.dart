@@ -7,7 +7,8 @@ import '../resources/specimens/models/specimen.dart';
 import '../resources/tasks/models/task.dart';
 import '../seeders/aviary_dates.dart';
 
-/// Blocks bound to data: metrics, summaries, a scoped table and a timeline.
+/// Blocks bound to data: metrics, summaries, what needs attention, a scoped
+/// table and a timeline.
 ///
 /// This is the landing page.
 BeakScreen dataBlocksPage() => BeakScreen(
@@ -22,7 +23,7 @@ BeakScreen dataBlocksPage() => BeakScreen(
       _summaries(),
       BeakGridBlock(
         minColumnWidthInPixels: 480,
-        children: [_upcomingTasks(), _taskTimeline()],
+        children: [_attention(), _upcomingTasks(), _taskTimeline()],
       ),
     ],
   ),
@@ -189,6 +190,26 @@ BeakBlock _summaries() {
 }
 // --8<-- [end:summaries]
 
+/// The chores someone is on, the earliest first.
+// --8<-- [start:attention]
+BeakBlock _attention() => BeakAttentionBlock(
+  title: 'Needs attention',
+  subtitle: 'Chores in progress',
+  sources: [
+    BeakAttentionSource(
+      model: const TaskModel(),
+      filter: TaskModel.status.eq(TaskStatus.doing),
+      sorts: [TaskModel.startsAt.ascending()],
+      title: 'In progress',
+      icon: OiIcons.clock,
+      tone: BeakColor.info,
+      reference: BeakValueBinding.field(TaskModel.title),
+      details: [BeakValueBinding.field(TaskModel.category)],
+    ),
+  ],
+);
+// --8<-- [end:attention]
+
 /// A table scoped to open work, five rows.
 // --8<-- [start:upcomingTasks]
 BeakBlock _upcomingTasks() => BeakCardBlock(
@@ -220,8 +241,8 @@ BeakBlock _taskTimeline() => BeakCardBlock(
       sorts: [TaskModel.startsAt.descending()],
       pagination: const BeakPagination(perPage: 8),
     ),
-    titleField: TaskModel.title.column,
-    timeField: TaskModel.startsAt.column,
+    titleField: TaskModel.title,
+    timeField: TaskModel.startsAt,
   ),
 );
 // --8<-- [end:taskTimeline]
@@ -248,9 +269,9 @@ BeakScreen plannerPage() => BeakScreen(
 BeakBlock _board() => BeakKanbanBlock(
   model: const TaskModel(),
   groupField: TaskModel.status,
-  titleField: TaskModel.title.column,
-  subtitleField: TaskModel.category.column,
-  sortField: TaskModel.position.column,
+  titleField: TaskModel.title,
+  subtitleField: TaskModel.category,
+  sortField: TaskModel.position,
   label: 'Chores',
 );
 // --8<-- [end:board]
@@ -259,11 +280,11 @@ BeakBlock _board() => BeakKanbanBlock(
 // --8<-- [start:calendar]
 BeakBlock _calendar() => BeakCalendarBlock(
   model: const TaskModel(),
-  titleField: TaskModel.title.column,
-  startField: TaskModel.startsAt.column,
-  endField: TaskModel.endsAt.column,
-  allDayField: TaskModel.allDay.column,
-  categoryField: TaskModel.category.column,
+  titleField: TaskModel.title,
+  startField: TaskModel.startsAt,
+  endField: TaskModel.endsAt,
+  allDayField: TaskModel.allDay,
+  categoryField: TaskModel.category,
   label: 'Chore calendar',
 );
 // --8<-- [end:calendar]

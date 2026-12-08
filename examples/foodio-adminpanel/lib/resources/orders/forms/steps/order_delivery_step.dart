@@ -13,7 +13,7 @@ BeakWizardStep deliveryStep() => BeakWizardStep(
   introductionBuilder: (state, _) =>
       "The location and delivery method come from ${customerFirstName(state)}'s profile. Pick the day and a slot with free capacity.",
   dependencies: [OrderModel.customer.name],
-  spacingInPixels: 24,
+  gapInPixels: 24,
   continueLabel: 'Continue to dishes',
   description: 'Date, slot and location',
   completedDescription: (state, format) => [
@@ -71,7 +71,7 @@ BeakWizardStep deliveryStep() => BeakWizardStep(
       ],
     ),
     BeakFormLayout(
-      spacingInPixels: 8,
+      gapInPixels: 8,
       children: [
         // --8<-- [start:deliverySlotCards]
         OrderModel.slot.inputCards(
@@ -165,7 +165,7 @@ BeakWizardStep deliveryStep() => BeakWizardStep(
     BeakSection(
       title: 'Location',
       gapInPixels: 12,
-      dividerAfterSpacingInPixels: 14,
+      dividerSpacingInPixels: 14,
       trailing: BeakValueBinding<String>.computed(
         dependencies: [OrderModel.profile.organization.name],
         compute: (row) =>
@@ -236,7 +236,7 @@ BeakWizardStep deliveryStep() => BeakWizardStep(
           captionIcon: OiIcons.lock,
         ),
         BeakFormLayout(
-          spacingInPixels: 24,
+          gapInPixels: 24,
           children: [
             BeakCard(
               presentation: BeakCardPresentation.plain,

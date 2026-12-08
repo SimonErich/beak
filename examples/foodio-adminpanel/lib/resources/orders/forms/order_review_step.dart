@@ -21,7 +21,7 @@ BeakWizardStep orderReviewStep() => BeakWizardStep(
   children: [
     approvalNotice(),
     BeakFormLayout(
-      spacingInPixels: 0,
+      gapInPixels: 0,
       children: [
         // --8<-- [start:reviewCustomerSection]
         BeakReviewSection(

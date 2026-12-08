@@ -70,7 +70,7 @@ BeakFormScreen orderDetailAndEdit() => BeakFormScreen(
   ),
   // --8<-- [end:orderRecordHeader]
   header: BeakFormLayout(
-    spacingInPixels: 24,
+    gapInPixels: 24,
     children: [
       // --8<-- [start:orderModeNotice]
       BeakModeLayout(
@@ -172,7 +172,7 @@ BeakFormScreen orderDetailAndEdit() => BeakFormScreen(
     ],
   ),
   aside: BeakFormLayout(
-    spacingInPixels: 24,
+    gapInPixels: 24,
     children: [
       orderCustomerProfileCard(),
       BeakCard(
@@ -276,7 +276,7 @@ BeakFormScreen orderDetailAndEdit() => BeakFormScreen(
           BeakTab(
             title: 'Overview',
             showValidationBadge: false,
-            spacingInPixels: 24,
+            gapInPixels: 24,
             children: [
               BeakCard(
                 padding: const EdgeInsets.symmetric(
