@@ -8,7 +8,7 @@ import '../agents/beak_agent_files.dart';
 import '../agents/beak_docs_bundle.dart';
 import '../agents/beak_project_kind.dart';
 import '../agents/beak_skill_installer.dart';
-import '../cli_runner.dart';
+import '../cli_environment.dart';
 
 /// Writes what a coding agent needs to work in a Beak project: the rules in
 /// `AGENTS.md`, the `CLAUDE.md` that makes Claude Code read it, the docs of
@@ -106,7 +106,7 @@ final class AgentsCommand extends Command<int> {
   Future<int> run() async {
     final ArgResults? args = argResults;
     if (args == null || args.rest.isNotEmpty) {
-      throw UsageException('beak agents takes no arguments.', invocation);
+      throw UsageException('beak agents takes no arguments.', usage);
     }
     final bool check = args.flag('check');
     final bool dryRun = args.flag('dry-run');
@@ -118,7 +118,7 @@ final class AgentsCommand extends Command<int> {
             ? args.flag('instructions')
             : null,
         docs: args.wasParsed('docs') ? args.flag('docs') : null,
-        skills: parseSkillTargets(args['skills'], usage: invocation),
+        skills: parseSkillTargets(args['skills'], usage: usage),
         check: check,
         dryRun: dryRun,
         force: args.flag('force'),
@@ -136,12 +136,11 @@ final class AgentsCommand extends Command<int> {
       final bool isModelsOnly = BeakProjectKind.isModelsOnly(
         environment.rootDirectory,
       );
-      environment.out.writeln(
-        isModelsOnly
-            ? BeakProjectKind.modelsOnlyPackage
-            : BeakProjectKind.notABeakProject,
-      );
-      return isModelsOnly ? 0 : 1;
+      if (!isModelsOnly) {
+        return environment.fail(BeakProjectKind.notABeakProject);
+      }
+      environment.out.writeln(BeakProjectKind.modelsOnlyPackage);
+      return 0;
     }
     if (print && report.printedBlock != null) {
       environment.out.writeln(report.printedBlock);
@@ -224,11 +223,11 @@ BeakAgentReport? refreshAgentFiles(
     }
     environment.out.writeln('  agents     ${_summaryOf(report, environment)}');
     for (final problem in report.problems) {
-      environment.out.writeln('  !          $problem');
+      environment.err.writeln('  !          $problem');
     }
     return report;
   } on Exception catch (error) {
-    environment.out.writeln('  agents     skipped: $error');
+    environment.err.writeln('  agents     skipped: $error');
     return null;
   }
 }

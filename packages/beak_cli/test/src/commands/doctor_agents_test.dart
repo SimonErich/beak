@@ -44,7 +44,7 @@ void main() {
     );
     return [
       for (final check in checks)
-        if (check.group == 'agents') check,
+        if (check.group == BeakCheckGroup.agents) check,
     ];
   }
 

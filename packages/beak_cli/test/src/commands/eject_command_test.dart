@@ -334,7 +334,9 @@ final class AuditModel extends BeakModel {
 
       expect(
         out.toString(),
-        contains('No model declares the table "note", did you mean notes?'),
+        contains(
+          'error: no model declares the table "note", did you mean notes?',
+        ),
       );
       expect(out.toString(), isNot(contains('?.')));
       expect(

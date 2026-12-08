@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import '../analyzer_syntax.dart';
 import '../field_spec.dart';
+import '../naming.dart';
 import '../project/beak_discovery.dart';
 import 'beak_reserved_names.dart';
 import 'beak_schema_emitter.dart';
@@ -723,10 +724,9 @@ final class BeakSchemaReader {
       );
     }
 
-    // Bounds used to be `@Column` options as well as rules, and the two
-    // disagreed: `maxLength:` sized the column without validating it. A rule
-    // is now the one place a bound is written, so the old spelling says
-    // which rule replaces it rather than failing inside the part file.
+    // A rule is the one place a bound is written. A bound spelled as a
+    // `@Column` option is reported here with the rule that expresses it,
+    // rather than failing inside the part file.
     for (final (option, rule) in const [
       ('maxLength', 'BeakMaxLength'),
       ('min', 'BeakMin'),
@@ -779,7 +779,7 @@ final class BeakSchemaReader {
       if (typeName == 'double' &&
           semanticName == 'percentage' &&
           RegExp(
-            r'scale:\s*1(?:\.0)?\s*[,)]',
+            r'percentageScale:\s*1(?:\.0)?\s*[,)]',
           ).hasMatch(options['semantic'] ?? ''))
         'precision': '4',
       for (final entry in options.entries)
@@ -930,7 +930,7 @@ final class BeakSchemaReader {
     final Map<String, String> options = _namedArguments(annotation);
     final String? searchOn = options['searchOn'];
     if (searchOn != null && RegExp('[\'"]').hasMatch(searchOn)) {
-      final symbols = _stringList(searchOn).map(_camelCaseOf).map((f) => '#$f');
+      final symbols = _stringList(searchOn).map(camelCaseOf).map((f) => '#$f');
       return _FieldIssue(
         BeakDiscoveryIssue(
           path: 'lib/$path',
@@ -998,10 +998,6 @@ final class BeakSchemaReader {
       for (final match in RegExp(r'#(\w+)').allMatches(source)) match.group(1)!,
     ];
   }
-
-  /// `first_name` -> `firstName`, for the hint that replaces a column key.
-  static String _camelCaseOf(String snake) =>
-      snake.replaceAllMapped(RegExp('_([a-z0-9])'), (m) => m[1]!.toUpperCase());
 
   /// The conventional foreign key for [kind].
   String? _defaultForeignKey({
@@ -1149,15 +1145,6 @@ final class BeakSchemaReader {
     final match = RegExp("^['\"](.*)['\"]\$").firstMatch(source);
     return match?.group(1) ?? source;
   }
-}
-
-/// `unitPrice` -> `Unit Price`.
-String titleCaseOf(String identifier) {
-  final spaced = identifier.replaceAllMapped(
-    RegExp('([a-z0-9])([A-Z])'),
-    (match) => '${match[1]} ${match[2]}',
-  );
-  return spaced[0].toUpperCase() + spaced.substring(1);
 }
 
 /// What reading one field produced.

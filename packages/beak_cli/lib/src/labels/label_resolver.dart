@@ -1,3 +1,4 @@
+import '../naming.dart';
 import '../schema/beak_schema_emitter.dart';
 import '../schema/beak_schema_ir.dart';
 import 'label_catalog.dart';
@@ -136,7 +137,7 @@ final class _Resolver {
       );
       if (column.enumTypeName case final type?) {
         values[column.fieldName] = _enumTexts(
-          _lowerCamel(type),
+          lowerFirst(type),
           column.enumValueNames.isEmpty
               ? enumValues[type] ?? const []
               : column.enumValueNames,
@@ -287,10 +288,7 @@ final class _Resolver {
   }
 
   String _modelKeyOf(BeakSchemaIr schema) =>
-      schema.labelKey ?? _lowerCamel(schema.className);
-
-  static String _lowerCamel(String name) =>
-      name.isEmpty ? name : '${name[0].toLowerCase()}${name.substring(1)}';
+      schema.labelKey ?? lowerFirst(schema.className);
 
   static int _distance(String a, String b) {
     var previous = List<int>.generate(b.length + 1, (index) => index);

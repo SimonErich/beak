@@ -19,12 +19,12 @@ void checkDefinitionArea(
   }
   if (definition.writes &&
       area == null &&
-      !definition.access.containsKey('write') &&
+      !definition.access.containsKey(DefinitionAccessOperation.write) &&
       !definition.hasPermissions) {
     issues.add(
       definition.path,
       '${definition.name} opens writes but names no area, no '
-      "access: {'write': [...]} and no static permissions.",
+      'access: {BeakAccessOperation.write: [...]} and no static permissions.',
     );
   }
   if (!definition.writes && (definition.reason?.trim().isEmpty ?? true)) {

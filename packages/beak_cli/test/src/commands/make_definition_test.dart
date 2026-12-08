@@ -1,3 +1,4 @@
+import 'package:args/command_runner.dart';
 import 'package:beak_cli/src/cli_runner.dart';
 import 'package:beak_cli/src/serverpod/generator.dart';
 import 'package:test/test.dart';
@@ -110,5 +111,39 @@ fields:
     expect(code, 1);
     expect(env.out.toString(), contains('Generate Author first.'));
     expect(fixture.exists('definitions/lib/src/catalog/book.dart'), isFalse);
+  });
+
+  test('a project without beak.yaml fails on err, saying what to do', () async {
+    final err = StringBuffer();
+    final env = fixture.env(err: err);
+
+    final code = await createBeakRunner(env).run(['make:definition', 'Book']);
+
+    expect(code, 1);
+    expect(
+      err.toString(),
+      'error: no beak.yaml in ${fixture.root.path}\n'
+      '  run this from the panel package, or pass --project <path>\n',
+    );
+    expect(env.out.toString(), isEmpty);
+  });
+
+  test('a model name that is not UpperCamelCase is a usage error', () {
+    expect(
+      createBeakRunner(fixture.env()).run(['make:definition', 'book']),
+      throwsA(
+        isA<UsageException>()
+            .having(
+              (error) => error.message,
+              'message',
+              'Expected exactly one UpperCamelCase model name.',
+            )
+            .having(
+              (error) => error.usage,
+              'usage',
+              contains('beak make:definition <Model>'),
+            ),
+      ),
+    );
   });
 }

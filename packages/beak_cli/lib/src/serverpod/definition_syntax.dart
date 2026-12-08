@@ -88,8 +88,9 @@ List<String> stringsOf(
   return (names: names, inputs: inputs);
 }
 
-/// A `{'operation': ['role', ...]}` literal.
-Map<String, List<String>> rolesOf(
+/// A `{BeakAccessOperation.write: ['role', ...]}` literal, a key also written
+/// `.write`.
+Map<DefinitionAccessOperation, List<String>> rolesOf(
   Expression? expression,
   String what,
   String path,
@@ -100,28 +101,70 @@ Map<String, List<String>> rolesOf(
     issues.add(path, '$what is a map literal of role lists.');
     return const {};
   }
-  final roles = <String, List<String>>{};
+  final roles = <DefinitionAccessOperation, List<String>>{};
   for (final element in expression.elements) {
-    if (element case MapLiteralEntry(
-      key: SimpleStringLiteral(value: final key),
-      :final value,
-    )) {
-      if (!const {
-        'read',
-        'write',
-        'create',
-        'update',
-        'delete',
-      }.contains(key)) {
-        issues.add(path, '$what names "$key", which is not an operation.');
-        continue;
-      }
-      roles[key] = stringsOf(value, '$what.$key', path, issues);
-    } else {
+    if (element is! MapLiteralEntry) {
       issues.add(path, '$what is a map literal of role lists.');
+      continue;
     }
+    final operation = _accessOperationOf(element.key);
+    if (operation == null) {
+      issues.add(
+        path,
+        '$what is keyed by BeakAccessOperation values '
+        '(BeakAccessOperation.write), not ${element.key.toSource()}.',
+      );
+      continue;
+    }
+    roles[operation] = stringsOf(
+      element.value,
+      '$what.${operation.name}',
+      path,
+      issues,
+    );
   }
   return roles;
+}
+
+/// The operation [key] names: `BeakAccessOperation.write` or `.write`.
+DefinitionAccessOperation? _accessOperationOf(Expression key) {
+  final name = switch (key) {
+    PrefixedIdentifier(:final prefix, :final identifier)
+        when prefix.name == 'BeakAccessOperation' =>
+      identifier.name,
+    DotShorthandPropertyAccess(:final propertyName) => propertyName.name,
+    _ => null,
+  };
+  return name == null
+      ? null
+      : DefinitionAccessOperation.values.asNameMap()[name];
+}
+
+/// The field names of a list literal of symbols (`[#sku, #locale]`).
+List<String> symbolsOf(
+  Expression? expression,
+  String what,
+  String path,
+  BeakIssueSink issues,
+) {
+  if (expression is! ListLiteral) {
+    issues.add(path, '$what is a list literal of field symbols ([#sku]).');
+    return const [];
+  }
+  final names = <String>[];
+  for (final element in expression.elements) {
+    if (element case SymbolLiteral(
+      :final components,
+    ) when components.length == 1) {
+      names.add(components.single.lexeme);
+    } else {
+      issues.add(
+        path,
+        '$what names fields as symbols ([#sku]), not ${element.toSource()}.',
+      );
+    }
+  }
+  return names;
 }
 
 /// A literal's value, for a default: a string, number, bool or `null`.

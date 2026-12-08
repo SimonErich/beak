@@ -1,9 +1,7 @@
-import 'dart:io';
-
+import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 
-import '../cli_runner.dart';
-import '../serverpod/generate_issue.dart';
+import '../cli_environment.dart';
 import '../serverpod/generator.dart';
 
 /// Generates the admin from the Serverpod models and the definition classes.
@@ -52,43 +50,36 @@ final class GenerateCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final args = argResults!;
-    try {
-      final result = runServerpodGenerate(
-        environment,
-        project: args['project'] as String?,
-        check: args['check'] == true,
-      );
-      final out = environment.out;
-      for (final warning in result.warnings) {
-        out.writeln('warning: $warning');
-      }
-      if (args['check'] == true) {
-        if (result.isSuccess) {
-          out.writeln('beak generate: generated files are up to date.');
-        } else {
-          out.writeln('beak generate --check failed:');
-          for (final problem in result.problems) {
-            out.writeln('  $problem');
-          }
-        }
-      } else {
-        out
-          ..writeln(
-            'beak generate: ${result.written.length} written, '
-            '${result.unchanged.length} unchanged.',
-          )
-          ..writeAll([for (final problem in result.problems) '  $problem\n']);
-      }
-      return result.exitCode;
-    } on BeakGenerateException catch (error) {
-      for (final issue in error.issues) {
-        environment.out.writeln('beak generate: $issue');
-      }
-      return 1;
-    } on FileSystemException catch (error) {
-      environment.out.writeln('beak generate: ${error.message}');
-      return 1;
+    final ArgResults args = argResults!;
+    final bool check = args.flag('check');
+    final BeakGenerateResult result = runServerpodGenerate(
+      environment,
+      project: args.option('project'),
+      check: check,
+    );
+    for (final warning in result.warnings) {
+      environment.err.writeln('warning: $warning');
     }
+    if (!check) {
+      environment.out.writeln(
+        'beak generate: ${result.written.length} written, '
+        '${result.unchanged.length} unchanged.',
+      );
+    }
+    if (!result.isSuccess) {
+      return environment.fail(
+        check
+            ? 'the generated files are out of date'
+            : 'a generated folder holds files beak generate did not write',
+        hint: [
+          ...result.problems,
+          if (check) 'run `beak generate` to bring them up to date',
+        ].join('\n  '),
+      );
+    }
+    if (check) {
+      environment.out.writeln('beak generate: generated files are up to date.');
+    }
+    return 0;
   }
 }

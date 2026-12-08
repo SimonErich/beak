@@ -1,5 +1,7 @@
+import '../naming.dart';
 import '../project/beak_discovery.dart';
 import '../project/beak_emitters.dart';
+import 'beak_migration_timestamp.dart';
 import 'beak_schema_emitter.dart';
 import 'beak_schema_ir.dart';
 
@@ -30,9 +32,8 @@ final class BeakMigrationFile {
 /// panel read, so the table and the resource cannot drift — and not the
 /// decision to apply one. Migrations stay explicit files you review.
 ///
-/// This exists because a scaffolded project used to start a server whose
-/// every endpoint failed on a missing table, and `beak doctor` reported all
-/// clear.
+/// A scaffolded project gets its create-table migrations from here, so its
+/// server starts against tables that exist.
 abstract final class BeakMigrationEmitter {
   /// The migrations [schemas] need that [coveredTables] does not already
   /// create.
@@ -70,7 +71,7 @@ abstract final class BeakMigrationEmitter {
     String nextTimestamp() {
       final at = stamp;
       stamp = stamp.add(const Duration(seconds: 1));
-      return _timestampOf(at);
+      return beakMigrationTimestampOf(at);
     }
 
     // Schemas first, in dependency order — only they declare relationships,
@@ -219,7 +220,7 @@ abstract final class BeakMigrationEmitter {
     required String importPath,
     required String timestamp,
   }) {
-    final String className = 'Create${_pascalOf(table)}Table';
+    final String className = 'Create${pascalCaseOf(table)}Table';
     return BeakEmitters.format('''
 import 'package:beak/migrations.dart';
 
@@ -261,7 +262,7 @@ final class $className extends Migration {
     String pivot,
     String timestamp,
   ) {
-    final String className = 'Create${_pascalOf(pivot)}Table';
+    final String className = 'Create${pascalCaseOf(pivot)}Table';
     return BeakEmitters.format('''
 import 'package:beak/migrations.dart';
 
@@ -288,19 +289,5 @@ final class $className extends Migration {
       schema.drop('$pivot', ifExists: true);
 }
 ''');
-  }
-
-  /// `order_items` -> `OrderItems`, for a migration class name.
-  static String _pascalOf(String table) => table
-      .split('_')
-      .where((word) => word.isNotEmpty)
-      .map((word) => word[0].toUpperCase() + word.substring(1))
-      .join();
-
-  /// `20260727_143012`, sortable and readable.
-  static String _timestampOf(DateTime at) {
-    String two(int value) => value.toString().padLeft(2, '0');
-    return '${at.year}${two(at.month)}${two(at.day)}_'
-        '${two(at.hour)}${two(at.minute)}${two(at.second)}';
   }
 }

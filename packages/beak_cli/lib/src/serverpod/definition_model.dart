@@ -1,9 +1,13 @@
 import 'package:path/path.dart' as p;
 
+import '../naming.dart';
+
 import 'definition_field.dart';
 import 'definition_paths.dart';
+import 'definition_set.dart' show DefinitionAccessOperation;
 
 export 'definition_field.dart';
+export 'definition_set.dart' show DefinitionAccessOperation;
 
 /// How the server runs one operation, as a definition class declares it with
 /// `BeakHandling`.
@@ -96,7 +100,7 @@ final class DefinitionClass {
   final Map<String, String> commandInputs;
 
   /// Per-operation role overrides.
-  final Map<String, List<String>> access;
+  final Map<DefinitionAccessOperation, List<String>> access;
 
   /// Why writes are closed.
   final String? reason;
@@ -126,8 +130,7 @@ final class DefinitionClass {
   final String? docComment;
 
   /// The write binding name, `null` when nothing is written.
-  String? get write =>
-      writes ? '${name[0].toLowerCase()}${name.substring(1)}' : null;
+  String? get write => writes ? lowerFirst(name) : null;
 
   /// Whether any write is offered.
   bool get writes =>

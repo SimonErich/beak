@@ -10,6 +10,7 @@ import '../../support/beak_cli_internals.dart';
 void main() {
   late Directory root;
   late StringBuffer out;
+  late StringBuffer err;
   late List<List<String>> spawned;
   late List<List<String>> interactive;
 
@@ -17,6 +18,7 @@ void main() {
     root = Directory.systemTemp.createTempSync('beak_create_');
     addTearDown(() => root.deleteSync(recursive: true));
     out = StringBuffer();
+    err = StringBuffer();
     spawned = [];
     interactive = [];
   });
@@ -34,6 +36,7 @@ void main() {
     Directory? at,
   }) => BeakCliEnvironment(
     out: out,
+    err: err,
     rootDirectory: at ?? root,
     now: () => DateTime.utc(2026, 7, 26, 12),
     probe: (host, port) async => false,
@@ -86,8 +89,9 @@ void main() {
 
   group('a directory that is already there', () {
     test('that is not empty is refused, and nothing in it is touched', () async {
-      // It used to overwrite pubspec.yaml, beak.yaml, lib/main.dart, AGENTS.md
-      // and README.md of whatever project lived there.
+      // Writing the scaffold here would overwrite the pubspec.yaml, beak.yaml,
+      // lib/main.dart, AGENTS.md and README.md of the project that lives
+      // there.
       File('${root.path}/acme_admin/pubspec.yaml')
         ..parent.createSync(recursive: true)
         ..writeAsStringSync('name: precious\n');
@@ -99,8 +103,12 @@ void main() {
       expect(exists('acme_admin/beak.yaml'), isFalse);
       expect(spawned, isEmpty);
       expect(interactive, isEmpty);
-      expect(out.toString(), contains('acme_admin already exists'));
-      expect(out.toString(), contains('not empty'));
+      expect(
+        err.toString(),
+        startsWith('error: acme_admin already exists and is not empty\n'),
+      );
+      expect(err.toString(), contains('beak init'));
+      expect(out.toString(), isEmpty);
     });
 
     test('that is empty is used', () async {
@@ -116,7 +124,7 @@ void main() {
 
       expect(await create(['acme_admin']), 1);
 
-      expect(out.toString(), contains('acme_admin already exists'));
+      expect(err.toString(), startsWith('error: acme_admin already exists'));
     });
   });
 
@@ -165,8 +173,9 @@ void main() {
       'the entrypoint is Beak\'s, not flutter create\'s counter app',
       () async {
         // `flutter create .` writes lib/main.dart when there is none, and
-        // `prepare` keeps any entrypoint without the generated header, so a
-        // new project used to boot a Material counter app.
+        // `prepare` keeps any entrypoint without the generated header, so
+        // Beak's entrypoint goes first or the project boots a Material
+        // counter app.
         await create(['acme_admin']);
 
         final String main = read('acme_admin/lib/main.dart');
@@ -177,8 +186,8 @@ void main() {
     );
 
     test('ends by pointing at migrate, then dev', () async {
-      // `beak dev` on a fresh project served an API whose every request
-      // failed on a missing table.
+      // `beak dev` before `beak migrate` serves an API whose every request
+      // fails on a missing table.
       await create(['acme_admin']);
 
       final String printed = out.toString();
@@ -206,9 +215,41 @@ void main() {
 
     test('a failed web scaffold warns but still produces a project', () async {
       expect(await create(['acme_admin'], webExitCode: 1), 0);
-      expect(out.toString(), contains('skipped   web/'));
+      expect(
+        err.toString(),
+        contains(
+          'warning: skipped web/: `flutter create --platforms=web .` failed '
+          '(exit 1); run it in the project to build for the web\n',
+        ),
+      );
+      expect(out.toString(), isNot(contains('skipped')));
       expect(exists('acme_admin/lib/beak/registry.g.dart'), isTrue);
     });
+
+    test(
+      'generation in the new project reports its problems on stderr',
+      () async {
+        // The environment `prepare` runs in inside the new project keeps this
+        // command's stderr, so a problem is not mixed into stdout.
+        await create(
+          ['acme_admin'],
+          whenPubGet: (directory) => File('$directory/lib/models/broken.dart')
+            ..createSync(recursive: true)
+            ..writeAsStringSync('''
+import 'package:beak_core/beak_core.dart';
+
+final class BrokenModel extends BeakModel {
+  BrokenModel(this.table);
+  @override
+  final String table;
+}
+'''),
+        );
+
+        expect(err.toString(), contains('Cannot generate'));
+        expect(out.toString(), isNot(contains('Cannot generate')));
+      },
+    );
 
     test('replaces the flutter counter test with a real smoke test', () async {
       await create(['acme_admin']);
@@ -307,6 +348,18 @@ void main() {
       await create(['acme_admin', '--authored']);
 
       expect(read('acme_admin/beak.yaml'), isNot(contains('resources:')));
+    });
+
+    test('.gitignore is what beak eject main leaves of the generated one', () {
+      String gitignore({required bool authored}) => CreateCommand.scaffoldFiles(
+        'acme_admin',
+        authored: authored,
+      ).firstWhere((file) => file.path.endsWith('.gitignore')).contents;
+
+      expect(
+        gitignore(authored: true),
+        EjectCommand.withoutMainIgnore(gitignore(authored: false)),
+      );
     });
   });
 
@@ -511,9 +564,14 @@ void main() {
     test('a failed pub get says what to run, and exits 1', () async {
       expect(await create(['acme_admin'], pubExitCode: 65), 1);
 
-      final String printed = out.toString();
-      expect(printed, contains('`flutter pub get` failed (exit 65)'));
-      expect(printed, contains('beak prepare'));
+      expect(
+        err.toString(),
+        endsWith(
+          'error: `flutter pub get` failed (exit 65)\n'
+          '  fix what it reports, then run `flutter pub get` and '
+          '`beak prepare` in acme_admin\n',
+        ),
+      );
       expect(exists('acme_admin/pubspec.yaml'), isTrue);
     });
 
@@ -734,8 +792,8 @@ void main() {
     ).firstWhere((file) => file.path.endsWith('README.md')).contents;
 
     test('the README describes what beak dev actually does', () {
-      // `beak dev` serves the API and prints the `flutter run` line; it
-      // never served a panel on :3000.
+      // `beak dev` serves the API and prints the `flutter run` line; nothing
+      // serves a panel on :3000.
       expect(readme(), isNot(contains('3000')));
       expect(readme(), contains('flutter run'));
       expect(readme(), contains('beak migrate'));
@@ -834,6 +892,39 @@ void main() {
   });
 
   group('usage', () {
+    for (final args in [
+      <String>[],
+      ['Acme'],
+      ['beak'],
+      ['acme_admin', '--beak-path', '/opt/beak', '--beak-ref', 'main'],
+      ['acme_admin', '--beak-path', 'nowhere'],
+      ['acme_admin', '--skills', 'vim'],
+    ]) {
+      test('`${args.join(' ')}` carries the full usage', () async {
+        await expectLater(
+          create(args),
+          throwsA(
+            isA<UsageException>().having(
+              (error) => error.usage,
+              'usage',
+              allOf(
+                startsWith('Scaffold a new Beak project.'),
+                contains('Usage: beak create'),
+                contains('Where to install the workflow skills'),
+              ),
+            ),
+          ),
+        );
+      });
+    }
+
+    test('the help says --example is on here and off in beak init', () {
+      final String help = CreateCommand(environment()).argParser.usage;
+
+      expect(help, contains('On by default here, off in'));
+      expect(help, contains('(defaults to on)'));
+    });
+
     test('rejects a missing or extra name', () {
       expect(create([]), throwsA(isA<UsageException>()));
       expect(create(['a', 'b']), throwsA(isA<UsageException>()));

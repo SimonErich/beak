@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../naming.dart';
 import '../project/beak_project_config.dart';
+import '../project/beak_pubspec.dart';
 import '../schema/beak_schema_emitter.dart';
 import '../schema/beak_schema_reader.dart';
 import '../version.dart';
@@ -294,11 +296,10 @@ BeakAgentReport? syncAgentFiles(
   if (!options.remove && BeakProjectKind.isModelsOnly(projectRoot)) {
     return null;
   }
-  final String packageName = BeakProjectConfig.packageNameOf(projectRoot);
-  final BeakProjectConfig config = BeakProjectConfig.load(
-    projectRoot,
-    packageName: packageName,
-  );
+  final String packageName =
+      BeakPubspec.nameIn(projectRoot) ??
+      p.basename(p.absolute(projectRoot.path));
+  final BeakProjectConfig config = BeakProjectConfig.load(projectRoot);
   final BeakProjectKind? kind = BeakProjectKind.detect(
     projectRoot,
     config: config,
@@ -572,11 +573,7 @@ final class _Writing extends _Editor {
     if (_keepsOwnAdminInstructions(agents)) {
       notes.add('AGENTS.md documents this admin; left alone.');
     } else {
-      upsert(
-        file: agents,
-        block: block,
-        title: BeakProjectConfig.titleCase(packageName),
-      );
+      upsert(file: agents, block: block, title: titleOfName(packageName));
       _pair(projectRoot, block);
     }
     if (workspace.isWorkspaceMember && _scope == BeakAgentInstructions.all) {
@@ -593,7 +590,7 @@ final class _Writing extends _Editor {
       upsert(
         file: File(p.join(root.path, 'AGENTS.md')),
         block: rootBlock,
-        title: BeakProjectConfig.titleCase(p.basename(root.path)),
+        title: titleOfName(p.basename(root.path)),
       );
       _pair(root, rootBlock);
     }

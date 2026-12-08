@@ -1,7 +1,8 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:yaml/yaml.dart';
+
+import '../project/beak_pubspec.dart';
 
 /// Where a Beak project sits in its pub workspace.
 ///
@@ -36,8 +37,7 @@ final class BeakWorkspace {
         workspaceRoot: workspaceRoot,
       );
     }
-    final YamlMap? pubspec = _pubspecIn(projectRoot);
-    if (pubspec?['resolution'] == 'workspace') {
+    if (BeakPubspec.readIn(projectRoot)?.resolvesInWorkspace ?? false) {
       for (
         Directory parent = projectRoot.parent;
         !p.equals(parent.path, parent.parent.path);
@@ -46,7 +46,7 @@ final class BeakWorkspace {
         final String relative = p.posix.joinAll(
           p.split(p.relative(projectRoot.path, from: parent.path)),
         );
-        if (_listsMember(_pubspecIn(parent), relative)) {
+        if (_listsMember(BeakPubspec.readIn(parent), relative)) {
           return BeakWorkspace(projectRoot: projectRoot, workspaceRoot: parent);
         }
       }
@@ -93,14 +93,12 @@ final class BeakWorkspace {
   /// Empty when the root is not a workspace root. Includes [projectRoot], if it
   /// is a member.
   List<Directory> get memberDirectories {
-    final YamlMap? pubspec = _pubspecIn(workspaceRoot);
-    if (pubspec?['workspace'] case final YamlList entries) {
-      return [
-        for (final entry in entries)
-          if (entry is String) ..._expand(workspaceRoot, _segmentsOf(entry)),
-      ];
-    }
-    return const [];
+    return [
+      for (final entry
+          in BeakPubspec.readIn(workspaceRoot)?.workspaceMembers ??
+              const <String>[])
+        ..._expand(workspaceRoot, _segmentsOf(entry)),
+    ];
   }
 
   /// The existing directories [segments] name below [base], `*` matching any
@@ -126,34 +124,10 @@ final class BeakWorkspace {
     ];
   }
 
-  /// The pubspec in [directory] as a mapping, or `null` when there is none
-  /// or it is not one.
-  static YamlMap? _pubspecIn(Directory directory) {
-    final file = File(p.join(directory.path, 'pubspec.yaml'));
-    if (!file.existsSync()) {
-      return null;
-    }
-    try {
-      return switch (loadYaml(file.readAsStringSync())) {
-        final YamlMap map => map,
-        _ => null,
-      };
-    } on YamlException {
-      return null;
-    }
-  }
-
   /// Whether [pubspec]'s `workspace:` list names the member at [relative].
-  static bool _listsMember(YamlMap? pubspec, String relative) {
-    if (pubspec?['workspace'] case final YamlList entries) {
-      for (final entry in entries) {
-        if (entry is String && _matches(entry, relative)) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
+  static bool _listsMember(BeakPubspec? pubspec, String relative) =>
+      pubspec?.workspaceMembers.any((entry) => _matches(entry, relative)) ??
+      false;
 
   /// Whether the workspace entry [pattern] names [relative].
   ///

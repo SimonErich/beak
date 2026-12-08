@@ -7,7 +7,7 @@ import 'package:path/path.dart' as p;
 import '../agents/beak_docs_bundle.dart';
 import '../agents/beak_project_kind.dart';
 import '../agents/beak_workspace.dart';
-import '../cli_runner.dart';
+import '../cli_environment.dart';
 import '../project/beak_project_config.dart';
 
 /// Puts the docs of the Beak version the project resolved where an agent can
@@ -65,20 +65,17 @@ final class DocsCommand extends Command<int> {
   @override
   Future<int> run() async {
     if ((argResults?.rest ?? const []).isNotEmpty) {
-      throw UsageException('beak docs takes no arguments.', invocation);
+      throw UsageException('beak docs takes no arguments.', usage);
     }
     final Directory root = environment.rootDirectory;
     if (BeakProjectKind.isModelsOnly(root)) {
-      environment.out.writeln(BeakProjectKind.modelsOnlyPackage);
+      // A notice, not the output: `--path` and `--json` print nothing then.
+      environment.err.writeln(BeakProjectKind.modelsOnlyPackage);
       return 0;
     }
-    final BeakProjectConfig config = BeakProjectConfig.load(
-      root,
-      packageName: BeakProjectConfig.packageNameOf(root),
-    );
+    final BeakProjectConfig config = BeakProjectConfig.load(root);
     if (BeakProjectKind.detect(root, config: config) == null) {
-      environment.out.writeln(BeakProjectKind.notABeakProject);
-      return 1;
+      return environment.fail(BeakProjectKind.notABeakProject);
     }
     final BeakDocsResult result = materializeDocs(
       BeakWorkspace.locate(root, workspaceRoot: _workspaceRoot()),
@@ -89,10 +86,8 @@ final class DocsCommand extends Command<int> {
     };
   }
 
-  int _unavailable(String reason) {
-    environment.out.writeln('  docs  not available: $reason');
-    return 1;
-  }
+  int _unavailable(String reason) =>
+      environment.fail('the docs are not available: $reason');
 
   int _print(BeakDocsReady ready) {
     final String directory = p.absolute(ready.directory.path);

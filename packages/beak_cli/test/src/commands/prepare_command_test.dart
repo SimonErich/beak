@@ -85,6 +85,19 @@ void main() {
       );
     });
 
+    test('lists the framework migrations in the order they were added', () {
+      final server = read(root, 'lib/beak/server.g.dart');
+      final order = [
+        'BeakCommitReceiptsMigration()',
+        'BeakOutboxMigration()',
+        'BeakCommitReceiptsCreatedAtMigration()',
+        'CreateNotesTable()',
+      ].map(server.indexOf).toList();
+
+      expect(order, everyElement(isNonNegative));
+      expect(order, orderedEquals([...order]..sort()));
+    });
+
     test('surface every model as a resource in the panel', () {
       // Assert on the pieces, not the layout: the emitter formats its output,
       // so line breaks are the formatter's business, not this test's.
@@ -421,7 +434,7 @@ resources:
       });
 
       expect(
-        () => BeakProjectConfig.load(root, packageName: 'acme_admin'),
+        () => BeakProjectConfig.load(root),
         throwsA(
           isA<BeakProjectConfigException>().having(
             (error) => error.message,

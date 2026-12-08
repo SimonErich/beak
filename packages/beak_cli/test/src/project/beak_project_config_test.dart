@@ -383,7 +383,7 @@ resources:
       File('${root.path}/beak.yaml').writeAsStringSync('a:\n\t- b\n');
 
       expect(
-        () => BeakProjectConfig.load(root, packageName: 'acme_admin'),
+        () => BeakProjectConfig.load(root),
         throwsA(
           isA<BeakProjectConfigException>().having(
             (error) => error.message,

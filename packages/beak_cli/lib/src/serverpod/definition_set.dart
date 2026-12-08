@@ -22,13 +22,32 @@ final class DefinitionResourceField {
   final String? relation;
 }
 
+/// An operation whose roles a definition class overrides, as it declares it
+/// with `BeakAccessOperation`.
+enum DefinitionAccessOperation {
+  /// Listing and opening records.
+  read,
+
+  /// Every write, unless a narrower operation names its own roles.
+  write,
+
+  /// Creating a record.
+  create,
+
+  /// Changing a record.
+  update,
+
+  /// Deleting a record.
+  delete,
+}
+
 /// The roles that override an area's, per operation.
 final class DefinitionAccess {
   /// Creates the overrides.
   const DefinitionAccess({this.operations = const {}});
 
-  /// Roles per operation (`read`, `write`, `create`, `update`, `delete`).
-  final Map<String, List<String>> operations;
+  /// Roles per operation.
+  final Map<DefinitionAccessOperation, List<String>> operations;
 }
 
 /// One exposed Serverpod model, as its definition class declares it.

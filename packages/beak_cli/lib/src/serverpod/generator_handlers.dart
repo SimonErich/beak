@@ -1,7 +1,21 @@
-part of 'generator.dart';
+import 'dart:io';
 
-/// Adds the generated handler classes and their folder to [files].
-GeneratedArea? _emitHandlers({
+import 'package:path/path.dart' as p;
+
+import 'definition_model.dart';
+import 'generate_issue.dart';
+import 'generate_settings.dart';
+import 'generate_sync.dart';
+import 'generator_helpers.dart';
+import 'handler_emitter.dart';
+import 'serverpod_ir.dart';
+
+/// Adds the generated handler classes to [files] and returns their folder,
+/// or `null` when `generate.handlers` is not set.
+///
+/// Throws a [BeakGenerateException] when a definition class runs custom code
+/// on the server but [settings] name no handler folder.
+GeneratedArea? emitHandlerFiles({
   required String definitionsPackage,
   required List<DefinitionClass> classes,
   required ServerpodIr ir,
@@ -33,7 +47,7 @@ GeneratedArea? _emitHandlers({
     prefix: prefix,
     imports: HandlerImports(
       definitions: definitionsPackage,
-      server: _packageName(File(p.join(serverRoot.path, 'pubspec.yaml'))),
+      server: packageNameOf(File(p.join(serverRoot.path, 'pubspec.yaml'))),
       folder: p.isWithin(p.join(serverRoot.path, 'lib'), folder)
           ? p.posix.joinAll(
               p.split(p.relative(folder, from: p.join(serverRoot.path, 'lib'))),

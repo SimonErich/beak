@@ -1,9 +1,21 @@
-part of 'generator.dart';
+import 'dart:convert';
+import 'dart:io';
 
-String _packageName(File pubspec) {
-  final Object? yaml = loadYaml(pubspec.readAsStringSync());
-  if (yaml is YamlMap && yaml['name'] is String) {
-    return yaml['name'] as String;
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
+
+import '../naming.dart';
+import '../project/beak_pubspec.dart';
+import '../version.dart';
+import 'generate_issue.dart';
+
+/// The package name [pubspec] declares, or a [BeakGenerateException] when it
+/// declares none: every generated import names it.
+String packageNameOf(File pubspec) {
+  if (BeakPubspec.parse(pubspec.readAsStringSync())?.name
+      case final String name) {
+    return name;
   }
   throw BeakGenerateException.single(
     pubspec.path,
@@ -11,18 +23,23 @@ String _packageName(File pubspec) {
   );
 }
 
-String _prefixOf(String packageName) {
+/// The `UpperCamelCase` prefix of the generated names when `beak.yaml` sets
+/// none: the definitions package's name without `_definitions`.
+String generatedPrefixOf(String packageName) {
   final base = packageName.endsWith('_definitions')
       ? packageName.substring(0, packageName.length - '_definitions'.length)
       : packageName;
-  final parts = base.split(RegExp('[_-]'));
-  return parts
-      .where((part) => part.isNotEmpty)
-      .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
-      .join();
+  return pascalCaseOf(base.replaceAll('-', '_'));
 }
 
-String _stampContent({
+/// The inputs stamp `--check` and `beak doctor` compare: one hash over the
+/// path and contents of every input of the run.
+///
+/// The inputs are [configFile], the server's `*.spy.yaml` models and
+/// migrations under [serverRoot], the definition classes under [definitions]
+/// (its generated parts and `src/generated/` excluded) and [labelFiles]. The
+/// stamp also names the CLI version and the definitions [package].
+String generateStampOf({
   required Directory root,
   required File configFile,
   required Directory serverRoot,

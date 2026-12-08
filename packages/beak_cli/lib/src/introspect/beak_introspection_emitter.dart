@@ -2,6 +2,7 @@ import 'package:path/path.dart' as p;
 
 import '../field_spec.dart';
 import '../inflection.dart';
+import '../naming.dart';
 import '../project/beak_emitters.dart';
 import '../schema/beak_reserved_names.dart';
 import 'beak_schema_introspection.dart';
@@ -294,8 +295,8 @@ abstract final class BeakIntrospectionEmitter {
     BeakIntrospectionLayout layout,
   ) => switch (layout) {
     BeakIntrospectionLayout.featureFolders when owner != null =>
-      '$owner/models/${_snake(type)}.dart',
-    _ => '${_snake(type)}.dart',
+      '$owner/models/${snakeCaseOf(type)}.dart',
+    _ => '${snakeCaseOf(type)}.dart',
   };
 
   static IntrospectedSchemaFile _emitEnum(
@@ -476,7 +477,7 @@ abstract final class BeakIntrospectionEmitter {
           'column in a migration',
         );
       }
-      buffer.writeln('  /// ${_labelOf(column.name)}.');
+      buffer.writeln('  /// ${titleOfName(column.name)}.');
       if (column.name == displayColumn) {
         buffer.writeln('  @Display()');
       }
@@ -503,7 +504,7 @@ abstract final class BeakIntrospectionEmitter {
       final IntrospectedColumn? column = _columnNamed(table, fk.column);
       buffer
         ..writeln(
-          '  /// The ${_labelOf(singularOf(fk.referencedTable))} this belongs '
+          '  /// The ${titleOfName(singularOf(fk.referencedTable))} this belongs '
           'to.',
         )
         ..writeln(
@@ -526,7 +527,9 @@ abstract final class BeakIntrospectionEmitter {
       }
       final String field = pivotFields[pivot.name]!;
       buffer
-        ..writeln('  /// The ${_labelOf(related.name)} linked to this record.')
+        ..writeln(
+          '  /// The ${titleOfName(related.name)} linked to this record.',
+        )
         ..writeln("  @BelongsToMany(pivotTable: '${pivot.name}')")
         ..writeln('  late final List<${classNameOf(related.name)}> $field;')
         ..writeln();
@@ -868,20 +871,6 @@ abstract final class BeakIntrospectionEmitter {
       _columnNamed(table, table.primaryKey) == null
       ? ''
       : ' (its primary key is `${table.primaryKey}`)';
-
-  static String _labelOf(String name) {
-    final words = name.split('_').where((word) => word.isNotEmpty);
-    return words
-        .map((word) => word[0].toUpperCase() + word.substring(1))
-        .join(' ');
-  }
-
-  static String _snake(String camel) => camel
-      .replaceAllMapped(
-        RegExp('([a-z0-9])([A-Z])'),
-        (match) => '${match[1]}_${match[2]}',
-      )
-      .toLowerCase();
 }
 
 /// `order_items` -> `OrderItem`, the conventional schema class name.
@@ -896,29 +885,5 @@ String classNameOf(String table) {
       : name;
 }
 
-/// `product_status` -> `ProductStatus`, without singularizing.
-///
-/// A table name is plural and its class is singular; a type name — a Postgres
-/// enum, say — is already singular, and running it through the singularizer
-/// turns `product_status` into `ProductStatu`.
-String pascalCaseOf(String snake) => snake
-    .split('_')
-    .where((word) => word.isNotEmpty)
-    .map((word) => word[0].toUpperCase() + word.substring(1))
-    .join();
-
 /// `order_items` -> `order_item`, the conventional file name.
 String fileNameOf(String table) => singularOf(table);
-
-/// `created_at` -> `createdAt`.
-String camelCaseOf(String snake) {
-  final parts = snake.split('_').where((part) => part.isNotEmpty).toList();
-  if (parts.isEmpty) {
-    return snake;
-  }
-  return parts.first +
-      parts
-          .skip(1)
-          .map((part) => part[0].toUpperCase() + part.substring(1))
-          .join();
-}

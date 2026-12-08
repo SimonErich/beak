@@ -36,6 +36,7 @@ void main() => runApp(const SizedBox());
 void main() {
   late Directory root;
   late StringBuffer out;
+  late StringBuffer err;
   late List<List<String>> spawned;
   late int refreshed;
 
@@ -50,6 +51,7 @@ void main() {
     root = Directory.systemTemp.createTempSync('beak_init_');
     addTearDown(() => root.deleteSync(recursive: true));
     out = StringBuffer();
+    err = StringBuffer();
     spawned = [];
     refreshed = 0;
     write('pubspec.yaml', _flutterPubspec);
@@ -58,6 +60,7 @@ void main() {
 
   BeakCliEnvironment environment({int pubExit = 0}) => BeakCliEnvironment(
     out: out,
+    err: err,
     rootDirectory: root,
     now: () => DateTime.utc(2026, 9, 28, 10, 15),
     probe: (host, port) async => false,
@@ -179,6 +182,31 @@ void main() {
       );
     });
 
+    test('is the entry beak create writes, quoted alike', () async {
+      // `: ` and ` #` make the path something other than a plain scalar.
+      final Directory beak = Directory(
+        '${root.path}/../${p.basename(root.path)}'
+        '_my beak: #1',
+      );
+      Directory('${beak.path}/packages/beak').createSync(recursive: true);
+      addTearDown(() => beak.deleteSync(recursive: true));
+      final String checkoutRoot = p.normalize(beak.absolute.path);
+
+      await init(['--no-pub', '--beak-path', beak.path]);
+
+      final String created = CreateCommand.scaffoldFiles(
+        'my_app',
+        dependency: BeakPathDependency(checkoutRoot),
+      ).firstWhere((file) => file.path.endsWith('pubspec.yaml')).contents;
+      final String entry = RegExp(
+        r'  beak:\n(    .*\n)+',
+      ).firstMatch(created)![0]!;
+      expect(read('pubspec.yaml'), contains(entry));
+      final dependency =
+          (pubspec()['dependencies'] as YamlMap)['beak'] as YamlMap;
+      expect(dependency['path'], '$checkoutRoot/packages/beak');
+    });
+
     test('is added without disturbing the rest of the pubspec', () async {
       await init(['--no-pub']);
 
@@ -248,6 +276,18 @@ resources:
       },
     );
 
+    test('quotes an entrypoint YAML would read differently', () async {
+      await init(['--no-pub', '--entrypoint', 'lib/admin: panel.dart']);
+
+      expect(
+        BeakProjectConfig.parse(
+          read('beak.yaml'),
+          packageName: 'my_app',
+        ).panel.entrypoint,
+        'lib/admin: panel.dart',
+      );
+    });
+
     test('a file with only comments gains the key too', () async {
       write('beak.yaml', '# Every key is optional.\n');
 
@@ -279,8 +319,8 @@ resources:
 
       expect(await init(['--no-pub']), 1);
 
-      expect(out.toString(), contains('beak.yaml'));
-      expect(out.toString(), contains('colour'));
+      expect(err.toString(), startsWith('error: beak.yaml'));
+      expect(err.toString(), contains('colour'));
       expect(snapshot(), before);
     });
   });
@@ -371,6 +411,20 @@ resources:
       });
     }
 
+    test('one beak.yaml names outside lib/ is a warning on stderr', () async {
+      write('beak.yaml', 'panel:\n  entrypoint: lib/admin/main.dart\n');
+
+      expect(await init(['--no-pub']), 0);
+
+      expect(
+        err.toString(),
+        'warning: lib/admin/main.dart does not exist and is not directly '
+        'under lib/, so `beak init` cannot write it; create it yourself\n',
+      );
+      expect(out.toString(), isNot(contains('lib/admin/main.dart')));
+      expect(exists('lib/admin/main.dart'), isFalse);
+    });
+
     test('one the app already wrote is left as it is', () async {
       write('lib/admin_main.dart', '// mine\n');
 
@@ -386,7 +440,12 @@ resources:
 
       expect(await init(['--no-pub', '--entrypoint', 'lib/other.dart']), 1);
 
-      expect(out.toString(), contains('lib/back_office.dart'));
+      expect(
+        err.toString(),
+        'error: beak.yaml already sets panel.entrypoint to '
+        'lib/back_office.dart\n'
+        '  change it there rather than passing --entrypoint lib/other.dart\n',
+      );
       expect(snapshot(), before);
     });
 
@@ -420,10 +479,42 @@ resources:
       expect(source, contains('NoteResource()'));
     });
 
+    test('writes the same Note schema and resource as beak create', () async {
+      await init(['--no-pub', '--example']);
+
+      final Map<String, String> created = {
+        for (final file in CreateCommand.scaffoldFiles(
+          'my_app',
+          authored: true,
+        ))
+          file.path.substring('my_app/'.length): file.contents,
+      };
+      for (final path in const [
+        'lib/resources/notes/models/note.dart',
+        'lib/resources/notes/note_resource.dart',
+      ]) {
+        expect(read(path), created[path], reason: path);
+      }
+    });
+
     test('is not written without the flag', () async {
       await init(['--no-pub']);
 
       expect(exists('lib/resources'), isFalse);
+    });
+
+    test('--no-example is accepted, and is the default', () async {
+      expect(await init(['--no-pub', '--no-example']), 0);
+
+      expect(exists('lib/resources'), isFalse);
+      expect(read('lib/admin_main.dart'), isNot(contains('NoteResource')));
+    });
+
+    test('the help says it is off here and on in beak create', () {
+      final String help = InitCommand(environment()).argParser.usage;
+
+      expect(help, contains('--[no-]example'));
+      expect(help, contains('Off by default here, on in `beak create`.'));
     });
 
     test('never overwrites a file the app already has', () async {
@@ -457,12 +548,18 @@ resources:
       for (final entry in const [
         '/bin/serve.dart',
         '/bin/migrate.dart',
-        '/*.db*',
+        '/*.db',
+        '/*.db-journal',
+        '/*.db-wal',
+        '/*.db-shm',
         '/storage/',
         '.env',
       ]) {
         expect(source.split('\n'), contains(entry));
       }
+      // The entrypoint is the app's own, so it stays tracked.
+      expect(source, isNot(contains('/lib/main.dart')));
+      expect(source, isNot(contains('beak eject main')));
       expect(
         source.indexOf('# BEGIN beak'),
         lessThan(source.indexOf('/bin/serve.dart')),
@@ -532,7 +629,14 @@ resources:
       () async {
         expect(await init([], pubExit: 1), 1);
 
-        expect(out.toString(), contains('flutter pub get'));
+        expect(
+          err.toString(),
+          endsWith(
+            'error: `flutter pub get` failed (exit 1)\n'
+            '  fix what it reports, then run `flutter pub get` and '
+            '`beak prepare`\n',
+          ),
+        );
         expect(exists('lib/admin_main.dart'), isTrue);
         expect(read('pubspec.yaml'), contains('beak:'));
       },
@@ -550,7 +654,7 @@ final class BrokenModel extends BeakModel {
 ''');
 
       expect(await init([]), 1);
-      expect(out.toString(), contains('Cannot generate'));
+      expect(err.toString(), contains('Cannot generate'));
     });
 
     test('tells the user to start the panel with the entrypoint', () async {
@@ -689,7 +793,12 @@ final class BrokenModel extends BeakModel {
 
       expect(await init([]), 1);
 
-      expect(out.toString(), contains('pubspec.yaml'));
+      expect(
+        err.toString(),
+        'error: there is no pubspec.yaml here\n'
+        '  run `beak init` in the root of your Flutter app\n',
+      );
+      expect(out.toString(), isEmpty);
       expect(exists('beak.yaml'), isFalse);
     });
 
@@ -699,7 +808,7 @@ final class BrokenModel extends BeakModel {
 
       expect(await init([]), 1);
 
-      expect(out.toString(), contains('Flutter projects only'));
+      expect(err.toString(), startsWith('error: Flutter projects only'));
       expect(snapshot(), before);
     });
 
@@ -708,7 +817,10 @@ final class BrokenModel extends BeakModel {
 
       expect(await init([]), 1);
 
-      expect(out.toString(), contains('pubspec.yaml'));
+      expect(
+        err.toString(),
+        startsWith('error: pubspec.yaml is not a valid pubspec\n'),
+      );
     });
 
     test('a pubspec whose dependencies are not a mapping is refused', () async {
@@ -716,12 +828,13 @@ final class BrokenModel extends BeakModel {
 
       expect(await init([]), 1);
 
-      expect(out.toString(), contains('Flutter projects only'));
+      expect(err.toString(), contains('Flutter projects only'));
     });
 
     /// Both ways into a Serverpod project are named, so the bridge is not a
     /// dead end the admin-app message leaves behind.
     final serverpodHint = allOf(
+      startsWith('error: this project belongs to a Serverpod workspace'),
       contains(
         'add the admin app to your Serverpod workspace '
         '(see the Serverpod section of the docs)',
@@ -742,7 +855,7 @@ final class BrokenModel extends BeakModel {
 
       expect(await init([]), 1);
 
-      expect(out.toString(), serverpodHint);
+      expect(err.toString(), serverpodHint);
       expect(snapshot(), before);
       expect(spawned, isEmpty);
     });
@@ -758,7 +871,7 @@ final class BrokenModel extends BeakModel {
 
       expect(await init([]), 1);
 
-      expect(out.toString(), serverpodHint);
+      expect(err.toString(), serverpodHint);
       expect(snapshot(), before);
     });
 
@@ -797,6 +910,7 @@ final class BrokenModel extends BeakModel {
       final runner = createBeakRunner(
         BeakCliEnvironment(
           out: out,
+          err: err,
           rootDirectory: app,
           now: () => DateTime.utc(2026),
           probe: (host, port) async => false,
@@ -805,7 +919,7 @@ final class BrokenModel extends BeakModel {
 
       expect(await runner.run(['init', '--no-pub']), 1);
 
-      expect(out.toString(), serverpodHint);
+      expect(err.toString(), serverpodHint);
       expect(File('${app.path}/beak.yaml').existsSync(), isFalse);
     });
 
@@ -833,6 +947,47 @@ final class BrokenModel extends BeakModel {
 
       expect(await runner.run(['init', '--no-pub']), 0);
     });
+  });
+
+  group('usage errors', () {
+    for (final args in [
+      ['stray'],
+      ['--beak-ref', 'main', '--beak-path', '../beak'],
+      ['--beak-path', 'nowhere'],
+      ['--entrypoint', 'main.dart'],
+    ]) {
+      test('${args.join(' ')} carries the full usage', () async {
+        await expectLater(
+          init(args),
+          throwsA(
+            isA<UsageException>().having(
+              (error) => error.usage,
+              'usage',
+              allOf(
+                startsWith('Add the Beak admin panel'),
+                contains('Usage: beak init'),
+                contains('Report what would be written'),
+              ),
+            ),
+          ),
+        );
+      });
+    }
+  });
+
+  test('a theme preset the pubspec lacks is a warning on stderr', () async {
+    write('beak.yaml', 'theme:\n  preset: gabel\n');
+
+    expect(await init(['--no-pub']), 0);
+
+    expect(
+      err.toString(),
+      startsWith(
+        'warning: beak.yaml sets theme.preset: gabel; add beak_theme_gabel '
+        'to pubspec.yaml',
+      ),
+    );
+    expect(out.toString(), isNot(contains('theme.preset')));
   });
 
   group('repair mode', () {
@@ -920,8 +1075,8 @@ dependencies:
       await init(['--no-pub']);
       final after = snapshot();
 
-      // lib/main.dart is now Beak's authored entrypoint, and the app's own
-      // no longer: the second run must not go looking for another file.
+      // After the first run lib/main.dart is Beak's authored entrypoint, not
+      // the app's own: the second run must not go looking for another file.
       await init(['--no-pub']);
 
       expect(snapshot(), after);

@@ -52,6 +52,107 @@ final class Sample extends BeakSchema {
     expect(fixture.ir, failsWith('opens writes but names no area'));
   });
 
+  test('access roles are keyed by BeakAccessOperation and replace the '
+      "area's", () {
+    sample('  title: String');
+    fixture.define('sample', '''
+@Resource()
+@ServerpodAdminModel(
+  area: 'catalog',
+  create: BeakHandling.stock,
+  delete: BeakHandling.stock,
+  access: {
+    BeakAccessOperation.write: ['editor'],
+    .delete: ['owner', 'auditor'],
+  },
+)
+final class Sample extends BeakSchema {
+  late final String title;
+}''', writes: true);
+
+    final permissions = fixture.ir().models.single.permissions;
+
+    expect(permissions.read, ['readCatalog']);
+    expect(permissions.write, ['editor']);
+    expect(permissions.delete, ['owner', 'auditor']);
+    expect(permissions.create, isNull);
+  });
+
+  test('access write roles stand in for an area', () {
+    sample('  title: String');
+    fixture.define('sample', '''
+@Resource()
+@ServerpodAdminModel(
+  create: BeakHandling.stock,
+  access: {BeakAccessOperation.write: ['editor']},
+)
+final class Sample extends BeakSchema {
+  late final String title;
+}''', writes: true);
+
+    expect(fixture.ir().models.single.permissions.write, ['editor']);
+  });
+
+  test('access keyed by an operation name is refused', () {
+    sample('  title: String');
+    fixture.define('sample', '''
+@Resource()
+@ServerpodAdminModel(
+  area: 'catalog',
+  reason: 'Closed.',
+  access: {'read': ['auditor']},
+)
+final class Sample extends BeakSchema {
+  late final String title;
+}''');
+
+    expect(
+      fixture.ir,
+      failsWith(
+        "Sample.access is keyed by BeakAccessOperation values "
+        "(BeakAccessOperation.write), not 'read'.",
+      ),
+    );
+  });
+
+  test('a restore key names fields as symbols', () {
+    sample('  title: String');
+    fixture.define('sample', '''
+@Resource()
+@ServerpodAdminModel(
+  area: 'catalog',
+  create: BeakHandling.stock,
+  restoreKey: [#title],
+)
+final class Sample extends BeakSchema {
+  late final String title;
+}''', writes: true);
+
+    expect(fixture.ir().models.single.admission.restoreKey, ['title']);
+  });
+
+  test('a restore key of strings is refused', () {
+    sample('  title: String');
+    fixture.define('sample', '''
+@Resource()
+@ServerpodAdminModel(
+  area: 'catalog',
+  create: BeakHandling.stock,
+  restoreKey: ['title'],
+)
+final class Sample extends BeakSchema {
+  late final String title;
+}''', writes: true);
+
+    expect(
+      fixture.ir,
+      failsWith(
+        "Sample.restoreKey names fields as symbols ([#sku]), not "
+        "'title'.",
+      ),
+    );
+  });
+
   test('a read-only model says why', () {
     sample('  title: String');
     fixture.define('sample', '''

@@ -425,7 +425,10 @@ void main() {
         );
 
         expect(exitCode, 1);
-        expect(out.toString(), contains('Could not read the database schema'));
+        expect(
+          out.toString(),
+          contains('error: could not read the database schema'),
+        );
         expect(out.toString(), contains('Connection refused'));
         expect(out.toString(), isNot(contains('secret-pw')));
         expect(Directory('${root.path}/lib').existsSync(), isFalse);

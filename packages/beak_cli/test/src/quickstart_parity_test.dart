@@ -22,7 +22,7 @@ void main() {
 
     test('commits no lockfile, since its path overrides are local', () {
       // A generated app commits its pubspec.lock (the scaffold's .gitignore
-      // no longer ignores it), but this copy resolves Beak by path and would
+      // does not ignore it), but this copy resolves Beak by path and would
       // record this checkout's absolute paths in it.
       final Iterable<String> ignored = File(
         '../../.gitignore',

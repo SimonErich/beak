@@ -1,4 +1,5 @@
 import 'inflection.dart';
+import 'naming.dart';
 import 'schema/beak_reserved_names.dart';
 
 /// The field names `make:resource` cannot take: the key, the two stamps its
@@ -168,34 +169,10 @@ final class BeakFieldSpec {
   /// same mark is what makes a field required everywhere else.
   final bool isRequired;
 
-  /// The [name] rewritten to lowerCamelCase for use as a Dart identifier.
-  ///
-  /// Splits on underscores and upper-cases each subsequent segment, so
+  /// The [name] rewritten to lowerCamelCase for use as a Dart identifier:
   /// `released_at` becomes `releasedAt`.
-  String get camelName {
-    final List<String> parts = name.split('_');
-    return [
-      parts.first,
-      for (final part in parts.skip(1))
-        if (part.isNotEmpty) '${part[0].toUpperCase()}${part.substring(1)}',
-    ].join();
-  }
+  String get camelName => camelCaseOf(name);
 }
-
-/// Converts an `UpperCamelCase` resource name to `lower_snake_case`.
-///
-/// Used to derive file names and the singular table stem from a resource
-/// name (for example `OrderItem` becomes `order_item`).
-///
-/// ```dart
-/// snakeCaseOf('OrderItem'); // 'order_item'
-/// ```
-String snakeCaseOf(String resourceName) => resourceName
-    .replaceAllMapped(
-      RegExp('(?<=[a-z0-9])[A-Z]'),
-      (match) => '_${match.group(0)}',
-    )
-    .toLowerCase();
 
 /// Returns the plural, snake-case table name for [resourceName].
 ///

@@ -1,6 +1,6 @@
-/// Beak's command-line tool: `beak create`, `init`, `prepare`, `dev`,
-/// `migrate`, `eject`, `introspect`, `docs`, `agents`, `make:resource`,
-/// `make:migration` and `doctor`.
+/// Beak's command-line tool: `beak create`, `init`, `prepare`, `generate`,
+/// `dev`, `introspect`, `eject`, `docs`, `agents`, `migrate`, `seed`,
+/// `make:resource`, `make:definition`, `make:migration` and `doctor`.
 ///
 /// The public surface is the runner and the seams it runs against, which is
 /// all a `bin/` entry point needs. Everything the commands are built from,
@@ -35,5 +35,6 @@
 /// every relationship and the create-table migration from the schema.
 library;
 
-export 'src/cli_runner.dart'
-    show BeakCliEnvironment, BeakPortProbe, BeakProcessRunner, createBeakRunner;
+export 'src/cli_environment.dart'
+    show BeakCliEnvironment, BeakPortProbe, BeakProcessRunner;
+export 'src/cli_runner.dart' show createBeakRunner;

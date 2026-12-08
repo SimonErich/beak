@@ -51,7 +51,28 @@ resources:
       final second = runPrepare(environmentFor(root, out: out));
 
       expect(second.written, ['lib/beak/panel.g.dart']);
-      expect(out.toString(), contains('generated  1 of 8 files'));
+      expect(
+        out.toString(),
+        contains(
+          'generated  1 of 8 files\n             lib/beak/panel.g.dart\n',
+        ),
+      );
+    });
+
+    test('names each new migration on a created line of its own', () {
+      final root = projectWith({'lib/models/category.dart': _category});
+      final out = StringBuffer();
+
+      final first = runPrepare(environmentFor(root, out: out));
+
+      final String migration = first.written.singleWhere(
+        (path) => path.startsWith('lib/migrations/'),
+      );
+      expect(migration, 'lib/migrations/create_categories_table.dart');
+      final List<String> lines = out.toString().split('\n');
+      expect(lines, contains('  created    $migration'));
+      expect(lines, contains('             lib/models/category.beak.dart'));
+      expect(lines, isNot(contains('             $migration')));
     });
 
     test('counts what a models-only package considered, parts included', () {

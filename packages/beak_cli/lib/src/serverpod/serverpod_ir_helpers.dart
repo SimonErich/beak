@@ -1,10 +1,12 @@
-part of 'serverpod_ir.dart';
+import '../schema/beak_schema_ir.dart';
+import 'generate_issue.dart';
+import 'serverpod_ir_draft.dart';
+import 'spy_model.dart';
 
-void _validateDefinitionSet(
-  SpyProject project,
-  DatabaseDefinition database,
-  DefinitionSet definitions,
-  Map<String, _Draft> drafts,
+/// Reports two drafts that map to one table, and every exposed column the
+/// newest migration lacks.
+void validateDefinitionSet(
+  Map<String, ServerpodModelDraft> drafts,
   BeakIssueSink issues,
 ) {
   final tables = <String, String>{};
@@ -29,7 +31,8 @@ void _validateDefinitionSet(
   }
 }
 
-BeakGeneratedEnum _enumOf(SpyEnum type) => BeakGeneratedEnum(
+/// The Serverpod enum [type] as the IR carries it.
+BeakGeneratedEnum generatedEnumOf(SpyEnum type) => BeakGeneratedEnum(
   name: type.name,
   properties: {
     for (final entry in type.properties.entries) entry.key: entry.value,
@@ -39,33 +42,3 @@ BeakGeneratedEnum _enumOf(SpyEnum type) => BeakGeneratedEnum(
       BeakGeneratedEnumValue(value.name, value.properties),
   ],
 );
-
-String _onDeleteOf(String action) => switch (action) {
-  'Cascade' => 'cascade',
-  'SetNull' => 'setNull',
-  'SetDefault' => 'setDefault',
-  _ => 'restrict',
-};
-
-String _snake(String name) => name
-    .replaceAllMapped(
-      RegExp(r'([a-z0-9])([A-Z])'),
-      (match) => '${match[1]}_${match[2]}',
-    )
-    .toLowerCase();
-
-String _camel(String snake) {
-  final parts = snake.split('_');
-  return parts.first +
-      parts
-          .skip(1)
-          .map(
-            (part) => part.isEmpty
-                ? ''
-                : '${part[0].toUpperCase()}${part.substring(1)}',
-          )
-          .join();
-}
-
-String _upperFirst(String value) =>
-    value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';

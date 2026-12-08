@@ -47,18 +47,10 @@ runnable as created. `beak dev` serves the API on `:8080` (`PORT` or
 `server.port` change it) and prints the line that starts the panel; it does not
 spawn Flutter for you.
 
-Two things are not ready yet, and both go away at release:
-
-- **The tag.** Without `--beak-path`, the scaffold depends on the Beak repository
-  at `ref: v0.9.0`, and that tag does not exist until the release is cut. Until
-  then pass `--beak-path <repo root of a checkout>` or `--beak-ref <branch>`.
-- **The obers_ui pin.** The panel builds on obers_ui, pinned by git commit, and
-  the pinned commit predates obers_ui components `beak_frontend` uses today,
-  which are not published yet. A project created outside the Beak repository
-  needs `dependency_overrides` for the three obers_ui packages pointing at a
-  local checkout until the pin moves. The
-  [root README](https://github.com/SimonErich/beak#getting-it-running-today)
-  shows how.
+One thing is not ready yet, and it goes away at release: without
+`--beak-path`, the scaffold depends on the Beak repository at `ref: v0.9.0`, and
+that tag does not exist until the release is cut. Until then pass
+`--beak-path <repo root of a checkout>` or `--beak-ref <branch>`.
 
 ## Commands
 
@@ -67,11 +59,13 @@ Two things are not ready yet, and both go away at release:
 | `beak create <name>` | Scaffold a project and get it running. |
 | `beak init` | Add the panel to a Flutter app that already exists. |
 | `beak prepare` | Regenerate the wiring from the schema classes, resource classes, screens and `beak.yaml`. |
+| `beak generate [--check]` | In a Serverpod admin app: generate the admin models and server handlers from the Serverpod server and the definition classes. |
 | `beak dev` | Prepare, serve the API, print the `flutter run` line. |
 | `beak migrate [status\|up\|down\|fresh\|refresh]` | Apply, inspect or roll back migrations. |
 | `beak seed` | Run the seeders. |
 | `beak make:resource <Name>` | Scaffold a schema class and its resource class. |
 | `beak make:migration <Name>` | Scaffold a migration; `--from-drift` fills it in. |
+| `beak make:definition <Model>` | In a Serverpod admin app: write a read-only definition class from a Serverpod model. |
 | `beak introspect <database-url>` | Write schema classes for the tables a database already has. |
 | `beak eject <main\|panel\|resource\|theme\|auth\|server>` | Write a Beak default out as a file you own. |
 | `beak agents` | Write the `AGENTS.md` block, `CLAUDE.md`, the docs and the workflow skills. |
@@ -131,6 +125,7 @@ print. The server stops cleanly on SIGINT and SIGTERM.
 $ beak migrate
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260929_121844_create_notes_table
 $ beak migrate status              # what ran, what is pending
 $ beak migrate up --pretend        # print the SQL, run nothing
@@ -143,8 +138,7 @@ $ beak migrate status -- --other   # what follows -- goes to worm untouched
 | Flag | For | Effect |
 | --- | --- | --- |
 | `--pretend` | `up` | Print the SQL without running it. |
-| `--step N` | `up` | Apply at most N migrations. |
-| `--steps N` | `down` | Roll back N batches. |
+| `--steps N` | `up`, `down` | `up`: apply at most N migrations. `down`: roll back N batches. `--step` is another spelling. |
 | `--seed` | `fresh` | Run the seeders afterwards. |
 | `--force` | `fresh`, `refresh` | Allow it when `WORM_ENV=production`. |
 
@@ -237,7 +231,7 @@ you about instead of rewriting.
 
 The panel then starts with `flutter run -t lib/admin_main.dart`. Flags:
 `--entrypoint <path>` (directly under `lib/`), `--beak-ref`, `--beak-path`,
-`--example` (also write a `Note`), `--[no-]pub` and `--dry-run`. It refuses a
+`--[no-]example` (off by default: also write a `Note`), `--[no-]pub` and `--dry-run`. It refuses a
 project that is not Flutter, and a Serverpod workspace (the message names the
 admin app and the client bridge).
 
@@ -266,8 +260,8 @@ commands put the right version in front of it.
 $ beak agents
   agents   AGENTS.md updated
   docs     Beak 0.9.0
-  skills   .claude/skills: 7 installed
-  skills   .agents/skills: 7 installed
+  skills   .claude/skills: 17 installed
+  skills   .agents/skills: 17 installed
 $ beak agents --check      # write nothing; exit 1 while a file or skill would change
 $ beak docs
   docs   Beak 0.9.0 · 186 pages · .dart_tool/beak/docs/
@@ -379,7 +373,7 @@ schema reader can change without a breaking release:
 | Name | What it is |
 | --- | --- |
 | `createBeakRunner` | Builds the `CommandRunner<int>` with every command registered. |
-| `BeakCliEnvironment` | The injectable seams: `out`, `rootDirectory`, `now`, `probe`, `processEnvironment` (empty unless given, so a test never reads the machine's variables), and two process runners, `runProcess` (captures a command's output) and `runInteractive` (hands it the terminal). `BeakCliEnvironment.production()` outside tests. |
+| `BeakCliEnvironment` | The injectable seams: `out`, `err` (where failures go; `out` unless given), `rootDirectory`, `now`, `probe`, `processEnvironment` (empty unless given, so a test never reads the machine's variables), and two process runners, `runProcess` (captures a command's output) and `runInteractive` (hands it the terminal). `BeakCliEnvironment.production()` outside tests. |
 | `BeakPortProbe`, `BeakProcessRunner` | The types of the probe and the process runners. |
 
 ## Limits

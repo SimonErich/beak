@@ -3,11 +3,12 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
 
-import '../cli_runner.dart';
+import '../cli_environment.dart';
 import '../introspect/beak_introspection_emitter.dart';
 import '../introspect/beak_live_schema.dart';
 import '../introspect/beak_schema_introspection.dart';
 import '../project/beak_emitters.dart';
+import '../schema/beak_migration_timestamp.dart';
 
 /// Writes Beak schema classes for the tables an existing database already has.
 ///
@@ -134,34 +135,30 @@ final class IntrospectCommand extends Command<int> {
   Future<int> run() async {
     final List<String> rest = argResults?.rest ?? const [];
     if (rest.length != 1) {
-      throw UsageException('Expected exactly one database URL.', invocation);
+      throw UsageException('Expected exactly one database URL.', usage);
     }
     final Uri? url = beakParseDatabaseUrl(
       rest.single,
       environment.rootDirectory,
     );
     if (url == null || url.scheme.isEmpty) {
-      throw UsageException(
-        '"${rest.single}" is not a database URL.',
-        invocation,
-      );
+      throw UsageException('"${rest.single}" is not a database URL.', usage);
     }
     if (!beakCanReadSchema(url)) {
-      environment.out.writeln(
+      return environment.fail(
         'Beak can introspect Postgres and SQLite; "${url.scheme}" is not '
-        'supported yet.',
+        'supported yet',
       );
-      return 1;
     }
 
     // Opening a SQLite file creates it, so reading one that is not there would
     // leave an empty database in the project and report that it has no tables.
     if (beakSqliteFileOf(url) != null &&
         !beakSqliteFileExists(url, environment.rootDirectory)) {
-      environment.out.writeln(
-        'There is no database at ${beakSqliteFileOf(url)}: check the path.',
+      return environment.fail(
+        'there is no database at ${beakSqliteFileOf(url)}',
+        hint: 'check the path',
       );
-      return 1;
     }
     final List<IntrospectedTable> tables;
     try {
@@ -172,15 +169,13 @@ final class IntrospectCommand extends Command<int> {
           _ => 'public',
         },
       );
-    } catch (error) {
+    } on Object catch (error) {
       // The address is left out: it may carry the password.
-      environment.out.writeln('Could not read the database schema: $error');
-      return 1;
+      return environment.fail('could not read the database schema: $error');
     }
 
     if (tables.any((table) => table.name.startsWith(serverpodTablePrefix))) {
-      environment.out.writeln(serverpodRefusal);
-      return 1;
+      return environment.fail(serverpodRefusal);
     }
     final BeakIntrospectionOwnership ownership = _ownershipFor(tables);
 
@@ -196,17 +191,24 @@ final class IntrospectCommand extends Command<int> {
       final String value => value,
       _ => null,
     };
-    final String out = flatDirectory ?? featureFoldersRoot;
-    final String normalizedOut = p.posix.normalize(out);
-    if (!p.isWithin(
-      environment.rootDirectory.absolute.path,
-      p.normalize(p.absolute(environment.rootDirectory.path, out)),
-    )) {
+    final String requested = flatDirectory ?? featureFoldersRoot;
+    // Resolved with the platform's own rules, so `lib\models` on Windows and
+    // an absolute path inside the project both name a project folder, then
+    // spelled with forward slashes, as the generated imports are.
+    final String rootPath = p.normalize(
+      p.absolute(environment.rootDirectory.path),
+    );
+    final String absoluteOut = p.normalize(p.join(rootPath, requested));
+    if (!p.isWithin(rootPath, absoluteOut)) {
       throw UsageException(
-        '--out must be a directory inside the project, not "$out".',
-        invocation,
+        '--out must be a directory inside the project, not "$requested".',
+        usage,
       );
     }
+    final String out = p.posix.joinAll(
+      p.split(p.relative(absoluteOut, from: rootPath)),
+    );
+    final String normalizedOut = out;
     final String schemaRoot = p.posix.relative(
       normalizedOut,
       from: migrationsRoot,
@@ -217,7 +219,7 @@ final class IntrospectCommand extends Command<int> {
       throw UsageException(
         '--out must be a directory under lib/, so the migration that adopts '
         'the schema can import the classes written there.',
-        invocation,
+        usage,
       );
     }
     final layout = flatDirectory == null
@@ -246,15 +248,16 @@ final class IntrospectCommand extends Command<int> {
       // The classes are the project's from the moment they are written, so
       // running this again must not take the edits back.
       for (final path in edited) {
-        environment.out.writeln(
+        environment.err.writeln(
           '  $path already exists and differs from what the database implies',
         );
       }
-      environment.out.writeln(
-        '  nothing was written. Pass --force to replace ${edited.length == 1 ? 'it' : 'them'}, '
-        'or leave the table out with --except.',
+      return environment.fail(
+        'nothing was written',
+        hint:
+            'pass --force to replace ${edited.length == 1 ? 'it' : 'them'}, '
+            'or leave the table out with --except',
       );
-      return 1;
     }
     for (final file in files) {
       if (_isOnDisk('$out/${file.path}', file.contents)) {
@@ -270,7 +273,7 @@ final class IntrospectCommand extends Command<int> {
         environment.writeFile('$out/${file.path}', file.contents);
       }
       for (final note in file.notes) {
-        environment.out.writeln('  ! $note');
+        environment.err.writeln('  ! $note');
       }
     }
     if (ownership == BeakIntrospectionOwnership.adopt) {
@@ -340,7 +343,8 @@ final class IntrospectCommand extends Command<int> {
       );
       return;
     }
-    final String name = '${_stampOf(environment.now())}_$baselineFile';
+    final String name =
+        '${beakMigrationTimestampOf(environment.now())}_$baselineFile';
     const String path = '$migrationsRoot/$baselineFile.dart';
     if (dryRun) {
       environment.out.writeln('  would create $path  (AdoptExistingSchema)');
@@ -461,13 +465,6 @@ final class IntrospectCommand extends Command<int> {
             '`worm_migrations`): saves fail without\n'
             '             them, and it touches none of yours.',
     });
-  }
-
-  /// `20260928_101500`, sortable and readable.
-  static String _stampOf(DateTime at) {
-    String two(int value) => value.toString().padLeft(2, '0');
-    return '${at.year}${two(at.month)}${two(at.day)}_'
-        '${two(at.hour)}${two(at.minute)}${two(at.second)}';
   }
 
   /// The tables the `--only`/`--except` filters select.

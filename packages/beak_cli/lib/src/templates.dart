@@ -9,8 +9,9 @@
 /// the panel presents that model, and is the project's to edit.
 library;
 
+import 'dart_string.dart';
 import 'field_spec.dart';
-import 'project/beak_emitters.dart';
+import 'naming.dart';
 
 /// Returns the Dart source of the `@Resource` schema class for
 /// [resourceName].
@@ -51,7 +52,7 @@ String generateSchemaClass(String resourceName, List<BeakFieldSpec> fields) {
     // and a title, which is right far more often than not.
     final bool isDisplay = !wroteDisplay && field.kind == BeakFieldKind.string;
     wroteDisplay = wroteDisplay || isDisplay;
-    out.writeln('  /// ${_labelOf(field)}.');
+    out.writeln('  /// ${sentenceCaseOf(field.name)}.');
     if (isDisplay) {
       out.writeln('  @Display()');
     }
@@ -94,12 +95,6 @@ String _authoringTypeOf(BeakFieldKind kind) => switch (kind) {
   BeakFieldKind.dateTime => 'DateTime',
 };
 
-/// `released_at` -> `Released at`.
-String _labelOf(BeakFieldSpec field) {
-  final String spaced = field.name.replaceAll('_', ' ');
-  return '${spaced[0].toUpperCase()}${spaced.substring(1)}';
-}
-
 /// Returns the Dart source of a `BeakResource` subclass named [className],
 /// configuring the model [modelClass] that [modelImport] declares.
 ///
@@ -138,9 +133,9 @@ String generateResourceClass({
   final arguments = <String>[
     'model: const $modelClass()',
     'icon: const BeakIconToken(OiIcons.${icon ?? 'table'})',
-    if (title != null) "title: '${BeakEmitters.escape(title)}'",
+    if (title != null) 'title: ${dartString(title)}',
     if (navigationGroup != null)
-      "navigationGroup: '${BeakEmitters.escape(navigationGroup)}'",
+      'navigationGroup: ${dartString(navigationGroup)}',
   ];
   final String howItIsShown = authored
       ? '''

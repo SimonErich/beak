@@ -30,4 +30,24 @@ server:
       contains(r"defaultValue: 'https://admin.example.com/it\'s/\$api'"),
     );
   });
+
+  test('a beak.yaml name spanning two lines stays one string literal and '
+      'one doc comment line', () {
+    final root = projectWith({
+      'lib/models/note.dart': noteModel,
+      'beak.yaml': 'name: "Owner\'s\\n\$ report"\n',
+    });
+
+    final result = runPrepare(environmentFor(root));
+
+    expect(result.isSuccess, isTrue, reason: '${result.discovery.issues}');
+    expect(
+      read(root, 'lib/beak/panel.g.dart'),
+      contains(r"title: 'Owner\'s\n\$ report'"),
+    );
+    expect(
+      read(root, 'lib/beak/app.g.dart'),
+      contains("/// The Owner's \$ report panel's configuration."),
+    );
+  });
 }

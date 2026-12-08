@@ -230,9 +230,33 @@ void main() {
       ]);
     });
 
+    test('--steps counts migrations up and batches down, each as worm '
+        'spells it', () async {
+      await run(['migrate', '--steps', '2']);
+      await run(['migrate', 'up', '--steps=4']);
+      await run(['migrate', 'down', '--steps', '1']);
+      expect(spawned.map((command) => command.skip(3).join(' ')), [
+        'migrate --step=2',
+        'migrate --step=4',
+        'migrate:rollback --steps=1',
+      ]);
+    });
+
+    test('--step and --steps together are a usage error', () async {
+      await expectLater(
+        run(['migrate', '--step', '1', '--steps', '2']),
+        throwsA(
+          isA<UsageException>().having(
+            (error) => error.message,
+            'message',
+            contains('--step is another spelling of --steps'),
+          ),
+        ),
+      );
+      expect(spawned, isEmpty);
+    });
+
     const misplaced = <(List<String>, String, String)>[
-      (['migrate', 'up', '--steps', '2'], '--steps', 'down'),
-      (['migrate', '--steps', '2'], '--steps', 'down'),
       (['migrate', 'down', '--pretend'], '--pretend', 'up'),
       (['migrate', 'down', '--step', '1'], '--step', 'up'),
       (['migrate', 'status', '--seed'], '--seed', 'fresh'),
@@ -275,7 +299,7 @@ void main() {
           isA<UsageException>().having(
             (error) => error.message,
             'message',
-            contains('`beak migrate up`, which takes --pretend, --step'),
+            contains('`beak migrate up`, which takes --pretend, --steps'),
           ),
         ),
       );

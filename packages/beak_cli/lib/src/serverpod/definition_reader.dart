@@ -155,7 +155,7 @@ DefinitionClass? _readClass(
     reason: stringOf(args['reason']),
     restoreKey: args['restoreKey'] == null
         ? null
-        : stringsOf(args['restoreKey'], '$name.restoreKey', path, issues),
+        : symbolsOf(args['restoreKey'], '$name.restoreKey', path, issues),
     labelKey: stringOf(resource['labelKey']),
     hasBehavior: declaresStaticGetter(declaration, 'behavior'),
     hasValidationRules: declaresStaticGetter(declaration, 'validationRules'),

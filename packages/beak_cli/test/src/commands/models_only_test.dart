@@ -184,6 +184,9 @@ void main() {
       expect(out.toString().split('\n'), [
         '  2 models · models-only package',
         '  generated  3 of 3 files',
+        '             lib/models/author.beak.dart',
+        '             lib/models/book.beak.dart',
+        '             lib/beak/registry.g.dart',
         '',
       ]);
     });
@@ -514,10 +517,16 @@ void main() {
         ).writeAsStringSync('name: plain\n');
 
         expect(await beak(['agents']), 1);
-        expect(out.toString().trim(), BeakProjectKind.notABeakProject);
+        expect(
+          out.toString().trim(),
+          'error: ${BeakProjectKind.notABeakProject}',
+        );
         out.clear();
         expect(await beak(['docs']), 1);
-        expect(out.toString().trim(), BeakProjectKind.notABeakProject);
+        expect(
+          out.toString().trim(),
+          'error: ${BeakProjectKind.notABeakProject}',
+        );
       },
     );
   });

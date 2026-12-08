@@ -70,8 +70,7 @@ final RegExp _lastWord = RegExp('[A-Z]?[a-z]+\$');
 /// `category` -> `categories`, `box` -> `boxes`, `person` -> `people`.
 ///
 /// The one pluraliser: a table name and the migration class naming it must
-/// agree, and appending a bare `s` gave `CreateCategorysTable` beside a
-/// `categories` table. Only the last word of a compound name is inflected,
+/// agree, so `categories` is created by `CreateCategoriesTable`. Only the last word of a compound name is inflected,
 /// and its capitalisation is kept.
 ///
 /// The rules are the regular ones plus a short table of irregular and

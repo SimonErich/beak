@@ -1,10 +1,16 @@
-part of 'serverpod_ir.dart';
+import '../naming.dart';
+import '../schema/beak_schema_ir.dart';
+import 'definition_set.dart';
+import 'generate_issue.dart';
 
-List<BeakGeneratedInput> _inputs(
-  SpyProject project,
+/// The command inputs [definitions] declares, as the IR carries them.
+///
+/// A `belongsTo` field becomes a foreign key column and a relation to the
+/// admitted model in [schemas]; one naming a model that is not admitted is
+/// reported.
+List<BeakGeneratedInput> generatedInputs(
   DefinitionSet definitions,
   Map<String, BeakSchemaIr> schemas,
-  Set<String> usedEnums,
   BeakIssueSink issues,
 ) {
   final inputs = <BeakGeneratedInput>[];
@@ -84,7 +90,7 @@ List<BeakGeneratedInput> _inputs(
     }
     final schema = BeakSchemaIr(
       className: input.name,
-      table: input.table ?? 'input_${_snake(input.name)}',
+      table: input.table ?? 'input_${snakeCaseOf(input.name)}',
       libraryPath: input.library,
       columns: columns,
       relations: relations,

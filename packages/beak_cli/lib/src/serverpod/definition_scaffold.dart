@@ -1,3 +1,4 @@
+import '../dart_string.dart';
 import '../introspect/beak_schema_introspection.dart' show isSecretColumnName;
 import 'database_definition.dart';
 import 'definition_paths.dart';
@@ -65,7 +66,7 @@ String scaffoldDefinition(
   buffer
     ..writeln('@Resource()')
     ..writeln('@ServerpodAdminModel(')
-    ..writeln("  area: '${_escape(area)}',")
+    ..writeln('  area: ${dartString(area)},')
     ..writeln("  reason: 'Read-only until its admin writes are opened.',")
     ..writeln(')')
     ..writeln('final class ${spy.name} extends BeakSchema {');
@@ -154,9 +155,6 @@ String _relationKind(
   if (table?.columns.containsKey(key) ?? false) return 'BelongsTo';
   return 'HasOne';
 }
-
-String _escape(String value) =>
-    value.replaceAll(r'\', r'\\').replaceAll("'", r"\'");
 
 List<String> _docLines(String doc) => [
   for (final line in doc.trim().split('\n')) '/// ${line.trim()}',

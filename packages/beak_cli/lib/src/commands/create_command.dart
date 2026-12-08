@@ -7,16 +7,15 @@ import '../agents/beak_claude_md.dart';
 import '../agents/beak_managed_block.dart';
 import '../agents/beak_skill_installer.dart';
 import '../agents/beak_workspace.dart';
-import '../cli_runner.dart';
-import '../project/beak_checkout.dart';
+import '../cli_environment.dart';
+import '../naming.dart';
 import '../project/beak_discovery.dart';
 import '../project/beak_emitters.dart';
 import '../project/beak_project_config.dart';
+import '../project/beak_scaffold.dart';
 import '../schema/beak_reserved_names.dart';
-import '../templates.dart';
 import '../version.dart';
 import 'agents_command.dart';
-import 'eject_command.dart';
 import 'prepare_command.dart';
 
 /// Scaffolds a new Beak project.
@@ -47,21 +46,8 @@ import 'prepare_command.dart';
 final class CreateCommand extends Command<int> {
   /// Creates the command against [environment].
   CreateCommand(this.environment) {
+    BeakDependency.addOptions(argParser);
     argParser
-      ..addOption(
-        'beak-path',
-        help:
-            'Depend on a local Beak checkout, the repo root that holds '
-            'packages/beak, instead of git. Use it when developing Beak '
-            'itself.',
-        valueHelp: 'path/to/beak',
-      )
-      ..addOption(
-        'beak-ref',
-        help: 'The git ref of Beak to depend on.',
-        valueHelp: 'ref',
-        defaultsTo: beakReleaseRef,
-      )
       ..addFlag(
         'authored',
         help:
@@ -72,8 +58,9 @@ final class CreateCommand extends Command<int> {
       ..addFlag(
         'example',
         help:
-            'Write a first schema class, a Note. Pass --no-example to start '
-            'from `beak make:resource`.',
+            'Write a first schema class, a Note. On by default here, off in '
+            '`beak init`; pass --no-example to start from '
+            '`beak make:resource`.',
         defaultsTo: true,
       )
       ..addFlag(
@@ -106,80 +93,62 @@ final class CreateCommand extends Command<int> {
   String get invocation =>
       'beak create <name> [--authored] [--[no-]example] [--[no-]pub] '
       '[--skills claude,agents,cursor|none] '
-      '[--beak-ref <ref> | --beak-path <path>]';
+      '[--beak-ref <ref> | --beak-path <dir>]';
 
   @override
   Future<int> run() async {
     final List<String> rest = argResults?.rest ?? const [];
     if (rest.length != 1) {
-      throw UsageException('Expected exactly one project name.', invocation);
+      throw UsageException('Expected exactly one project name.', usage);
     }
     final String name = rest.single;
     if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(name)) {
       throw UsageException(
         '"$name" is not a valid Dart package name; use lower_snake_case.',
-        invocation,
+        usage,
       );
     }
     if (_unavailableNames.contains(name)) {
       throw UsageException(
         '"$name" cannot be the name of a project: it is a Dart keyword or the '
         'name of a package the project depends on.',
-        invocation,
+        usage,
       );
     }
-    final Object? beakPath = argResults?['beak-path'];
-    // A local checkout replaces the git dependency, so a ref would silently
-    // mean nothing.
-    if (beakPath is String && (argResults?.wasParsed('beak-ref') ?? false)) {
-      throw UsageException(
-        '--beak-ref pins the git dependency and --beak-path replaces it; '
-        'pass one of them.',
-        invocation,
-      );
-    }
-    final String? checkoutRoot = beakPath is String
-        ? resolveBeakCheckout(
-            environment.rootDirectory,
-            beakPath,
-            usage: invocation,
-          )
-        : null;
-    final String beakRef = switch (argResults?['beak-ref']) {
-      final String ref => ref,
-      _ => beakReleaseRef,
-    };
-    final String projectPath = '${environment.rootDirectory.path}/$name';
-    if (_isOccupied(projectPath)) {
-      environment.out.writeln(
-        '  $name already exists and is not empty. Beak writes a pubspec.yaml, '
-        'a beak.yaml, lib/main.dart, AGENTS.md and README.md, so pick another '
-        'name, or use `beak init` inside an existing Flutter app.',
-      );
-      return 1;
-    }
-    final bool authored = argResults?['authored'] == true;
-    final bool example = argResults?['example'] != false;
-    final bool pub = argResults?['pub'] != false;
-    final String? skillsOption = switch (argResults?['skills']) {
-      final String value => value,
-      _ => null,
-    };
+    // Resolved against where the path was typed: the pubspec lands one
+    // folder below it, so a relative path would name a checkout that is not
+    // there.
+    final BeakDependency dependency = BeakDependency.fromArguments(
+      argResults,
+      base: environment.rootDirectory,
+      usage: usage,
+    );
+    final bool authored = argResults?.flag('authored') ?? false;
+    final bool example = argResults?.flag('example') ?? true;
+    final bool pub = argResults?.flag('pub') ?? true;
+    final String? skillsOption = argResults?.option('skills');
     // Parsed before anything is written, so a typo costs nothing.
     final List<BeakSkillTarget>? skills = parseSkillTargets(
       skillsOption,
-      usage: invocation,
+      usage: usage,
     );
+    final String projectPath = '${environment.rootDirectory.path}/$name';
+    if (_isOccupied(projectPath)) {
+      return environment.fail(
+        '$name already exists and is not empty',
+        hint:
+            'beak create writes pubspec.yaml, beak.yaml, lib/main.dart, '
+            'AGENTS.md and README.md there; pick another name, or run '
+            '`beak init` inside an existing Flutter app',
+      );
+    }
 
     // lib/main.dart is among these, written before `flutter create` runs:
     // that fills in a counter app where there is no entrypoint, and
     // `prepare` keeps any entrypoint without the generated header.
     for (final file in scaffoldFiles(
       name,
-      // The pubspec lands one folder below where the path was typed, so a
-      // relative one would name a checkout that is not there.
-      beakPath: checkoutRoot,
-      beakRef: beakRef,
+      dependency: dependency,
       authored: authored,
       example: example,
     )) {
@@ -204,9 +173,9 @@ final class CreateCommand extends Command<int> {
       '.',
     ], workingDirectory: projectPath);
     if (webExit != 0) {
-      environment.out.writeln(
-        '  skipped   web/: `flutter create --platforms=web .` failed '
-        '(exit $webExit). Run it in the project to build for the web.',
+      environment.err.writeln(
+        'warning: skipped web/: `flutter create --platforms=web .` failed '
+        '(exit $webExit); run it in the project to build for the web',
       );
     }
 
@@ -246,6 +215,7 @@ final class CreateCommand extends Command<int> {
     // they point at and the skills are installed.
     final projectEnvironment = BeakCliEnvironment(
       out: environment.out,
+      err: environment.err,
       rootDirectory: Directory(projectPath),
       now: environment.now,
       probe: environment.probe,
@@ -257,11 +227,12 @@ final class CreateCommand extends Command<int> {
     refreshAgentFiles(projectEnvironment, installSkills: true, skills: skills);
 
     if (pubExit != 0) {
-      environment.out.writeln(
-        '  `flutter pub get` failed (exit $pubExit). Fix what it reports, '
-        'then run `flutter pub get` and `beak prepare` in $name.',
+      return environment.fail(
+        '`flutter pub get` failed (exit $pubExit)',
+        hint:
+            'fix what it reports, then run `flutter pub get` and '
+            '`beak prepare` in $name',
       );
-      return 1;
     }
     _printNext(
       name: name,
@@ -334,34 +305,35 @@ final class CreateCommand extends Command<int> {
   /// The files a new project starts with, relative to its root.
   ///
   /// Kept as a pure function so the scaffold can be asserted on without
-  /// touching a file system. [beakPath] points the generated pubspec at a
-  /// local Beak checkout; without it the project depends on Beak by git, at
-  /// [beakRef]. [authored] writes an entrypoint the project owns, and the
-  /// resource class it lists, in place of the generated entrypoint. [example]
-  /// is whether the Note schema class, and everything that mentions it, is
-  /// written at all.
+  /// touching a file system. [dependency] is where the pubspec resolves Beak
+  /// from: by default git, at this CLI's release tag. [authored] writes an
+  /// entrypoint the project owns, and the resource class it lists, in place
+  /// of the generated entrypoint. [example] is whether the Note schema class,
+  /// and everything that mentions it, is written at all.
   static List<BeakScaffoldFile> scaffoldFiles(
     String name, {
-    String? beakPath,
-    String beakRef = beakReleaseRef,
+    BeakDependency dependency = const BeakGitDependency(beakReleaseRef),
     bool authored = false,
     bool example = true,
   }) => [
     BeakScaffoldFile(
       path: '$name/pubspec.yaml',
-      contents: _pubspec(name, beakPath: beakPath, beakRef: beakRef),
+      contents: _pubspec(name, dependency: dependency),
     ),
     BeakScaffoldFile(
       path: '$name/beak.yaml',
       contents: _beakYaml(name, authored: authored, example: example),
     ),
     if (example)
-      BeakScaffoldFile(path: '$name/$_noteSchemaPath', contents: _exampleModel),
+      BeakScaffoldFile(
+        path: '$name/${BeakNoteExample.schemaPath}',
+        contents: BeakNoteExample.schemaSource,
+      ),
     if (authored) ...[
       if (example)
         BeakScaffoldFile(
-          path: '$name/$_noteResourcePath',
-          contents: BeakEmitters.format(_noteResource),
+          path: '$name/${BeakNoteExample.resourcePath}',
+          contents: BeakNoteExample.resourceSource,
         ),
       BeakScaffoldFile(
         path: '$name/lib/main.dart',
@@ -370,13 +342,11 @@ final class CreateCommand extends Command<int> {
     ] else
       BeakScaffoldFile(
         path: '$name/lib/main.dart',
-        contents: BeakEmitters.format(BeakEmitters.mainEntrypoint(name)),
+        contents: BeakEmitters.format(BeakEmitters.mainEntrypoint()),
       ),
     BeakScaffoldFile(
       path: '$name/.gitignore',
-      contents: authored
-          ? EjectCommand.withoutMainIgnore(_gitignore)
-          : _gitignore,
+      contents: _gitignore(authored: authored),
     ),
     BeakScaffoldFile(
       path: '$name/analysis_options.yaml',
@@ -417,52 +387,12 @@ final class CreateCommand extends Command<int> {
     ),
   ];
 
-  /// Where the example schema class lives: the feature-folder layout every
-  /// scaffold uses, `lib/resources/<plural>/models/<name>.dart`.
-  static const String _noteSchemaPath = 'lib/resources/notes/models/note.dart';
-
-  /// Where `--authored` writes the example's resource class, beside the
-  /// folder holding its schema.
-  static const String _noteResourcePath =
-      'lib/resources/notes/note_resource.dart';
-
-  /// The example's resource class, presented as the generated panel would
-  /// present the default.
-  static String get _noteResource => generateResourceClass(
-    className: 'NoteResource',
-    modelClass: 'NoteModel',
-    modelImport: 'models/note.dart',
-    table: 'notes',
-    icon: 'fileText',
-    navigationGroup: 'Content',
-    authored: true,
-  );
-
   /// The authored entrypoint, written by the same emitter `beak eject main`
   /// uses, over the one model and resource class the scaffold declares.
   static String _authoredMain(String name, {required bool example}) =>
       BeakEmitters.authoredMain(
-        config: BeakProjectConfig(name: BeakProjectConfig.titleCase(name)),
-        discovery: example
-            ? const BeakDiscovery(
-                models: [
-                  BeakDiscoveredSymbol(
-                    name: 'NoteModel',
-                    importPath: 'resources/notes/models/note.dart',
-                    isConstructible: true,
-                    table: 'notes',
-                  ),
-                ],
-                resources: [
-                  BeakDiscoveredResource(
-                    className: 'NoteResource',
-                    importPath: 'resources/notes/note_resource.dart',
-                    isConst: true,
-                    modelClass: 'NoteModel',
-                  ),
-                ],
-              )
-            : const BeakDiscovery(),
+        config: BeakProjectConfig(name: titleOfName(name)),
+        discovery: example ? BeakNoteExample.discovery : const BeakDiscovery(),
       );
 
   static String _readme(
@@ -471,7 +401,7 @@ final class CreateCommand extends Command<int> {
     required bool example,
   }) =>
       '''
-# ${BeakProjectConfig.titleCase(name)}
+# ${titleOfName(name)}
 
 A [Beak](https://github.com/SimonErich/beak) admin panel: declare a resource,
 get its API, its table, its form and its detail page.
@@ -641,11 +571,7 @@ void main() {
   /// never has to keep five version constraints in step by hand.
   static const List<String> beakPackages = ['beak'];
 
-  static String _pubspec(
-    String name, {
-    required String? beakPath,
-    required String beakRef,
-  }) {
+  static String _pubspec(String name, {required BeakDependency dependency}) {
     final buffer = StringBuffer('''
 name: $name
 description: A Beak admin panel.
@@ -659,18 +585,9 @@ environment:
 dependencies:
 ''');
     for (final package in beakPackages) {
-      buffer.writeln('  $package:');
-      if (beakPath != null) {
-        buffer.writeln(
-          '    path: ${_yamlScalar('$beakPath/packages/$package')}',
-        );
-      } else {
-        buffer
-          ..writeln('    git:')
-          ..writeln('      url: https://github.com/SimonErich/beak.git')
-          ..writeln('      ref: $beakRef')
-          ..writeln('      path: packages/$package');
-      }
+      buffer
+        ..writeln('  $package:')
+        ..write(dependency.pubspecEntry(package, indent: 4));
     }
     buffer.write('''
   flutter:
@@ -684,29 +601,12 @@ dev_dependencies:
     return buffer.toString();
   }
 
-  /// [value] as a YAML scalar: as it is when it reads back the same, and in
-  /// single quotes when it would not, as a path with ` #` or `: ` in it.
-  static String _yamlScalar(String value) =>
-      RegExp(r'''^[A-Za-z0-9_./\\-][A-Za-z0-9_./\\ -]*$''').hasMatch(value) &&
-          !value.endsWith(' ')
-      ? value
-      : "'${value.replaceAll("'", "''")}'";
-
   static String _beakYaml(
     String name, {
     required bool authored,
     required bool example,
   }) {
-    final buffer = StringBuffer('''
-# Beak project configuration. Every key is optional: delete this file and
-# Beak still boots, titling the panel after the package.
-name: ${BeakProjectConfig.titleCase(name)}
-
-api:
-  # The origin the panel calls. Use `auto` to call the origin the panel was
-  # served from, which is what a single-host deployment wants.
-  baseUrl: http://localhost:8080
-''');
+    final buffer = StringBuffer(beakYamlPreamble(name));
     // An authored panel takes its presentation from its resource classes,
     // so a `resources:` block would be a second place to look that does
     // nothing for them. Without the example there is no table to name.
@@ -725,64 +625,16 @@ resources:
     return buffer.toString();
   }
 
-  static const String _exampleModel = '''
-import 'package:beak/beak.dart';
-import 'package:beak/schema.dart';
-
-part 'note.beak.dart';
-
-/// A note.
-///
-/// Declared once. `beak prepare` generates the typed columns, the model, the
-/// relationships (both sides), and a typed record view into `note.beak.dart`,
-/// so there is no registry to edit.
-@Resource(timestamps: true)
-final class Note extends BeakSchema {
-  /// What the note is called.
-  ///
-  /// Non-nullable, so it is required: the form validator, the API and the
-  /// schema all derive that from the type rather than restating it.
-  @Display()
-  @Column(searchable: true, sortable: true, rules: [BeakMaxLength(255)])
-  late final String title;
-
-  /// The note itself.
-  @Column(visibleOn: {BeakContext.form, BeakContext.detail})
-  late final BeakText? body;
-
-  /// Whether the note is pinned to the top of the list.
-  @Column(filterable: true)
-  late final bool pinned;
-}
-''';
-
-  static const String _gitignore = '''
+  /// The `.gitignore` of a new project: Dart's own build output, then what
+  /// Beak writes. [authored] keeps `lib/main.dart` tracked, since the
+  /// project owns it.
+  static String _gitignore({required bool authored}) => '''
 # Dart / Flutter
 .dart_tool/
 build/
 .packages
 
-# Beak writes these entrypoints at the paths `flutter run`, IDE run buttons
-# and `dart compile exe` expect, and rewrites them on every `beak` command,
-# so they are not worth reviewing.
-# `beak eject main` hands lib/main.dart over to you, and un-ignores it.
-/lib/main.dart
-/bin/serve.dart
-/bin/migrate.dart
-
-# Secrets
-.env
-
-# Uploads land here until BEAK_STORAGE_DRIVER points somewhere else.
-/storage/
-
-# The default SQLite database, so the first `beak dev` needs no setup. A real
-# deployment sets DATABASE_URL and this file never appears.
-/*.db
-/*.db-journal
-/*.db-wal
-/*.db-shm
-''';
+${beakGitignoreLines(ignoresMain: !authored)}''';
 
   static const String _analysisOptions = '''
 include: package:lints/recommended.yaml
@@ -805,7 +657,7 @@ analyzer:
   /// nothing.
   static String _agentsMd(String name, {required bool authored}) =>
       BeakManagedBlock.newFile(
-        BeakProjectConfig.titleCase(name),
+        titleOfName(name),
         renderBlock(
           BeakBlockKind.standalone.fallbackTemplate,
           BeakBlockValues(

@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
 
-import '../cli_runner.dart';
-import '../field_spec.dart';
+import '../cli_environment.dart';
+import '../naming.dart';
 import '../project/beak_authored_main.dart';
 import '../project/beak_discovery.dart';
 import '../project/beak_emitters.dart';
@@ -118,14 +118,14 @@ final class EjectCommand extends Command<int> {
       throw UsageException(
         'Expected a target.\n\n'
         '${[for (final target in BeakEjectTarget.values) '  ${target.name.padRight(10)} ${target.describes}'].join('\n')}',
-        invocation,
+        usage,
       );
     }
     final BeakEjectTarget? target = BeakEjectTarget.byName(rest.first);
     if (target == null) {
       throw UsageException(
         '"${rest.first}" is not a Beak eject target.',
-        invocation,
+        usage,
       );
     }
 
@@ -133,7 +133,7 @@ final class EjectCommand extends Command<int> {
       if (rest.length != 2) {
         throw UsageException(
           'Which resource? Name the table, e.g. `beak eject resource orders`.',
-          invocation,
+          usage,
         );
       }
       return _ejectResource(rest.last);
@@ -143,7 +143,7 @@ final class EjectCommand extends Command<int> {
     if (rest.length == 2) {
       throw UsageException(
         '`beak eject ${target.name}` takes no arguments.',
-        invocation,
+        usage,
       );
     }
 
@@ -152,8 +152,7 @@ final class EjectCommand extends Command<int> {
     }
 
     if (beakNotAProjectAt(environment.rootDirectory) case final String reason) {
-      environment.out.writeln('  $reason');
-      return 1;
+      return environment.fail(reason);
     }
     final BeakOverrideKind kind = target.override!;
     return _write('lib/${kind.path}', ejectedSource(kind));
@@ -162,7 +161,7 @@ final class EjectCommand extends Command<int> {
   /// Writes [source] to [path] unless it exists, and says what to do next.
   int _write(String path, String source) {
     if (_refusesToReplace(path)) {
-      return 1;
+      return _alreadyExists(path);
     }
     environment.writeFile(path, source);
     environment.out
@@ -171,18 +170,16 @@ final class EjectCommand extends Command<int> {
     return 0;
   }
 
-  /// Whether [path] exists and `--force` did not say to replace it, having
-  /// said so.
-  bool _refusesToReplace(String path) {
-    final file = File('${environment.rootDirectory.path}/$path');
-    if (file.existsSync() && argResults?['force'] != true) {
-      environment.out.writeln(
-        '  $path already exists: edit it, or pass --force to replace it',
-      );
-      return true;
-    }
-    return false;
-  }
+  /// Whether [path] exists and `--force` did not say to replace it.
+  bool _refusesToReplace(String path) =>
+      environment.fileAt(path).existsSync() &&
+      !(argResults?.flag('force') ?? false);
+
+  /// The failure of writing over [path], which exists.
+  int _alreadyExists(String path) => environment.fail(
+    '$path already exists',
+    hint: 'edit it, or pass --force to replace it',
+  );
 
   /// Writes a `BeakResource` class for the model backing [table].
   ///
@@ -208,38 +205,33 @@ final class EjectCommand extends Command<int> {
     };
     final (String, String)? model = models[table];
     if (model == null) {
-      environment.out.writeln(
-        '  No model declares the table "$table"'
+      return environment.fail(
+        'no model declares the table "$table"'
         '${beakDidYouMean(table, models.keys.toSet())}',
       );
-      return 1;
     }
     final (String modelClass, String modelPath) = model;
     for (final resource in discovery.resources) {
       if (resource.configures(modelClass)) {
-        environment.out.writeln(
-          '  $modelClass already has a resource class: '
-          '${resource.className} in lib/${resource.importPath}. Edit that one.',
+        return environment.fail(
+          '$modelClass already has a resource class: '
+          '${resource.className} in lib/${resource.importPath}',
+          hint: 'edit that one',
         );
-        return 1;
       }
     }
 
-    final BeakProjectConfig config = BeakProjectConfig.load(
-      root,
-      packageName: BeakProjectConfig.packageNameOf(root),
-    );
+    final BeakProjectConfig config = BeakProjectConfig.load(root);
     final BeakResourceOverride? presentation = config.resources[table];
     // The generated panel shows every resource class it finds, so taking
     // over a hidden one would put it in the sidebar, which is not the
     // no-visible-change this command promises.
     if (presentation?.hidden ?? false) {
-      environment.out.writeln(
-        '  "$table" has `hidden: true` under resources.$table in beak.yaml, '
-        'so the panel does not show it, and a resource class is always '
-        'shown. Remove `hidden: true` first to present it.',
+      return environment.fail(
+        '"$table" has `hidden: true` under resources.$table in beak.yaml, '
+        'so the panel does not show it, and a resource class is always shown',
+        hint: 'remove `hidden: true` first to present it',
       );
-      return 1;
     }
 
     final String className = BeakDiscoveredResource.conventionalNameFor(
@@ -252,7 +244,7 @@ final class EjectCommand extends Command<int> {
     final String folder = '${BeakProjectScanner.resourcesDir}/$table';
     final String path = 'lib/$folder/${snakeCaseOf(stem)}_resource.dart';
     if (_refusesToReplace(path)) {
-      return 1;
+      return _alreadyExists(path);
     }
     final bool authored = isAuthoredEntrypoint(root);
     environment.writeFile(
@@ -288,22 +280,20 @@ final class EjectCommand extends Command<int> {
   /// project already owns is only rewritten when `--force` says so.
   int _ejectMain() {
     final Directory root = environment.rootDirectory;
-    final BeakProjectConfig configured = BeakProjectConfig.load(
-      root,
-      packageName: BeakProjectConfig.packageNameOf(root),
-    );
+    final BeakProjectConfig configured = BeakProjectConfig.load(root);
     // An app that boots the panel from a file of its own keeps `lib/main.dart`
     // for itself, and `--force` would replace the app with the panel.
     if (configured.panel.entrypoint case final String entrypoint) {
-      environment.out.writeln(
-        '  beak.yaml sets panel.entrypoint to $entrypoint, so the panel is '
+      return environment.fail(
+        'beak.yaml sets panel.entrypoint to $entrypoint, so the panel is '
         "already booted from a file that is yours, and lib/main.dart is the "
-        "app's own. `beak eject main` is for a project whose lib/main.dart "
-        'Beak generates.',
+        "app's own",
+        hint:
+            '`beak eject main` is for a project whose lib/main.dart Beak '
+            'generates',
       );
-      return 1;
     }
-    if (isAuthoredEntrypoint(root) && argResults?['force'] != true) {
+    if (isAuthoredEntrypoint(root) && !(argResults?.flag('force') ?? false)) {
       environment.out.writeln(
         '  lib/main.dart is already yours; pass --force to write it again '
         'from what the generated panel would show',
@@ -313,14 +303,11 @@ final class EjectCommand extends Command<int> {
     }
     final BeakPrepareResult prepared = runPrepare(environment);
     if (!prepared.isSuccess) {
-      environment.out.writeln('  lib/main.dart was left as it was');
+      environment.err.writeln('  lib/main.dart was left as it was');
       return prepared.exitCode;
     }
     final BeakDiscovery discovery = prepared.discovery;
-    final BeakProjectConfig config = BeakProjectConfig.load(
-      root,
-      packageName: BeakProjectConfig.packageNameOf(root),
-    );
+    final BeakProjectConfig config = BeakProjectConfig.load(root);
     environment.writeFile(
       'lib/main.dart',
       BeakEmitters.authoredMain(config: config, discovery: discovery),

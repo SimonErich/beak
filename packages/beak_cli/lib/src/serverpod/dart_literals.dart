@@ -1,13 +1,4 @@
-/// A Dart single-quoted string literal for [value].
-String dartString(String value) {
-  final String escaped = value
-      .replaceAll(r'\', r'\\')
-      .replaceAll("'", r"\'")
-      .replaceAll(r'$', r'\$')
-      .replaceAll('\n', r'\n')
-      .replaceAll('\r', r'\r');
-  return "'$escaped'";
-}
+import '../dart_string.dart';
 
 /// A Dart literal for a YAML scalar: a string, a number, a bool or null.
 ///
@@ -20,25 +11,6 @@ String? dartLiteral(Object? value) => switch (value) {
   final num number => '$number',
   _ => null,
 };
-
-/// `product_variant` -> `productVariant`.
-String camelCaseOf(String snake) {
-  final parts = snake.split('_').where((part) => part.isNotEmpty).toList();
-  if (parts.isEmpty) return snake;
-  return parts.first +
-      parts
-          .skip(1)
-          .map((part) => part[0].toUpperCase() + part.substring(1))
-          .join();
-}
-
-/// The first letter of [name] in lower case.
-String lowerFirst(String name) =>
-    name.isEmpty ? name : '${name[0].toLowerCase()}${name.substring(1)}';
-
-/// The first letter of [name] in upper case.
-String upperFirst(String name) =>
-    name.isEmpty ? name : '${name[0].toUpperCase()}${name.substring(1)}';
 
 /// Splits [input] at top-level commas, leaving brackets and quotes intact.
 List<String> splitTopLevel(String input) {

@@ -73,10 +73,9 @@ Future<List<IntrospectedTable>> beakReadLiveSchema(
   String schema = 'public',
 }) async {
   if (beakIsSqliteUrl(url) && beakSqliteFileOf(url) == null) {
-    // Without this, an in-memory URL fell through to the Postgres branch
-    // below and surfaced as a socket error on port 0. Callers gate on
-    // [beakCanReadSchema]; throwing here keeps a caller that forgot from
-    // producing that riddle.
+    // An in-memory URL has no file to read and is not a Postgres address
+    // either. Callers gate on [beakCanReadSchema]; one that forgot gets this
+    // error rather than a socket error on port 0 from the branch below.
     throw ArgumentError.value(
       '$url',
       'url',
@@ -110,9 +109,8 @@ Future<List<IntrospectedTable>> beakReadLiveSchema(
 /// of step with.
 bool beakSqliteFileExists(Uri url, Directory root) {
   // Through the same resolution the reader uses, so the two cannot disagree
-  // about which file they mean. They used to: this joined strings while the
-  // reader round-tripped through a Uri, and a project directory containing a
-  // percent-escape passed the existence check here and failed to open there.
+  // about which file they mean, even for a project directory whose path
+  // holds a percent-escape.
   final String? file = beakSqliteFileOf(beakResolvedDatabaseUrl(url, root));
   return file != null && File(file).existsSync();
 }

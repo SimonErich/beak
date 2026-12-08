@@ -1,28 +1,20 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import '../agents/beak_skill_installer.dart';
+import '../dart_string.dart';
+import '../naming.dart';
 import '../labels/label_settings.dart';
 import '../serverpod/generate_settings.dart';
+import '../serverpod/generate_settings_parse.dart';
 import 'beak_discovery.dart';
-import 'beak_emitters.dart' show BeakEmitters;
+import 'beak_pubspec.dart';
 import 'beak_theme_preset.dart';
+import 'beak_yaml.dart';
 
-/// Thrown when `beak.yaml` cannot be understood.
-///
-/// Unknown keys are errors rather than silent no-ops: a typo in a config file
-/// that quietly does nothing is worse than one that fails at generate time.
-final class BeakProjectConfigException implements Exception {
-  /// Creates a config failure described by [message].
-  const BeakProjectConfigException(this.message);
-
-  /// What is wrong, and how to fix it.
-  final String message;
-
-  @override
-  String toString() => 'beak.yaml: $message';
-}
+export 'beak_yaml.dart' show BeakProjectConfigException;
 
 /// Where the panel points its API calls.
 final class BeakApiSettings {
@@ -49,7 +41,7 @@ final class BeakApiSettings {
   String get expression => isAuto
       ? "kIsWeb ? Uri.base.origin : 'http://localhost:8080'"
       : "const String.fromEnvironment('BEAK_API_BASE_URL', "
-            "defaultValue: '${BeakEmitters.escape(baseUrl)}')";
+            'defaultValue: ${dartString(baseUrl)})';
 }
 
 /// Where the server listens, when the project wants something other than
@@ -200,7 +192,7 @@ final class BeakProjectConfig {
   /// Deleting the file is a supported state: the panel is titled after the
   /// package and everything else falls back.
   factory BeakProjectConfig.defaults({required String packageName}) =>
-      BeakProjectConfig(name: titleCase(packageName));
+      BeakProjectConfig(name: titleOfName(packageName));
 
   /// Parses [yamlSource].
   ///
@@ -211,13 +203,13 @@ final class BeakProjectConfig {
     String yamlSource, {
     required String packageName,
   }) {
-    final Object? document = _loadDocument(yamlSource);
+    final Object? document = loadBeakYaml(yamlSource);
     if (document == null) {
       return BeakProjectConfig.defaults(packageName: packageName);
     }
-    final YamlMap root = _requireMap(document, 'the document root');
+    final YamlMap root = requireYamlMap(document, 'the document root');
     // --8<-- [start:beakYamlKeys]
-    _rejectUnknownKeys(root, const {
+    rejectUnknownYamlKeys(root, const {
       'name',
       'api',
       'server',
@@ -230,33 +222,36 @@ final class BeakProjectConfig {
       'labels',
     }, '');
 
-    final YamlMap? api = _optionalMap(root['api'], 'api');
+    final YamlMap? api = optionalYamlMap(root['api'], 'api');
     if (api != null) {
-      _rejectUnknownKeys(api, const {'baseUrl'}, 'api.');
+      rejectUnknownYamlKeys(api, const {'baseUrl'}, 'api.');
     }
-    final YamlMap? server = _optionalMap(root['server'], 'server');
+    final YamlMap? server = optionalYamlMap(root['server'], 'server');
     if (server != null) {
-      _rejectUnknownKeys(server, const {'port', 'host'}, 'server.');
+      rejectUnknownYamlKeys(server, const {'port', 'host'}, 'server.');
     }
-    final YamlMap? panel = _optionalMap(root['panel'], 'panel');
+    final YamlMap? panel = optionalYamlMap(root['panel'], 'panel');
     if (panel != null) {
-      _rejectUnknownKeys(panel, const {'entrypoint'}, 'panel.');
+      rejectUnknownYamlKeys(panel, const {'entrypoint'}, 'panel.');
     }
-    final YamlMap? agents = _optionalMap(root['agents'], 'agents');
+    final YamlMap? agents = optionalYamlMap(root['agents'], 'agents');
     if (agents != null) {
-      _rejectUnknownKeys(agents, const {
+      rejectUnknownYamlKeys(agents, const {
         'instructions',
         'docs',
         'skills',
       }, 'agents.');
     }
-    final YamlMap? theme = _optionalMap(root['theme'], 'theme');
+    final YamlMap? theme = optionalYamlMap(root['theme'], 'theme');
     if (theme != null) {
-      _rejectUnknownKeys(theme, const {'preset', 'sidebar'}, 'theme.');
+      rejectUnknownYamlKeys(theme, const {'preset', 'sidebar'}, 'theme.');
     }
-    final YamlMap? sidebar = _optionalMap(theme?['sidebar'], 'theme.sidebar');
+    final YamlMap? sidebar = optionalYamlMap(
+      theme?['sidebar'],
+      'theme.sidebar',
+    );
     if (sidebar != null) {
-      _rejectUnknownKeys(sidebar, const {
+      rejectUnknownYamlKeys(sidebar, const {
         'collapsible',
         'startCollapsed',
       }, 'theme.sidebar.');
@@ -267,7 +262,7 @@ final class BeakProjectConfig {
     );
 
     final resources = <String, BeakResourceOverride>{};
-    final YamlMap? declared = _optionalMap(root['resources'], 'resources');
+    final YamlMap? declared = optionalYamlMap(root['resources'], 'resources');
     // `YamlMap.nodes` is typed `Map<dynamic, YamlNode>` by the yaml package.
     // Widening the key to `Object?` accepts the same map and keeps `dynamic`
     // out of this file; a YAML key can be any scalar, including null.
@@ -275,11 +270,11 @@ final class BeakProjectConfig {
         declared?.nodes ?? const <Object?, YamlNode>{};
     for (final entry in declaredNodes.entries) {
       final String table = '${entry.key}';
-      final YamlMap options = _requireMap(
+      final YamlMap options = requireYamlMap(
         entry.value.value,
         'resources.$table',
       );
-      _rejectUnknownKeys(options, const {
+      rejectUnknownYamlKeys(options, const {
         'icon',
         'label',
         'section',
@@ -287,27 +282,28 @@ final class BeakProjectConfig {
       }, 'resources.$table.');
       resources[table] = BeakResourceOverride(
         icon: _optionalIcon(options['icon'], 'resources.$table.icon'),
-        label: _optionalString(options['label'], 'resources.$table.label'),
-        section: _optionalString(
+        label: optionalYamlString(options['label'], 'resources.$table.label'),
+        section: optionalYamlString(
           options['section'],
           'resources.$table.section',
         ),
         hidden:
-            _optionalBool(options['hidden'], 'resources.$table.hidden') ??
+            optionalYamlBool(options['hidden'], 'resources.$table.hidden') ??
             false,
       );
     }
 
     return BeakProjectConfig(
-      name: _optionalString(root['name'], 'name') ?? titleCase(packageName),
+      name:
+          optionalYamlString(root['name'], 'name') ?? titleOfName(packageName),
       api: BeakApiSettings(
         baseUrl:
-            _optionalString(api?['baseUrl'], 'api.baseUrl') ??
+            optionalYamlString(api?['baseUrl'], 'api.baseUrl') ??
             BeakApiSettings.defaultBaseUrl,
       ),
       server: BeakServerSettings(
         port: _optionalPort(server?['port'], 'server.port'),
-        host: _optionalString(server?['host'], 'server.host'),
+        host: optionalYamlString(server?['host'], 'server.host'),
       ),
       panel: BeakPanelSettings(
         entrypoint: _optionalEntrypoint(
@@ -317,16 +313,19 @@ final class BeakProjectConfig {
       ),
       agents: BeakAgentSettings(
         instructions: _instructionsOf(agents?['instructions']),
-        docs: _optionalBool(agents?['docs'], 'agents.docs') ?? true,
+        docs: optionalYamlBool(agents?['docs'], 'agents.docs') ?? true,
         skills: _skillTargetsOf(agents?['skills']),
         skillDirectories: _skillDirectoriesOf(agents?['skills']),
       ),
       resources: resources,
       sidebarCollapsible:
-          _optionalBool(sidebar?['collapsible'], 'theme.sidebar.collapsible') ??
+          optionalYamlBool(
+            sidebar?['collapsible'],
+            'theme.sidebar.collapsible',
+          ) ??
           true,
       sidebarStartCollapsed:
-          _optionalBool(
+          optionalYamlBool(
             sidebar?['startCollapsed'],
             'theme.sidebar.startCollapsed',
           ) ??
@@ -343,11 +342,14 @@ final class BeakProjectConfig {
 
   /// Reads `beak.yaml` from [projectRoot], or returns the defaults when the
   /// file does not exist.
-  factory BeakProjectConfig.load(
-    Directory projectRoot, {
-    required String packageName,
-  }) {
-    final file = File('${projectRoot.path}/beak.yaml');
+  ///
+  /// The title defaults to the package's pubspec `name:`, or to the folder's
+  /// name when the pubspec declares none.
+  factory BeakProjectConfig.load(Directory projectRoot) {
+    final String packageName =
+        BeakPubspec.nameIn(projectRoot) ??
+        p.basename(p.absolute(projectRoot.path));
+    final file = File(p.join(projectRoot.path, 'beak.yaml'));
     return file.existsSync()
         ? BeakProjectConfig.parse(
             file.readAsStringSync(),
@@ -395,38 +397,6 @@ final class BeakProjectConfig {
   /// `null` when the models keep their generated labels.
   final BeakLabelSettings? labels;
 
-  /// [yamlSource] as a YAML document.
-  ///
-  /// The scanner's exception carries a position but no idea which file it was
-  /// reading, and `beak prepare`, `eject` and `doctor` all end up here, so it
-  /// is translated once: 1-based, as an editor counts.
-  static Object? _loadDocument(String yamlSource) {
-    try {
-      return loadYaml(yamlSource);
-    } on YamlException catch (error) {
-      throw BeakProjectConfigException(switch (error.span) {
-        null => error.message,
-        final span =>
-          'line ${span.start.line + 1}, column ${span.start.column + 1}: '
-              '${error.message}',
-      });
-    }
-  }
-
-  static YamlMap _requireMap(Object? value, String context) {
-    if (value is YamlMap) {
-      return value;
-    }
-    throw BeakProjectConfigException('$context must be a mapping.');
-  }
-
-  static YamlMap? _optionalMap(Object? value, String context) {
-    if (value == null) {
-      return null;
-    }
-    return _requireMap(value is YamlNode ? value.value : value, context);
-  }
-
   /// A port number, rejected by name when it is not one.
   static int? _optionalPort(Object? value, String path) {
     if (value == null) {
@@ -440,24 +410,13 @@ final class BeakProjectConfig {
     );
   }
 
-  static String? _optionalString(Object? value, String key) {
-    final Object? raw = value is YamlNode ? value.value : value;
-    if (raw == null) {
-      return null;
-    }
-    if (raw is String) {
-      return raw;
-    }
-    throw BeakProjectConfigException('$key must be a string (got $raw).');
-  }
-
   /// A Dart file path relative to the project root.
   ///
   /// Checked here because the path is used in three places that would each
   /// fail differently on a bad one: `flutter run -t`, the doctor's import
   /// walk, and the entrypoint `beak init` writes.
   static String? _optionalEntrypoint(Object? value, String key) {
-    final String? path = _optionalString(value, key);
+    final String? path = optionalYamlString(value, key);
     if (path == null) {
       return null;
     }
@@ -483,7 +442,7 @@ final class BeakProjectConfig {
   /// `icon: file-text` from a syntax error inside a generated file the header
   /// tells you not to edit into a named error about the line you wrote.
   static String? _optionalIcon(Object? value, String key) {
-    final String? name = _optionalString(value, key);
+    final String? name = optionalYamlString(value, key);
     if (name == null) {
       return null;
     }
@@ -495,7 +454,7 @@ final class BeakProjectConfig {
     return name;
   }
 
-  /// The `agents.instructions` choice; `all` when it is not written.
+  /// The `labels:` section, or `null` when it is not written.
   static BeakLabelSettings? _labelsOf(Object? value) {
     try {
       return BeakLabelSettings.parse(value);
@@ -521,6 +480,7 @@ final class BeakProjectConfig {
     );
   }
 
+  /// The `agents.instructions` choice; `all` when it is not written.
   static BeakAgentInstructions _instructionsOf(Object? value) {
     final Object? raw = value is YamlNode ? value.value : value;
     if (raw == null) {
@@ -574,63 +534,6 @@ final class BeakProjectConfig {
     }
     return targets;
   }
-
-  static bool? _optionalBool(Object? value, String key) {
-    final Object? raw = value is YamlNode ? value.value : value;
-    if (raw == null) {
-      return null;
-    }
-    if (raw is bool) {
-      return raw;
-    }
-    throw BeakProjectConfigException('$key must be true or false (got $raw).');
-  }
-
-  static void _rejectUnknownKeys(
-    YamlMap map,
-    Set<String> allowed,
-    String prefix,
-  ) {
-    for (final key in map.keys) {
-      final String name = key.toString();
-      if (!allowed.contains(name)) {
-        throw BeakProjectConfigException(
-          'unknown key "$prefix$name". Expected one of: '
-          '${(allowed.toList()..sort()).join(', ')}.',
-        );
-      }
-    }
-  }
-
-  /// The `name:` a project's pubspec declares, or `beak_app` when it has
-  /// none.
-  ///
-  /// Read with a line scan rather than a YAML parse: a pubspec may not be
-  /// valid YAML mid-edit, and a missing name should not stop generation.
-  static String packageNameOf(Directory projectRoot) {
-    final file = File('${projectRoot.path}/pubspec.yaml');
-    return file.existsSync()
-        ? packageNameIn(file.readAsStringSync())
-        : 'beak_app';
-  }
-
-  /// The `name:` declared in [pubspecSource].
-  static String packageNameIn(String pubspecSource) {
-    for (final line in pubspecSource.split('\n')) {
-      final match = RegExp(r'^name:\s*(\S+)\s*$').firstMatch(line);
-      if (match != null) {
-        return match.group(1)!;
-      }
-    }
-    return 'beak_app';
-  }
-
-  /// `acme_admin` -> `Acme Admin`.
-  static String titleCase(String snake) => snake
-      .split(RegExp('[_-]'))
-      .where((word) => word.isNotEmpty)
-      .map((word) => word[0].toUpperCase() + word.substring(1))
-      .join(' ');
 }
 
 /// Problems in [config] that only the scan can see.

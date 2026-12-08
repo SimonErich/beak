@@ -1,17 +1,52 @@
-part of 'serverpod_ir.dart';
+import '../introspect/beak_schema_introspection.dart' show isSecretColumnName;
+import '../schema/beak_schema_ir.dart';
+import 'database_definition.dart';
+import 'definition_checks.dart' show foreignKeyOf;
+import 'definition_set.dart';
+import 'generate_issue.dart';
+import 'generate_settings.dart';
+import 'serverpod_ir_columns.dart';
+import 'serverpod_ir_kinds.dart';
+import 'spy_model.dart';
 
-final class _Draft {
-  _Draft(this.schema, this.spy, this.db, this.resource, this.fields);
+/// A model on its way into the IR: its schema, before relations are added,
+/// and the Serverpod facts the later steps read.
+final class ServerpodModelDraft {
+  /// Creates a draft of [schema] for the Serverpod class [spy].
+  ServerpodModelDraft(
+    this.schema,
+    this.spy,
+    this.db,
+    this.resource,
+    this.fields,
+  );
+
+  /// The schema so far; relations and shadow keys are added to it in place.
   final BeakSchemaIr schema;
+
+  /// The Serverpod class.
   final SpyClass spy;
+
+  /// Its table in the newest migration.
   final DbTable db;
+
+  /// The definition class that admits it.
   final DefinitionResource resource;
+
+  /// Its fields, inherited ones included, by name.
   final Map<String, SpyField> fields;
+
+  /// The relation fields whose relations are still to be added.
   final List<String> relationFields = [];
+
+  /// The fields the definition class hides.
   final List<String> hidden = [];
 }
 
-_Draft _draftFor(
+/// Drafts the Serverpod class [spy], stored as [db], the way [resource]
+/// admits it: its exposed columns, display column, timestamps and soft
+/// delete.
+ServerpodModelDraft draftModel(
   SpyProject project,
   DbTable db,
   SpyClass spy,
@@ -23,7 +58,6 @@ _Draft _draftFor(
   final columns = <BeakColumnIr>[];
   final relationFields = <String>[];
   final hidden = <String>[];
-  final consumed = <String>{};
   final seen = <String>{};
   for (final field in fields.values) {
     final physical = field.columnName;
@@ -37,10 +71,10 @@ _Draft _draftFor(
     final isRelation = field.relation != null;
     final scalarRelation = resource.scalarRelations.contains(field.name);
     if (isRelation && scalarRelation) {
-      final fk = _fkOf(field);
+      final fk = foreignKeyOf(field);
       if (db.columns.containsKey(fk) && seen.add(fk)) {
         columns.add(
-          _fkColumn(
+          foreignKeyColumn(
             db.columns[fk]!,
             fk,
             resource,
@@ -54,10 +88,10 @@ _Draft _draftFor(
     }
     if (isRelation) {
       relationFields.add(field.name);
-      final fk = field.relation!.field ?? _fkOf(field);
+      final fk = field.relation!.field ?? foreignKeyOf(field);
       if (db.columns.containsKey(fk) && seen.add(fk)) {
         columns.add(
-          _fkColumn(
+          foreignKeyColumn(
             db.columns[fk]!,
             fk,
             resource,
@@ -67,7 +101,6 @@ _Draft _draftFor(
             formSlot: true,
           ),
         );
-        consumed.add(fk);
       }
       continue;
     }
@@ -75,29 +108,35 @@ _Draft _draftFor(
       // A collection of another model is a relationship; only value lists
       // become a JSON column.
       if (project.classes.containsKey(field.elementType)) continue;
-      columns.add(_column(project, field, db, resource, settings, issues));
+      columns.add(
+        serverpodColumn(project, field, db, resource, settings, issues),
+      );
       seen.add(field.name);
       continue;
     }
-    columns.add(_column(project, field, db, resource, settings, issues));
+    columns.add(
+      serverpodColumn(project, field, db, resource, settings, issues),
+    );
     seen.add(field.name);
   }
   for (final field in relationFields) {
     final rel = fields[field]!.relation!;
-    final fk = rel.field ?? _fkOf(fields[field]!);
+    final fk = rel.field ?? foreignKeyOf(fields[field]!);
     if (db.columns.containsKey(fk) && seen.add(fk)) {
       columns.add(
-        _fkColumn(db.columns[fk]!, fk, resource, settings, hidden: true),
+        foreignKeyColumn(db.columns[fk]!, fk, resource, settings, hidden: true),
       );
-      consumed.add(fk);
     }
   }
   if (!seen.contains('id')) {
     if (db.columns['id'] case final DbColumn id) {
-      columns.insert(0, _fkColumn(id, 'id', resource, settings, hidden: false));
+      columns.insert(
+        0,
+        foreignKeyColumn(id, 'id', resource, settings, hidden: false),
+      );
     }
   }
-  final display = resource.display ?? _displayOf(columns);
+  final display = resource.display ?? displayFieldOf(columns);
   final softDeletes =
       columns.any((column) => column.fieldName == 'deletedAt') &&
       columns.any((column) => column.fieldName == 'isDeleted');
@@ -112,7 +151,7 @@ _Draft _draftFor(
     docComment: resource.docComment,
     columns: columns,
     relations: [],
-    displayColumnKey: _columnKeyOf(columns, display),
+    displayColumnKey: columnKeyFor(columns, display),
     displayTranslationRelation: resource.displayTranslation?.relationKey,
     displayTranslationColumn: resource.displayTranslation?.columnKey,
     displayTranslationLocale: resource.displayTranslation?.localeKey,
@@ -123,12 +162,12 @@ _Draft _draftFor(
     hasValidationRules: resource.hasValidationRules,
     hasPermissions: resource.hasPermissions,
     hasCapabilities: true,
-    createdAtColumnKey: _columnKeyOf(columns, 'createdAt'),
-    updatedAtColumnKey: _columnKeyOf(columns, 'updatedAt'),
-    deletedAtColumnKey: _columnKeyOf(columns, 'deletedAt'),
-    isDeletedColumnKey: softDeletes ? _columnKeyOf(columns, 'isDeleted') : null,
+    createdAtColumnKey: columnKeyFor(columns, 'createdAt'),
+    updatedAtColumnKey: columnKeyFor(columns, 'updatedAt'),
+    deletedAtColumnKey: columnKeyFor(columns, 'deletedAt'),
+    isDeletedColumnKey: softDeletes ? columnKeyFor(columns, 'isDeleted') : null,
   );
-  return _Draft(schema, spy, db, resource, fields)
+  return ServerpodModelDraft(schema, spy, db, resource, fields)
     ..relationFields.addAll(relationFields)
     ..hidden.addAll(hidden);
 }

@@ -1,7 +1,17 @@
-part of 'serverpod_ir.dart';
+import '../schema/beak_schema_ir.dart';
+import 'definition_set.dart';
+import 'generate_issue.dart';
+import 'generate_settings.dart';
+import 'serverpod_ir_draft.dart';
 
-BeakAdmissionIr _admissionFor(
-  _Draft draft,
+/// What [resource] lets the admin write of [draft]: the writable and hidden
+/// columns, the restore key, the write binding (named after [prefix]) and,
+/// for a translation table, its owner and locale columns.
+///
+/// Reports a writable field without a column, one the server owns, and one
+/// that is also hidden.
+BeakAdmissionIr admissionFor(
+  ServerpodModelDraft draft,
   DefinitionResource resource,
   String prefix,
   BeakIssueSink issues,
@@ -75,7 +85,7 @@ BeakAdmissionIr _admissionFor(
 }
 
 ({String owner, String locale})? _translationOf(
-  _Draft draft,
+  ServerpodModelDraft draft,
   DefinitionResource resource,
 ) {
   if (resource.write == null) return null;
@@ -103,21 +113,25 @@ BeakAdmissionIr _admissionFor(
   return null;
 }
 
-BeakPermissionsIr _permissionsFor(
+/// The roles that read and write [resource]: its own access rules, else its
+/// area's roles in [settings]. A model without a write binding is never
+/// written.
+BeakPermissionsIr permissionsFor(
   DefinitionResource resource,
   BeakGenerateSettings settings,
 ) {
   final area = resource.area == null ? null : settings.areas[resource.area];
-  final read = resource.access.operations['read'] ?? area?.read ?? const [];
-  final write = resource.access.operations['write'] ?? area?.write ?? const [];
-  List<String>? override(String operation) =>
-      resource.access.operations[operation];
+  final operations = resource.access.operations;
+  final read =
+      operations[DefinitionAccessOperation.read] ?? area?.read ?? const [];
+  final write =
+      operations[DefinitionAccessOperation.write] ?? area?.write ?? const [];
   return BeakPermissionsIr(
     read: read,
     write: _writable(resource) ? write : const [],
-    create: override('create'),
-    update: override('update'),
-    delete: override('delete'),
+    create: operations[DefinitionAccessOperation.create],
+    update: operations[DefinitionAccessOperation.update],
+    delete: operations[DefinitionAccessOperation.delete],
   );
 }
 

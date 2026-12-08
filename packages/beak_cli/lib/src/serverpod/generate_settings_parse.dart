@@ -1,6 +1,9 @@
-part of 'generate_settings.dart';
+import 'package:yaml/yaml.dart';
 
-/// Reads `serverpod:` from [root], or `null` when it is not written.
+import '../project/beak_yaml.dart';
+import 'generate_settings.dart';
+
+/// Reads `serverpod:` from [raw], or `null` when it is not written.
 BeakServerpodSettings? parseServerpodSettings(Object? raw) {
   if (raw == null) return null;
   final YamlMap map = requireYamlMap(raw, 'serverpod');
@@ -165,5 +168,16 @@ BeakMoneyConvention? _moneyOf(Object? raw) {
     fields: fields,
     currency: currency,
     scale: scale is int ? scale : 2,
+  );
+}
+
+/// A role name or a non-empty list of them.
+List<String> requiredRoles(Object? value, String key) {
+  if (value is String && value.trim().isNotEmpty) return [value];
+  if (value is YamlList && value.isNotEmpty) {
+    return optionalYamlStringList(value, key) ?? const [];
+  }
+  throw BeakProjectConfigException(
+    '$key must name a role, or list the roles that are all required.',
   );
 }

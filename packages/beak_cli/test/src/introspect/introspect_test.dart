@@ -914,6 +914,21 @@ void main() {
         });
       });
 
+      test('an absolute --out inside the project is read as that folder', () {
+        return run([
+          'postgres://u:p@localhost:5432/shop',
+          '--out',
+          '${root.absolute.path}/lib/schema/../schema',
+        ]).then((code) {
+          expect(code, 0);
+          expect(exists('lib/schema/product.dart'), isTrue);
+          expect(
+            read(baselinePath),
+            contains("import '../schema/product.dart';"),
+          );
+        });
+      });
+
       test('--out outside lib/ cannot be imported by a migration', () async {
         expect(
           run(['postgres://u:p@localhost:5432/shop', '--out', 'tool/schema']),

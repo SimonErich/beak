@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:yaml/yaml.dart';
 
 import '../project/beak_project_config.dart';
+import '../project/beak_pubspec.dart';
 import 'beak_block_renderer.dart';
 import 'beak_workspace.dart';
 
@@ -127,24 +127,8 @@ enum BeakProjectKind {
 
   /// The names in the `dependencies` and `dev_dependencies` of the pubspec in
   /// [root]; empty when there is none, or it does not parse.
-  static Set<String> dependenciesOf(Directory root) {
-    final file = File(p.join(root.path, 'pubspec.yaml'));
-    if (!file.existsSync()) {
-      return const {};
-    }
-    try {
-      if (loadYaml(file.readAsStringSync()) case final YamlMap pubspec) {
-        return {
-          for (final section in const ['dependencies', 'dev_dependencies'])
-            if (pubspec[section] case final YamlMap packages)
-              for (final name in packages.keys) '$name',
-        };
-      }
-    } on YamlException {
-      return const {};
-    }
-    return const {};
-  }
+  static Set<String> dependenciesOf(Directory root) =>
+      BeakPubspec.readIn(root)?.dependencyNames ?? const {};
 
   static bool _isBeakPackage(String name) =>
       name == 'beak' ||

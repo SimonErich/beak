@@ -1,8 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
-import 'package:yaml/yaml.dart';
+import '../project/beak_pubspec.dart';
 
 /// One Beak package `pub get` resolved.
 final class BeakResolvedPackage {
@@ -123,21 +122,6 @@ final class BeakPackageConfig {
         : path;
   }
 
-  static String? _versionOf(Directory root) {
-    final file = File(p.join(root.path, 'pubspec.yaml'));
-    if (!file.existsSync()) {
-      return null;
-    }
-    try {
-      if (loadYaml(file.readAsStringSync()) case final YamlMap pubspec) {
-        return switch (pubspec['version']) {
-          final String version => version,
-          _ => null,
-        };
-      }
-    } on YamlException {
-      return null;
-    }
-    return null;
-  }
+  static String? _versionOf(Directory root) =>
+      BeakPubspec.readIn(root)?.version;
 }

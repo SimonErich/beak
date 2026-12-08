@@ -73,7 +73,7 @@ final class Order extends BeakSchema {
   late final String currency;
   @Column(defaultValue: <String>[])
   late final List<String> tags;
-  @Column(semantic: BeakSemantic.percentage(scale: 1), defaultValue: 0.025)
+  @Column(semantic: BeakSemantic.percentage(percentageScale: 1), defaultValue: 0.025)
   late final double insuranceRate;
   late final List<int>? scores;
   late final List<double>? weights;

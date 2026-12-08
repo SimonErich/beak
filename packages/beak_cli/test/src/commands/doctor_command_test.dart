@@ -90,9 +90,11 @@ BeakCliEnvironment environmentFor(
   Directory root, {
   bool databaseUp = false,
   StringSink? out,
+  StringSink? err,
   Map<String, String> processEnvironment = const {},
 }) => BeakCliEnvironment(
   out: out ?? StringBuffer(),
+  err: err,
   rootDirectory: root,
   now: () => DateTime.utc(2026, 7, 26, 12),
   probe: (host, port) async => databaseUp,
@@ -371,6 +373,68 @@ BeakScreen buildReportsScreen() => BeakScreen();
       expect(check.status, BeakCheckStatus.fail);
       expect(check.label, contains('package:beak/server.dart'));
       expect(check.remedy, contains('lib/server.dart'));
+    });
+
+    test('a double-quoted import of the server fails the same way', () async {
+      final check = checkMatching(
+        await diagnose(
+          environmentFor(
+            projectWithScreen('''
+import "package:beak/panel.dart";
+import "package:beak/server.dart";
+
+BeakScreen buildReportsScreen() => BeakScreen();
+'''),
+          ),
+          readSchema: neverRead,
+        ),
+        'lib/screens/reports.dart',
+      );
+
+      expect(check.status, BeakCheckStatus.fail);
+      expect(check.label, contains('package:beak/server.dart'));
+    });
+
+    test('an export of the server reaches it as an import does', () async {
+      final check = checkMatching(
+        await diagnose(
+          environmentFor(
+            projectWithScreen('''
+import 'package:beak/panel.dart';
+
+export 'package:beak/migrations.dart';
+
+BeakScreen buildReportsScreen() => BeakScreen();
+'''),
+          ),
+          readSchema: neverRead,
+        ),
+        'lib/screens/reports.dart',
+      );
+
+      expect(check.status, BeakCheckStatus.fail);
+      expect(check.label, contains('package:beak/migrations.dart'));
+    });
+
+    test('a doc comment naming the server import is not one', () async {
+      final checks = await diagnose(
+        environmentFor(
+          projectWithScreen('''
+import 'package:beak/panel.dart';
+
+/// The totals come from lib/server.dart, which has
+/// import 'package:beak/server.dart';
+/// so this screen never needs it.
+BeakScreen buildReportsScreen() => BeakScreen();
+'''),
+        ),
+        readSchema: neverRead,
+      );
+
+      expect(
+        checkMatching(checks, 'no panel file imports the server').status,
+        BeakCheckStatus.ok,
+      );
     });
 
     test('a screen the panel does import is reached through it', () async {
@@ -898,6 +962,49 @@ int get monthlyTotal => 0;
 
       expect(out.toString(), isNot(contains('All checks passed.')));
       expect(out.toString().trimLeft(), startsWith('{'));
+    });
+
+    test('names a Serverpod project beak generate cannot use as a check, '
+        'inside the document', () async {
+      // `generate.definitions` names a package that does not exist, so
+      // `beak generate` throws. The diagnosis reports that beside every other
+      // check rather than ending the command, so stdout stays one document
+      // and nothing reaches stderr.
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final int? code = await createBeakRunner(
+        environmentFor(
+          projectWith({
+            'pubspec.yaml': 'name: acme_admin\ndependencies:\n  beak: ^0.9.0\n',
+            'beak.yaml':
+                'serverpod:\n  server: server\n'
+                'generate:\n  definitions: definitions\n',
+          }),
+          out: out,
+          err: err,
+        ),
+      ).run(['doctor', '--json']);
+
+      expect(code, 1);
+      expect(err.toString(), isEmpty);
+      final Object? decoded = jsonDecode(out.toString());
+      if (decoded case {
+        'healthy': false,
+        'checks': final List<Object?> checks,
+      }) {
+        expect(
+          checks,
+          contains(
+            allOf(
+              containsPair('group', 'serverpod'),
+              containsPair('status', 'fail'),
+              containsPair('label', startsWith('beak generate: ')),
+            ),
+          ),
+        );
+      } else {
+        fail('expected an unhealthy {healthy, checks}, got $decoded');
+      }
     });
   });
 }

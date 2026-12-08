@@ -1,7 +1,14 @@
-part of 'serverpod_ir.dart';
+import '../naming.dart';
+import 'definition_set.dart';
+import 'generate_issue.dart';
+import 'generate_settings.dart';
+import 'serverpod_ir_draft.dart';
+import 'spy_model.dart';
 
-void _checkRelationKinds(
-  _Draft draft,
+/// Reports each relation [resource] annotates whose kind differs from the
+/// one Serverpod declares, or that Serverpod does not declare at all.
+void checkRelationKinds(
+  ServerpodModelDraft draft,
   DefinitionResource resource,
   BeakIssueSink issues,
 ) {
@@ -21,13 +28,16 @@ void _checkRelationKinds(
       issues.add(
         resource.path,
         '${resource.name}.$name is a ${built.kind.name} relation in '
-        'Serverpod; annotate it @${_upperFirst(built.kind.name)}().',
+        'Serverpod; annotate it @${upperFirst(built.kind.name)}().',
       );
     }
   }
 }
 
-void _validateRoleNames(
+/// Reports each role an area of [settings] names that the `generate.roles`
+/// enum of [project] does not declare, and a `generate.roles` that names no
+/// enum.
+void validateRoleNames(
   SpyProject project,
   BeakGenerateSettings settings,
   BeakIssueSink issues,

@@ -1,6 +1,6 @@
 import 'package:beak_cli/src/labels/project_labels.dart';
-import 'package:beak_cli/src/schema/beak_schema_emitter.dart';
 import 'package:beak_cli/src/schema/beak_schema_ir.dart';
+import 'package:beak_cli/src/serverpod/serverpod_model_emitter.dart';
 import 'package:test/test.dart';
 
 const _command = BeakSchemaIr(
@@ -25,7 +25,7 @@ const _command = BeakSchemaIr(
 
 void main() {
   test('a command input carries its names and field labels', () {
-    final source = BeakSchemaEmitter.emitServerpodInputPart(
+    final source = ServerpodModelEmitter.emitInputPart(
       const BeakGeneratedInput(_command),
       const <BeakGeneratedModel>[],
       package: 'shop_definitions',

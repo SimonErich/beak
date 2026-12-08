@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:beak_cli/src/cli_environment.dart';
 import 'package:beak_cli/src/cli_runner.dart';
 import 'package:beak_cli/src/serverpod/generate_issue.dart';
 import 'package:beak_cli/src/serverpod/generator.dart';
@@ -157,5 +158,27 @@ final class Product extends BeakSchema {
 
     expect(generated(), contains("label: 'Name',"));
     expect(generated(), isNot(contains('translations:')));
+  });
+
+  test('a missing label is a warning on err, not a failure', () async {
+    project();
+    for (final language in ['de', 'en']) {
+      final path = 'labels/models_$language.arb';
+      write(
+        path,
+        fixture
+            .read(path)
+            .replaceFirst(RegExp(r'\s*"product\.name": "[^"]*",'), ''),
+      );
+    }
+    final err = StringBuffer();
+    final environment = fixture.env(err: err);
+
+    final code = await createBeakRunner(environment).run(['generate']);
+
+    expect(code, 0);
+    expect(err.toString(), contains('warning: '));
+    expect(err.toString(), contains('product.name'));
+    expect(environment.out.toString(), isNot(contains('warning')));
   });
 }

@@ -1,10 +1,3 @@
-import 'package:yaml/yaml.dart';
-
-import '../project/beak_project_config.dart' show BeakProjectConfigException;
-import 'yaml_reading.dart';
-
-part 'generate_settings_parse.dart';
-
 /// Where `beak generate` finds the Serverpod project (`serverpod:` in
 /// `beak.yaml`).
 final class BeakServerpodSettings {

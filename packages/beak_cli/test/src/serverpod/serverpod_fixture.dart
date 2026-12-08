@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:beak_cli/src/cli_runner.dart';
+import 'package:beak_cli/src/cli_environment.dart';
 import 'package:beak_cli/src/serverpod/database_definition.dart';
 import 'package:beak_cli/src/serverpod/definition_set_builder.dart';
 import 'package:beak_cli/src/serverpod/definition_paths.dart';
@@ -47,8 +47,12 @@ final class ServerpodFixture {
   bool exists(String path) => File(p.join(root.path, path)).existsSync();
 
   /// The CLI environment rooted at the project.
-  BeakCliEnvironment env() => BeakCliEnvironment(
+  ///
+  /// Errors and warnings go to [err] when given, else to `out` with
+  /// everything else.
+  BeakCliEnvironment env({StringSink? err}) => BeakCliEnvironment(
     out: StringBuffer(),
+    err: err,
     rootDirectory: root,
     now: () => DateTime.utc(2026),
     probe: (host, port) async => false,

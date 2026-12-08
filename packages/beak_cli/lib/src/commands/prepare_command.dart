@@ -4,13 +4,14 @@ import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
 
 import '../agents/beak_project_kind.dart';
-import '../cli_runner.dart';
+import '../cli_environment.dart';
 import '../project/beak_authored_main.dart';
 import '../project/beak_discovery.dart';
 import '../project/beak_emitters.dart';
 import '../labels/project_label_loader.dart';
 import '../labels/project_labels.dart';
 import '../project/beak_project_config.dart';
+import '../project/beak_pubspec.dart';
 import '../project/beak_theme_preset.dart';
 import '../schema/beak_migration_emitter.dart';
 import '../schema/beak_migration_order.dart';
@@ -68,17 +69,6 @@ final class PrepareCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    // A project that imports a Serverpod server regenerates its schema package
-    // first, so `beak prepare` is still the one command to run.
-    if (hasServerpodGenerate(environment.rootDirectory)) {
-      final generated = runServerpodGenerate(environment);
-      if (!generated.isSuccess) {
-        for (final problem in generated.problems) {
-          environment.out.writeln('beak generate: $problem');
-        }
-        return generated.exitCode;
-      }
-    }
     final BeakPrepareResult result = runPrepare(environment);
     if (result.isSuccess) {
       // The agent files describe what was just generated, so they follow it.
@@ -200,6 +190,9 @@ bool _isGenerated(File file) =>
     file.existsSync() &&
     file.readAsStringSync().startsWith(BeakAuthoredMain.generatedMarker);
 
+/// Whether [file] exists without the generated header: the project wrote it.
+bool _isAuthored(File file) => file.existsSync() && !_isGenerated(file);
+
 /// The files `beak prepare` owns for the project at [root], configured as
 /// [config].
 ///
@@ -250,13 +243,8 @@ String? beakNotAProject(Directory root, BeakProjectConfig config) {
 ///
 /// For the commands that write a file into the project and have no config of
 /// their own to hand.
-String? beakNotAProjectAt(Directory root) => beakNotAProject(
-  root,
-  BeakProjectConfig.load(
-    root,
-    packageName: BeakProjectConfig.packageNameOf(root),
-  ),
-);
+String? beakNotAProjectAt(Directory root) =>
+    beakNotAProject(root, BeakProjectConfig.load(root));
 
 /// Runs generation against [environment] and reports what happened.
 ///
@@ -264,20 +252,45 @@ String? beakNotAProjectAt(Directory root) => beakNotAProject(
 /// before doing their own work without going through the runner. A package of
 /// schema classes only (see [BeakProjectKind.isModelsOnly]) gets the parts and
 /// the registry and nothing else.
+///
+/// A project that imports a Serverpod server (`serverpod:` and `generate:`
+/// in `beak.yaml`) regenerates its schema package first, as `beak generate`
+/// would, so `prepare` stays the one command to run, whichever command runs
+/// it: `beak dev`, `migrate`, `seed` and `make:resource` all do.
 BeakPrepareResult runPrepare(BeakCliEnvironment environment) {
   final Directory root = environment.rootDirectory;
-  final String packageName = BeakProjectConfig.packageNameOf(root);
   if (BeakProjectKind.isModelsOnly(root)) {
-    return _prepareModelsOnly(environment, packageName);
+    return _prepareModelsOnly(environment);
   }
-  final BeakProjectConfig config = BeakProjectConfig.load(
-    root,
-    packageName: packageName,
-  );
+  final BeakProjectConfig config = BeakProjectConfig.load(root);
   if (beakNotAProject(root, config) case final String reason) {
     return _refused(environment, config, [
       BeakDiscoveryIssue(path: 'pubspec.yaml', message: reason),
     ], partsWritten: const []);
+  }
+  // Every generated `package:` import names the package.
+  final String? packageName = BeakPubspec.nameIn(root);
+  if (packageName == null) {
+    return _refused(environment, config, [
+      const BeakDiscoveryIssue(
+        path: 'pubspec.yaml',
+        message:
+            'declares no package `name:`, and every generated import names '
+            'the package; add one',
+      ),
+    ], partsWritten: const []);
+  }
+  if (hasServerpodGenerate(root)) {
+    final BeakGenerateResult generated = runServerpodGenerate(environment);
+    for (final warning in generated.warnings) {
+      environment.err.writeln('warning: $warning');
+    }
+    if (!generated.isSuccess) {
+      return _refused(environment, config, [
+        for (final problem in generated.problems)
+          BeakDiscoveryIssue(path: 'beak generate', message: problem),
+      ], partsWritten: const []);
+    }
   }
   // --8<-- [start:preparePartsAndScan]
   // Schema classes generate their own part files first, so the models they
@@ -289,7 +302,7 @@ BeakPrepareResult runPrepare(BeakCliEnvironment environment) {
     schemas: schemas,
   );
   for (final warning in labels.warnings) {
-    environment.out.writeln('warning: $warning');
+    environment.err.writeln('warning: $warning');
   }
   final schemaIssues = [
     ...readIssues,
@@ -297,7 +310,7 @@ BeakPrepareResult runPrepare(BeakCliEnvironment environment) {
       BeakDiscoveryIssue(path: issue.path, message: issue.message),
   ];
   final parts = _writeSchemaParts(
-    root,
+    environment,
     schemas,
     schemaIssues,
     labels: labels.labels,
@@ -335,12 +348,10 @@ BeakPrepareResult runPrepare(BeakCliEnvironment environment) {
     coveredTables: discovery.migratedTables,
     now: environment.now(),
   )) {
-    final file = File('${root.path}/${migration.path}');
-    if (file.existsSync()) {
+    if (environment.fileAt(migration.path).existsSync()) {
       continue;
     }
-    file.parent.createSync(recursive: true);
-    file.writeAsStringSync(migration.contents);
+    environment.writeIfChanged(migration.path, migration.contents);
     migrationFiles.add(migration.path);
   }
   // --8<-- [end:prepareMigrations]
@@ -366,16 +377,14 @@ BeakPrepareResult runPrepare(BeakCliEnvironment environment) {
     config: config,
     discovery: ordered,
   )) {
-    final file = File('${root.path}/${generated.path}');
     // Entrypoints are scaffold defaults. Once an application owns one, model
     // generation must not replace its direct BeakPanel resource configuration.
     if (!generated.isCommitted &&
-        file.existsSync() &&
-        !file.readAsStringSync().startsWith('// GENERATED BY')) {
+        _isAuthored(environment.fileAt(generated.path))) {
       unchanged.add(generated.path);
       continue;
     }
-    if (_writeIfChanged(file, generated.contents)) {
+    if (environment.writeIfChanged(generated.path, generated.contents)) {
       written.add(generated.path);
     } else {
       unchanged.add(generated.path);
@@ -393,7 +402,12 @@ BeakPrepareResult runPrepare(BeakCliEnvironment environment) {
     '  ${beakDiscoverySummary(withMigrations, root, config)}',
   );
   _noteMissingModels(environment, withMigrations);
-  _reportFiles(environment, written: written, unchanged: unchanged);
+  _reportFiles(
+    environment,
+    written: written,
+    unchanged: unchanged,
+    migrations: migrationFiles,
+  );
   if (removed.isNotEmpty) {
     environment.out.writeln(
       '  removed    ${removed.join(', ')}: nothing imports them',
@@ -413,14 +427,13 @@ BeakPrepareResult runPrepare(BeakCliEnvironment environment) {
 /// Reads no `beak.yaml`: nothing in it applies where there is no panel, no
 /// server and no entrypoint to configure. Scans for the models alone, so a
 /// stray `lib/screens/` or `lib/migrations/` cannot block it either.
-BeakPrepareResult _prepareModelsOnly(
-  BeakCliEnvironment environment,
-  String packageName,
-) {
+BeakPrepareResult _prepareModelsOnly(BeakCliEnvironment environment) {
   final Directory root = environment.rootDirectory;
-  final config = BeakProjectConfig.defaults(packageName: packageName);
+  final config = BeakProjectConfig.defaults(
+    packageName: BeakPubspec.nameIn(root) ?? p.basename(p.absolute(root.path)),
+  );
   final (schemas, schemaIssues) = BeakSchemaReader(root).readChecked();
-  final parts = _writeSchemaParts(root, schemas, schemaIssues);
+  final parts = _writeSchemaParts(environment, schemas, schemaIssues);
   final BeakDiscovery discovery = BeakProjectScanner(
     root,
   ).scanModels(tablesByModelClass: _tablesByModelClass(schemas));
@@ -437,10 +450,7 @@ BeakPrepareResult _prepareModelsOnly(
   final written = <String>[...parts.written];
   final unchanged = <String>[...parts.unchanged];
   for (final generated in BeakEmitters.modelsOnly(discovery)) {
-    if (_writeIfChanged(
-      File('${root.path}/${generated.path}'),
-      generated.contents,
-    )) {
+    if (environment.writeIfChanged(generated.path, generated.contents)) {
       written.add(generated.path);
     } else {
       unchanged.add(generated.path);
@@ -467,7 +477,7 @@ BeakPrepareResult _prepareModelsOnly(
 /// not read has no part to generate. The two lists are project-relative
 /// paths.
 ({List<String> written, List<String> unchanged}) _writeSchemaParts(
-  Directory root,
+  BeakCliEnvironment environment,
   List<BeakSchemaIr> schemas,
   List<BeakDiscoveryIssue> schemaIssues, {
   BeakProjectLabels labels = BeakProjectLabels.none,
@@ -479,8 +489,8 @@ BeakPrepareResult _prepareModelsOnly(
   }
   for (final schema in schemas) {
     final String path = BeakSchemaEmitter.partPathOf(schema);
-    final bool changed = _writeIfChanged(
-      File('${root.path}/$path'),
+    final bool changed = environment.writeIfChanged(
+      path,
       BeakSchemaEmitter.emit(schema, schemas, labels: labels),
     );
     (changed ? written : unchanged).add(path);
@@ -493,22 +503,6 @@ Map<String, String> _tablesByModelClass(List<BeakSchemaIr> schemas) => {
   for (final schema in schemas) schema.modelClass: schema.table,
 };
 
-// --8<-- [start:prepareWriteIfChanged]
-/// Writes [contents] to [file] unless it already holds exactly that, and says
-/// whether it wrote.
-///
-/// Not touching a current file is what keeps `beak dev` from thrashing
-/// Flutter's file watcher.
-bool _writeIfChanged(File file, String contents) {
-  if (file.existsSync() && file.readAsStringSync() == contents) {
-    return false;
-  }
-  file.parent.createSync(recursive: true);
-  file.writeAsStringSync(contents);
-  return true;
-}
-// --8<-- [end:prepareWriteIfChanged]
-
 /// Lists [issues] and returns the result of a run that generated nothing.
 ///
 /// The schema parts are written before the scan, because the scan looks for
@@ -520,12 +514,12 @@ BeakPrepareResult _refused(
   List<BeakDiscoveryIssue> issues, {
   required List<String> partsWritten,
 }) {
-  environment.out.writeln('Cannot generate: fix these first:');
+  environment.err.writeln('Cannot generate: fix these first:');
   for (final issue in issues) {
-    environment.out.writeln('  ${issue.path}: ${issue.message}');
+    environment.err.writeln('  ${issue.path}: ${issue.message}');
   }
   if (partsWritten.isNotEmpty) {
-    environment.out.writeln(
+    environment.err.writeln(
       '  Schema parts written before these were found: '
       '${partsWritten.join(', ')}. Nothing else was generated.',
     );
@@ -552,11 +546,16 @@ void _noteMissingModels(
   }
 }
 
-/// The line that says how many files were written.
+/// The lines that say which files were written.
+///
+/// One line counts them, then each rewritten path follows, so a change to a
+/// schema shows which files it reached. A new migration gets a `created` line
+/// of its own: it is the project's file from now on, to review and commit.
 void _reportFiles(
   BeakCliEnvironment environment, {
   required List<String> written,
   required List<String> unchanged,
+  List<String> migrations = const [],
 }) {
   environment.out.writeln(
     written.isEmpty
@@ -564,4 +563,12 @@ void _reportFiles(
         : '  generated  ${written.length} of '
               '${written.length + unchanged.length} files',
   );
+  for (final path in written) {
+    if (!migrations.contains(path)) {
+      environment.out.writeln('             $path');
+    }
+  }
+  for (final path in migrations) {
+    environment.out.writeln('  created    $path');
+  }
 }

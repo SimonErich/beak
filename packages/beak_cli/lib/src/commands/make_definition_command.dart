@@ -3,16 +3,18 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
 
-import '../cli_runner.dart';
+import '../cli_environment.dart';
+import '../naming.dart';
 import '../project/beak_project_config.dart';
+import '../project/beak_pubspec.dart';
 import '../serverpod/database_definition.dart';
-import '../serverpod/definition_paths.dart';
 import '../serverpod/definition_reader.dart';
 import '../serverpod/definition_scaffold.dart';
 import '../serverpod/generate_issue.dart';
 import '../serverpod/generate_settings.dart';
 import '../serverpod/spy_model.dart';
 import '../serverpod/spy_reader.dart';
+import 'command_arguments.dart';
 
 /// Writes a new definition class from a Serverpod model.
 ///
@@ -58,41 +60,34 @@ final class MakeDefinitionCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final rest = argResults!.rest;
-    if (rest.length != 1 ||
-        !RegExp(r'^[A-Z][A-Za-z0-9]*$').hasMatch(rest.single)) {
-      throw UsageException(
-        'Expected exactly one UpperCamelCase model name.',
-        usage,
-      );
-    }
-    final name = rest.single;
-    final root = switch (argResults!['project']) {
+    final String name = upperCamelArgument(
+      argResults,
+      what: 'model',
+      usage: usage,
+    );
+    final root = switch (argResults!.option('project')) {
       final String path => Directory(
         p.join(environment.rootDirectory.path, path),
       ),
-      _ => environment.rootDirectory,
+      null => environment.rootDirectory,
     };
     final configFile = File(p.join(root.path, 'beak.yaml'));
     if (!configFile.existsSync()) {
-      environment.out.writeln('error: no beak.yaml in ${root.path}');
-      return 1;
+      return environment.fail(
+        'no beak.yaml in ${root.path}',
+        hint: 'run this from the panel package, or pass --project <path>',
+      );
     }
-    final pubspec = File(p.join(root.path, 'pubspec.yaml'));
-    final config = BeakProjectConfig.load(
-      root,
-      packageName: pubspec.existsSync()
-          ? definitionPackageName(pubspec)
-          : p.basename(root.path),
-    );
+    final config = BeakProjectConfig.load(root);
     final serverpod = config.serverpod;
     final settings = config.generate;
     if (serverpod == null || settings == null) {
-      environment.out.writeln(
-        'error: beak.yaml needs serverpod: and generate: to scaffold a '
-        'definition.',
+      return environment.fail(
+        'beak.yaml needs serverpod: and generate: to scaffold a definition',
+        hint:
+            'add `serverpod:`, which says where the Serverpod server is, and '
+            '`generate:` to beak.yaml',
       );
-      return 1;
     }
     final serverRoot = Directory(
       p.normalize(p.join(root.path, serverpod.server)),
@@ -100,33 +95,39 @@ final class MakeDefinitionCommand extends Command<int> {
     final project = SpyReader(serverRoot, serverpod).read();
     final spy = project.classes[name];
     if (spy == null) {
-      environment.out.writeln('error: $name is not a Serverpod model.');
-      return 1;
+      return environment.fail(
+        '$name is not a Serverpod model',
+        hint:
+            'name a `class:` declared in a *.spy.yaml file of the server at '
+            '${serverRoot.path}',
+      );
     }
     final definitions = Directory(
       p.normalize(p.join(root.path, settings.definitions)),
     );
     final definitionsPubspec = File(p.join(definitions.path, 'pubspec.yaml'));
     if (!definitionsPubspec.existsSync()) {
-      environment.out.writeln(
-        'error: ${definitions.path} has no pubspec.yaml.',
+      return environment.fail(
+        '${definitions.path} has no pubspec.yaml',
+        hint:
+            'generate.definitions names the pure-Dart package of definition '
+            'classes',
       );
-      return 1;
     }
-    final area = _areaOf(
-      switch (argResults!['area']) {
-        final String value => value,
-        _ => null,
-      },
-      spy,
-      settings,
-    );
-    if (area == null) {
-      environment.out.writeln(
-        'error: ${spy.path} has no area; pass --area <name>. Areas: '
-        '${settings.areas.keys.join(', ')}.',
+    final String? definitionsPackage = BeakPubspec.readIn(definitions)?.name;
+    if (definitionsPackage == null) {
+      return environment.fail(
+        '${definitionsPubspec.path} declares no package `name:`',
       );
-      return 1;
+    }
+    final area = _areaOf(argResults!.option('area'), spy, settings);
+    if (area == null) {
+      return environment.fail(
+        '${spy.path} has no area',
+        hint:
+            'pass --area <name>; the areas are '
+            '${settings.areas.keys.join(', ')}',
+      );
     }
     final issues = BeakIssueSink();
     final existing = readDefinitions(definitions, settings.definitions, issues);
@@ -142,7 +143,7 @@ final class MakeDefinitionCommand extends Command<int> {
         project,
         database,
         area: area,
-        package: definitionPackageName(definitionsPubspec),
+        package: definitionsPackage,
         libraryOf: {
           for (final definition in existing)
             definition.name: definition.library,
@@ -151,19 +152,17 @@ final class MakeDefinitionCommand extends Command<int> {
         fieldDocs: docs.fields,
       );
     } on DefinitionScaffoldException catch (error) {
-      environment.out.writeln('error: ${error.message}');
-      return 1;
+      return environment.fail(error.message);
     }
     final path = p.join(
       definitions.path,
       'lib',
       'src',
       area,
-      '${definitionFileStem(name)}.dart',
+      '${snakeCaseOf(name)}.dart',
     );
     if (File(path).existsSync()) {
-      environment.out.writeln('error: $path already exists.');
-      return 1;
+      return environment.fail('$path already exists');
     }
     File(path)
       ..parent.createSync(recursive: true)

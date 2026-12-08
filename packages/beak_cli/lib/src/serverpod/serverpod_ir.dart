@@ -1,20 +1,15 @@
 import '../schema/beak_schema_ir.dart';
-import '../schema/beak_schema_reader.dart' show titleCaseOf;
-import '../introspect/beak_schema_introspection.dart' show isSecretColumnName;
 import 'database_definition.dart';
+import 'definition_set.dart';
 import 'generate_issue.dart';
 import 'generate_settings.dart';
-import 'definition_set.dart';
+import 'serverpod_ir_admission.dart';
+import 'serverpod_ir_checks.dart';
+import 'serverpod_ir_draft.dart';
+import 'serverpod_ir_helpers.dart';
+import 'serverpod_ir_inputs.dart';
+import 'serverpod_ir_relations.dart';
 import 'spy_model.dart';
-
-part 'serverpod_ir_checks.dart';
-part 'serverpod_ir_draft.dart';
-part 'serverpod_ir_columns.dart';
-part 'serverpod_ir_kinds.dart';
-part 'serverpod_ir_relations.dart';
-part 'serverpod_ir_admission.dart';
-part 'serverpod_ir_inputs.dart';
-part 'serverpod_ir_helpers.dart';
 
 /// Everything `beak generate` derives from the Serverpod project.
 final class ServerpodIr {
@@ -51,9 +46,9 @@ ServerpodIr buildServerpodIr({
   required String prefix,
 }) {
   final issues = BeakIssueSink();
-  _validateRoleNames(project, settings, issues);
+  validateRoleNames(project, settings, issues);
   final schemas = <String, BeakSchemaIr>{};
-  final drafts = <String, _Draft>{};
+  final drafts = <String, ServerpodModelDraft>{};
   for (final resource in definitions.resources.values) {
     final spy = project.classes[resource.name];
     final table = spy?.table;
@@ -73,7 +68,7 @@ ServerpodIr buildServerpodIr({
       );
       continue;
     }
-    drafts[resource.name] = _draftFor(
+    drafts[resource.name] = draftModel(
       project,
       database.tables[table]!,
       spy,
@@ -91,14 +86,13 @@ ServerpodIr buildServerpodIr({
   };
   final usedEnums = <String>{if (settings.roles case final String role) role};
   for (final entry in drafts.entries) {
-    _addRelations(
+    addRelations(
       project,
       database,
       entry.value,
       schemas,
       byTable,
       definitions.resources[entry.key]!,
-      usedEnums,
       issues,
     );
   }
@@ -108,9 +102,9 @@ ServerpodIr buildServerpodIr({
   for (final entry in drafts.entries) {
     final resource = definitions.resources[entry.key]!;
     final draft = entry.value;
-    _checkRelationKinds(draft, resource, issues);
-    final admission = _admissionFor(draft, resource, prefix, issues);
-    final permissions = _permissionsFor(resource, settings);
+    checkRelationKinds(draft, resource, issues);
+    final admission = admissionFor(draft, resource, prefix, issues);
+    final permissions = permissionsFor(resource, settings);
     final capabilities = {
       for (final operation in resource.operations) operation,
     };
@@ -123,16 +117,18 @@ ServerpodIr buildServerpodIr({
       ),
     );
   }
-  _validateDefinitionSet(project, database, definitions, drafts, issues);
-  final inputs = _inputs(project, definitions, schemas, usedEnums, issues);
+  validateDefinitionSet(drafts, issues);
+  final inputs = generatedInputs(definitions, schemas, issues);
   issues.throwIfAny();
   final enums = <String, BeakGeneratedEnum>{
     for (final model in models)
       for (final column in model.schema.columns)
         if (column.enumTypeName case final String name)
-          if (project.enums[name] case final SpyEnum type) name: _enumOf(type),
+          if (project.enums[name] case final SpyEnum type)
+            name: generatedEnumOf(type),
     for (final name in usedEnums)
-      if (project.enums[name] case final SpyEnum type) name: _enumOf(type),
+      if (project.enums[name] case final SpyEnum type)
+        name: generatedEnumOf(type),
   };
   return ServerpodIr(
     models: models,

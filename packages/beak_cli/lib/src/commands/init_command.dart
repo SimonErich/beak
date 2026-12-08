@@ -5,15 +5,13 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 import 'package:yaml_edit/yaml_edit.dart';
 
-import '../cli_runner.dart';
-import '../field_spec.dart';
+import '../cli_environment.dart';
 import '../project/beak_authored_main.dart';
-import '../project/beak_checkout.dart';
 import '../project/beak_discovery.dart';
 import '../project/beak_emitters.dart';
 import '../project/beak_project_config.dart';
-import '../templates.dart';
-import '../version.dart';
+import '../project/beak_pubspec.dart';
+import '../project/beak_scaffold.dart';
 import 'prepare_command.dart';
 
 /// Brings the files a coding agent reads up to date after `beak init`.
@@ -54,33 +52,21 @@ final class InitCommand extends Command<int> {
   /// [refreshAgentFiles] runs once at the end, after a successful `prepare`.
   InitCommand(this.environment, {BeakAgentFilesRefresher? refreshAgentFiles})
     : _refreshAgentFiles = refreshAgentFiles {
+    argParser.addOption(
+      'entrypoint',
+      help:
+          'The Dart file, directly under lib/, that boots the panel. '
+          'Defaults to lib/main.dart when the app has none of its own, '
+          'and lib/admin_main.dart otherwise.',
+      valueHelp: 'path',
+    );
+    BeakDependency.addOptions(argParser);
     argParser
-      ..addOption(
-        'entrypoint',
-        help:
-            'The Dart file, directly under lib/, that boots the panel. '
-            'Defaults to lib/main.dart when the app has none of its own, '
-            'and lib/admin_main.dart otherwise.',
-        valueHelp: 'path',
-      )
-      ..addOption(
-        'beak-ref',
-        help: 'The git ref of Beak to depend on.',
-        valueHelp: 'ref',
-        defaultsTo: beakReleaseRef,
-      )
-      ..addOption(
-        'beak-path',
-        help:
-            'Depend on a local Beak checkout, the repo root that holds '
-            'packages/beak, instead of git. Use it when developing Beak '
-            'itself.',
-        valueHelp: 'dir',
-      )
       ..addFlag(
         'example',
-        help: 'Also write a first schema class and resource, a Note.',
-        negatable: false,
+        help:
+            'Also write a first schema class and its resource, a Note. Off '
+            'by default here, on in `beak create`.',
       )
       ..addFlag(
         'pub',
@@ -108,13 +94,6 @@ final class InitCommand extends Command<int> {
   /// The default entrypoint of an app whose `lib/main.dart` is its own.
   static const String adminEntrypoint = 'lib/admin_main.dart';
 
-  /// Where `--example` writes the schema class.
-  static const String _noteSchemaPath = 'lib/resources/notes/models/note.dart';
-
-  /// Where `--example` writes the resource class.
-  static const String _noteResourcePath =
-      'lib/resources/notes/note_resource.dart';
-
   /// A Dart file directly under `lib/`, the only place the entrypoint that
   /// `init` writes can import the app's files from by a short relative path.
   static final RegExp _entrypointShape = RegExp(r'^lib/[^/]+\.dart$');
@@ -129,113 +108,95 @@ final class InitCommand extends Command<int> {
   @override
   String get invocation =>
       'beak init [--entrypoint <path>] [--beak-ref <ref> | --beak-path <dir>] '
-      '[--example] [--[no-]pub] [--dry-run]';
+      '[--[no-]example] [--[no-]pub] [--dry-run]';
 
   @override
   Future<int> run() async {
     if ((argResults?.rest ?? const []).isNotEmpty) {
-      throw UsageException('beak init takes no arguments.', invocation);
+      throw UsageException('beak init takes no arguments.', usage);
     }
-    final String? typedBeakPath = switch (argResults?['beak-path']) {
-      final String path => path,
-      _ => null,
-    };
-    // A local checkout replaces the git dependency, so a ref would silently
-    // mean nothing.
-    if (typedBeakPath != null && (argResults?.wasParsed('beak-ref') ?? false)) {
-      throw UsageException(
-        '--beak-ref pins the git dependency and --beak-path replaces it; '
-        'pass one of them.',
-        invocation,
-      );
-    }
-    final String? beakPath = typedBeakPath == null
-        ? null
-        : resolveBeakCheckout(
-            environment.rootDirectory,
-            typedBeakPath,
-            usage: invocation,
-          );
-    final String? requestedEntrypoint = switch (argResults?['entrypoint']) {
-      final String path => path,
-      _ => null,
-    };
+    // Resolved against the app, where the path was typed and where the
+    // pubspec it is written into sits.
+    final BeakDependency dependency = BeakDependency.fromArguments(
+      argResults,
+      base: environment.rootDirectory,
+      usage: usage,
+    );
+    final String? requestedEntrypoint = argResults?.option('entrypoint');
     if (requestedEntrypoint != null &&
         !_entrypointShape.hasMatch(requestedEntrypoint)) {
       throw UsageException(
         '--entrypoint must be a Dart file directly under lib/, such as '
         '$adminEntrypoint (got "$requestedEntrypoint").',
-        invocation,
+        usage,
       );
     }
+    final bool example = argResults?.flag('example') ?? false;
+    final bool dryRun = argResults?.flag('dry-run') ?? false;
+    final bool pub = argResults?.flag('pub') ?? true;
 
     final Directory root = environment.rootDirectory;
     final pubspecFile = File(p.join(root.path, 'pubspec.yaml'));
     if (!pubspecFile.existsSync()) {
-      environment.out.writeln(
-        'There is no pubspec.yaml here. Run `beak init` in the root of your '
-        'Flutter app.',
+      return environment.fail(
+        'there is no pubspec.yaml here',
+        hint: 'run `beak init` in the root of your Flutter app',
       );
-      return 1;
     }
     final String pubspecSource = pubspecFile.readAsStringSync();
-    final YamlMap? pubspec = _pubspecOf(pubspecSource);
+    final BeakPubspec? pubspec = BeakPubspec.parse(pubspecSource);
     if (pubspec == null) {
-      environment.out.writeln(
-        'pubspec.yaml is not a valid pubspec: fix it, then run `beak init` '
-        'again.',
+      return environment.fail(
+        'pubspec.yaml is not a valid pubspec',
+        hint: 'fix it, then run `beak init` again',
       );
-      return 1;
     }
-    final YamlMap? dependencies = _dependenciesOf(pubspec);
-    final Object? flutter = dependencies?['flutter'];
-    if (flutter is! Map || flutter['sdk'] != 'flutter') {
-      environment.out.writeln(
-        'Flutter projects only: this pubspec.yaml has no `flutter: sdk: '
-        'flutter` dependency, and `beak init` embeds a Flutter panel.',
+    if (!pubspec.dependsOnFlutter) {
+      return environment.fail(
+        'Flutter projects only: this pubspec.yaml has no '
+        '`flutter: sdk: flutter` dependency',
+        hint: '`beak init` embeds a Flutter panel, so run it in a Flutter app',
       );
-      return 1;
     }
     if (_belongsToServerpod(root, pubspec)) {
-      environment.out
-        ..writeln(
-          'This project belongs to a Serverpod workspace. `beak init` does '
-          'not embed Beak in it. Two other ways in:',
-        )
-        ..writeln(
+      return environment.fail(
+        'this project belongs to a Serverpod workspace, and `beak init` does '
+        'not embed Beak in one',
+        hint: [
+          'two other ways in:',
           '  the admin app: add the admin app to your Serverpod workspace '
-          '(see the Serverpod section of the docs)',
-        )
-        ..writeln(
+              '(see the Serverpod section of the docs)',
           '  the client bridge: a panel over the endpoints you already have, '
-          'wired by hand; see docs/serverpod/bridge/index.md',
-        );
-      return 1;
+              'wired by hand; see docs/serverpod/bridge/index.md',
+        ].join('\n  '),
+      );
     }
 
-    final String packageName = BeakProjectConfig.packageNameIn(pubspecSource);
+    final String? packageName = pubspec.name;
+    if (packageName == null) {
+      return environment.fail(
+        'pubspec.yaml declares no package `name:`',
+        hint: 'add one, then run `beak init` again',
+      );
+    }
     // Read before anything is written: a beak.yaml that cannot be understood
     // stops the command with nothing changed.
-    final BeakProjectConfig config = BeakProjectConfig.load(
-      root,
-      packageName: packageName,
-    );
+    final BeakProjectConfig config = BeakProjectConfig.load(root);
     final String? configured = config.panel.entrypoint;
     if (configured != null &&
         requestedEntrypoint != null &&
         configured != requestedEntrypoint) {
-      environment.out.writeln(
-        'beak.yaml already sets panel.entrypoint to $configured; change it '
-        'there rather than passing --entrypoint $requestedEntrypoint.',
+      return environment.fail(
+        'beak.yaml already sets panel.entrypoint to $configured',
+        hint:
+            'change it there rather than passing --entrypoint '
+            '$requestedEntrypoint',
       );
-      return 1;
     }
     final String entrypoint =
         requestedEntrypoint ?? configured ?? _defaultEntrypoint(root);
 
-    final bool dryRun = argResults?['dry-run'] == true;
-    final bool alreadyDependsOnBeak =
-        dependencies?.containsKey('beak') ?? false;
+    final bool alreadyDependsOnBeak = pubspec.dependencies.contains('beak');
     if (alreadyDependsOnBeak) {
       environment.out.writeln(
         '  this project already depends on beak; repairing what is missing',
@@ -244,11 +205,7 @@ final class InitCommand extends Command<int> {
       _addDependency(
         pubspecFile,
         pubspecSource,
-        beakPath: beakPath,
-        beakRef: switch (argResults?['beak-ref']) {
-          final String ref => ref,
-          _ => beakReleaseRef,
-        },
+        dependency: dependency,
         dryRun: dryRun,
       );
     }
@@ -258,8 +215,7 @@ final class InitCommand extends Command<int> {
       config: config,
       dryRun: dryRun,
     );
-    _noteThemePackage(config, pubspecSource);
-    final bool example = argResults?['example'] == true;
+    _warnThemePackage(config, pubspecSource);
     _writeEntrypoint(
       entrypoint,
       config: config,
@@ -275,31 +231,36 @@ final class InitCommand extends Command<int> {
     if (dryRun) {
       return 0;
     }
-    if (argResults?['pub'] != true) {
+    if (!pub) {
       environment.out
         ..writeln()
         ..writeln('  next: run `flutter pub get`, then `beak prepare`');
       return 0;
     }
-    return _finish(entrypoint);
+    return _finish(entrypoint, example: example);
   }
 
   /// Resolves packages, generates the wiring, and hands over to the agent
   /// files.
-  Future<int> _finish(String entrypoint) async {
+  ///
+  /// [example] is whether `--example` wrote a Note, which the steps printed
+  /// after it start from.
+  Future<int> _finish(String entrypoint, {required bool example}) async {
     final int pubExit = await environment.runInteractive('flutter', const [
       'pub',
       'get',
     ], workingDirectory: environment.rootDirectory.path);
+    final BeakPrepareResult prepared = runPrepare(environment);
     if (pubExit != 0) {
-      environment.out.writeln(
-        '  `flutter pub get` failed (exit $pubExit). Fix what it reports, '
-        'then run `flutter pub get` and `beak prepare`.',
+      return environment.fail(
+        '`flutter pub get` failed (exit $pubExit)',
+        hint:
+            'fix what it reports, then run `flutter pub get` and '
+            '`beak prepare`',
       );
     }
-    final BeakPrepareResult prepared = runPrepare(environment);
-    if (pubExit != 0 || !prepared.isSuccess) {
-      return 1;
+    if (!prepared.isSuccess) {
+      return BeakCliEnvironment.failureExitCode;
     }
     await _refreshAgentFiles?.call(environment);
     // Migrate before dev: the API serves the tables the migration creates,
@@ -307,7 +268,7 @@ final class InitCommand extends Command<int> {
     environment.out
       ..writeln()
       ..writeln('  next:');
-    if (argResults?['example'] != true) {
+    if (!example) {
       environment.out.writeln(
         '    beak make:resource Product --fields name:string!',
       );
@@ -329,19 +290,19 @@ final class InitCommand extends Command<int> {
     return isFree ? BeakPanelSettings.defaultEntrypoint : adminEntrypoint;
   }
 
-  /// Says which package a `theme.preset` in an existing `beak.yaml` needs,
+  /// Warns which package a `theme.preset` in an existing `beak.yaml` needs,
   /// when the pubspec does not have it yet.
   ///
   /// `init` adds `beak` itself and nothing else, and the preset's package
   /// comes from the same repository, so it names the entry to add rather
   /// than guessing at a ref or a path that may not match.
-  void _noteThemePackage(BeakProjectConfig config, String pubspecSource) {
+  void _warnThemePackage(BeakProjectConfig config, String pubspecSource) {
     final String? package = config.themePreset.package;
     if (package == null || config.themePreset.isAvailableIn(pubspecSource)) {
       return;
     }
-    environment.out.writeln(
-      '  beak.yaml sets theme.preset: ${config.themePreset.name}: add '
+    environment.err.writeln(
+      'warning: beak.yaml sets theme.preset: ${config.themePreset.name}; add '
       '$package to pubspec.yaml next to beak (same git ref, '
       '`path: packages/$package`)',
     );
@@ -349,11 +310,13 @@ final class InitCommand extends Command<int> {
 
   /// Adds the `beak` dependency to the pubspec, leaving the rest of it as it
   /// was.
+  ///
+  /// The entry is the one `beak create` writes, read back as YAML so the
+  /// editor keeps its quoting.
   void _addDependency(
     File pubspecFile,
     String source, {
-    required String? beakPath,
-    required String beakRef,
+    required BeakDependency dependency,
     required bool dryRun,
   }) {
     if (dryRun) {
@@ -363,18 +326,10 @@ final class InitCommand extends Command<int> {
       return;
     }
     final editor = YamlEditor(source)
-      ..update(
-        ['dependencies', 'beak'],
-        beakPath != null
-            ? {'path': '$beakPath/packages/beak'}
-            : {
-                'git': {
-                  'url': 'https://github.com/SimonErich/beak.git',
-                  'ref': beakRef,
-                  'path': 'packages/beak',
-                },
-              },
-      );
+      ..update([
+        'dependencies',
+        'beak',
+      ], loadYamlNode(dependency.pubspecEntry('beak')));
     pubspecFile.writeAsStringSync(editor.toString());
     environment.out.writeln(
       '  updated pubspec.yaml (added the beak dependency)',
@@ -406,7 +361,7 @@ final class InitCommand extends Command<int> {
           // An empty file, or one that is only comments, has no mapping to
           // edit: the key goes after what is there.
           : '$current${current.isEmpty || current.endsWith('\n') ? '' : '\n'}'
-                'panel:\n  entrypoint: $entrypoint\n',
+                'panel:\n  entrypoint: ${yamlScalar(entrypoint)}\n',
       dryRun: dryRun,
     );
   }
@@ -427,15 +382,15 @@ final class InitCommand extends Command<int> {
       return;
     }
     if (!_entrypointShape.hasMatch(entrypoint)) {
-      environment.out.writeln(
-        '  ! $entrypoint does not exist and is not directly under lib/, so '
-        '`beak init` cannot write it; create it yourself',
+      environment.err.writeln(
+        'warning: $entrypoint does not exist and is not directly under lib/, '
+        'so `beak init` cannot write it; create it yourself',
       );
       return;
     }
     final String source = BeakEmitters.authoredMain(
       config: config,
-      discovery: example ? _exampleDiscovery : const BeakDiscovery(),
+      discovery: example ? BeakNoteExample.discovery : const BeakDiscovery(),
     );
     if (isBeaks) {
       _update(entrypoint, source, dryRun: dryRun);
@@ -444,41 +399,12 @@ final class InitCommand extends Command<int> {
     }
   }
 
-  /// What the panel lists when `--example` wrote a Note.
-  static const BeakDiscovery _exampleDiscovery = BeakDiscovery(
-    models: [
-      BeakDiscoveredSymbol(
-        name: 'NoteModel',
-        importPath: 'resources/notes/models/note.dart',
-        isConstructible: true,
-        table: 'notes',
-      ),
-    ],
-    resources: [
-      BeakDiscoveredResource(
-        className: 'NoteResource',
-        importPath: 'resources/notes/note_resource.dart',
-        isConst: true,
-        modelClass: 'NoteModel',
-      ),
-    ],
-  );
-
-  /// Writes a first schema class and its resource, each unless it is there.
+  /// Writes the Note schema class and its resource, the ones `beak create`
+  /// writes, each unless it is there.
   void _writeExample({required bool dryRun}) {
     final files = {
-      _noteSchemaPath: generateSchemaClass(
-        'Note',
-        BeakFieldSpec.parseList('title:string!,body:text,pinned:bool'),
-      ),
-      _noteResourcePath: generateResourceClass(
-        className: 'NoteResource',
-        modelClass: 'NoteModel',
-        modelImport: 'models/note.dart',
-        table: 'notes',
-        icon: 'fileText',
-        authored: true,
-      ),
+      BeakNoteExample.schemaPath: BeakNoteExample.schemaSource,
+      BeakNoteExample.resourcePath: BeakNoteExample.resourceSource,
     };
     for (final MapEntry(key: path, value: source) in files.entries) {
       if (File(p.join(environment.rootDirectory.path, path)).existsSync()) {
@@ -553,54 +479,24 @@ final class InitCommand extends Command<int> {
     environment.out.writeln('  updated $path');
   }
 
-  /// The contents of a new `beak.yaml`.
+  /// The contents of a new `beak.yaml`: the opening `beak create` writes
+  /// too, then the entrypoint the panel boots from.
   static String _beakYaml(String packageName, String entrypoint) =>
       '''
-# Beak project configuration. Every key is optional: delete this file and
-# Beak still boots, titling the panel after the package.
-name: ${BeakProjectConfig.titleCase(packageName)}
-
-api:
-  # The origin the panel calls. Use `auto` to call the origin the panel was
-  # served from, which is what a single-host deployment wants.
-  baseUrl: ${BeakApiSettings.defaultBaseUrl}
-
+${beakYamlPreamble(packageName)}
 panel:
   # This app keeps its own lib/main.dart, so `beak prepare` never writes it.
   # The panel boots from this file instead: flutter run -t $entrypoint
-  entrypoint: $entrypoint
+  entrypoint: ${yamlScalar(entrypoint)}
 ''';
 
-  static const String _gitignoreBlock =
+  /// The block of `.gitignore` Beak owns: the lines `beak create` writes,
+  /// less the generated `lib/main.dart`, since the app keeps its own.
+  static final String _gitignoreBlock =
       '''
 $gitignoreBegin
-# Written by `beak prepare`, plus the local database, uploads and secrets.
-/bin/serve.dart
-/bin/migrate.dart
-/*.db*
-/storage/
-.env
-$gitignoreEnd
+${beakGitignoreLines(ignoresMain: false)}$gitignoreEnd
 ''';
-
-  /// [source] as a pubspec, or `null` when it is not a mapping.
-  static YamlMap? _pubspecOf(String source) {
-    try {
-      return switch (loadYaml(source)) {
-        final YamlMap map => map,
-        _ => null,
-      };
-    } on YamlException {
-      return null;
-    }
-  }
-
-  /// The `dependencies` of [pubspec], when it declares a mapping of them.
-  static YamlMap? _dependenciesOf(YamlMap pubspec) =>
-      switch (pubspec['dependencies']) {
-        final YamlMap map => map,
-        _ => null,
-      };
 
   /// Whether the project at [root] is part of a Serverpod workspace.
   ///
@@ -608,11 +504,11 @@ $gitignoreEnd
   /// `workspace:` does, or when it is a member of a workspace above it that
   /// does. Only pubspecs are read: this decides whether Beak may embed
   /// itself, not how the workspace is laid out.
-  static bool _belongsToServerpod(Directory root, YamlMap pubspec) {
+  static bool _belongsToServerpod(Directory root, BeakPubspec pubspec) {
     if (_dependsOnServerpod(pubspec) || _membersUseServerpod(root, pubspec)) {
       return true;
     }
-    if (pubspec['resolution'] != 'workspace') {
+    if (!pubspec.resolvesInWorkspace) {
       return false;
     }
     for (
@@ -620,8 +516,8 @@ $gitignoreEnd
       parent.path != parent.parent.path;
       parent = parent.parent
     ) {
-      final YamlMap? above = _pubspecIn(parent);
-      if (above != null && above['workspace'] != null) {
+      final BeakPubspec? above = BeakPubspec.readIn(parent);
+      if (above != null && above.isWorkspaceRoot) {
         return _dependsOnServerpod(above) ||
             _membersUseServerpod(parent, above);
       }
@@ -631,39 +527,16 @@ $gitignoreEnd
 
   /// Whether a member of the workspace [pubspec] declares in [root] depends on
   /// Serverpod. A member that is missing or unreadable is skipped.
-  static bool _membersUseServerpod(Directory root, YamlMap pubspec) {
-    final Object? members = pubspec['workspace'];
-    if (members is! List) {
-      return false;
-    }
-    for (final member in members) {
-      final YamlMap? memberPubspec = _pubspecIn(
-        Directory(p.join(root.path, '$member')),
-      );
-      if (memberPubspec != null && _dependsOnServerpod(memberPubspec)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /// The pubspec in [directory], or `null` when it has none that parses.
-  static YamlMap? _pubspecIn(Directory directory) {
-    final file = File(p.join(directory.path, 'pubspec.yaml'));
-    return file.existsSync() ? _pubspecOf(file.readAsStringSync()) : null;
-  }
+  static bool _membersUseServerpod(Directory root, BeakPubspec pubspec) =>
+      pubspec.workspaceMembers.any((member) {
+        final BeakPubspec? memberPubspec = BeakPubspec.readIn(
+          Directory(p.join(root.path, member)),
+        );
+        return memberPubspec != null && _dependsOnServerpod(memberPubspec);
+      });
 
   /// Whether [pubspec] depends on `serverpod` or one of its packages.
-  static bool _dependsOnServerpod(YamlMap pubspec) {
-    for (final section in const ['dependencies', 'dev_dependencies']) {
-      if (pubspec[section] case final YamlMap packages) {
-        if (packages.keys.any(
-          (name) => '$name' == 'serverpod' || '$name'.startsWith('serverpod_'),
-        )) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
+  static bool _dependsOnServerpod(BeakPubspec pubspec) => pubspec
+      .dependencyNames
+      .any((name) => name == 'serverpod' || name.startsWith('serverpod_'));
 }
