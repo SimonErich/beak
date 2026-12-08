@@ -108,7 +108,7 @@ The parser, the review and the recovery paths have package tests:
 
 ```bash
 cd packages/beak_frontend
-flutter test test/src/form/beak_import_view_test.dart
+flutter test test/src/form/beak_batch_views_test.dart
 ```
 
 The run ends with `All tests passed!`. To try it, run the shop (API on port 8080), open Operations, paste `Name,Description` followed by two rows into the category import, and press Preview import. Then select two products, choose "Stop selling" from the selection bar and check the review lists both.
@@ -117,8 +117,11 @@ The run ends with `All tests passed!`. To try it, run the shop (API on port 8080
 
 | Symbol | Where it is documented |
 | --- | --- |
-| `BeakImportDefinition`, `BeakBulkEdit`, `BeakFieldChange`, `BeakBatchRepository` | `packages/beak_frontend/lib/src/data/beak_record_batch.dart` |
-| `BeakImportView`, `BeakBulkEditView` | `packages/beak_frontend/lib/src/form/beak_import_view.dart` |
+| `BeakImportDefinition` | `packages/beak_frontend/lib/src/data/beak_import_definition.dart` |
+| `BeakBulkEdit` | `packages/beak_frontend/lib/src/data/beak_bulk_edit.dart` |
+| `BeakFieldChange`, `BeakBatchPreview`, `BeakBatchRow` | `packages/beak_frontend/lib/src/data/beak_batch_preview.dart` |
+| `BeakBatchRepository` | `packages/beak_frontend/lib/src/data/beak_batch_repository.dart` |
+| `BeakImportView`, `BeakBulkEditView` | `packages/beak_frontend/lib/src/form/beak_batch_views.dart` |
 | `BeakBulkAction.edit` | [Behavior and actions](../reference/behavior-and-actions.md#beakbulkaction) |
 | The `/api/commits` route each row uses | [Graph commits](../architecture/graph-commits.md), [REST API](../reference/rest-api.md) |
 

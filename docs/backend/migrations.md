@@ -26,24 +26,25 @@ beak migrate status   # what is applied and what is pending
 beak migrate          # apply everything pending, in one batch
 ```
 
-The verbs and flags (`--pretend`, `--step`, `down`, `fresh`, `refresh`) are in [CLI commands](../reference/cli-commands.md#beak-migrate). This page is about what to put in the files.
+The verbs and flags (`--pretend`, `--steps`, `down`, `fresh`, `refresh`) are in [CLI commands](../reference/cli-commands.md#beak-migrate). This page is about what to put in the files.
 
 ## What a migration is
 
 A migration extends worm's `Migration`, declares a `name`, and implements `upSchema(Schema)` and `downSchema(Schema)`. Import it through `package:beak/migrations.dart`, which also brings `BeakBlueprint`. (Worm's `Migration` has a raw `up(adapter)` and `down(adapter)` pair as well, for SQL you want to write yourself.)
 
-The `name` is what orders migrations. Beak's generated names are `yyyymmdd_hhmmss_snake_case`, and `beak prepare` lists the migrations sorted by that name. The two tables Beak needs for itself come first, because their names are older than yours:
+The `name` is what orders migrations. Beak's generated names are `yyyymmdd_hhmmss_snake_case`, and `beak prepare` lists your migrations sorted by that name. The migrations of the two tables Beak needs for itself come first, ahead of yours, in the order Beak added them:
 
 ```console
 $ beak migrate status
-Migration                             | Batch | Status
-------------------------------------------------------
-[ ] 20260926_000000_beak_commit_receipts  | -     | pending
-[ ] 20260927_000000_beak_outbox           | -     | pending
-[ ] 20260929_162002_create_products_table | -     | pending
+Migration                                       | Batch | Status
+----------------------------------------------------------------
+[ ] 20260926_000000_beak_commit_receipts            | -     | pending
+[ ] 20260927_000000_beak_outbox                     | -     | pending
+[ ] 20261205_000000_beak_commit_receipts_created_at | -     | pending
+[ ] 20260929_162002_create_products_table           | -     | pending
 ```
 
-`_beak_commit_receipts` holds the receipts of graph saves and `_beak_outbox` the durable effects. Both are private tables, never exposed as resources, and never pruned unless you call `BeakOutbox.prune` (see [Durable effects](durable-effects.md#operate-it)). The receipts table keeps no timestamp, so Beak cannot age its rows out. Worm keeps its own log in `worm_migrations`. If a migration must run after another one that sorts later, worm honours `dependsOn` (a list of migration names) and orders them with a stable topological sort.
+`_beak_commit_receipts` holds the receipts of graph saves and `_beak_outbox` the durable effects. Both are private tables, never exposed as resources, and never pruned unless you call `BeakOutbox.prune` (see [Durable effects](durable-effects.md#operate-it)) or `BeakCommitReceiptTable.prune`. The third migration adds `created_at` to the receipts, the time each one was written, which is what a receipt prune ages them by; receipts older than the column get the time the migration ran. Worm keeps its own log in `worm_migrations`. If a migration must run after another one that sorts later, worm honours `dependsOn` (a list of migration names) and orders them with a stable topological sort.
 
 ### Order
 
@@ -197,6 +198,7 @@ Its `upSchema` creates only what is absent. On the database the classes were rea
 $ beak migrate
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260929_164131_adopt_existing_schema
 ```
 
@@ -274,7 +276,7 @@ $ beak doctor             # "the database matches the schema classes"
 
 - `packages/beak_backend/lib/src/data/worm/beak_blueprint.dart`: `BeakBlueprint.defineColumns`, `defineColumn`, `defineForeignKeys`, `createPivot`, `definePivot`.
 - `packages/beak_backend/lib/src/data/worm/beak_baseline_migration.dart`: `BeakBaselineMigration`, `BeakIrreversibleMigrationException`.
-- `packages/beak_backend/lib/src/service/beak_commit_receipts_migration.dart` and `packages/beak_backend/lib/src/service/beak_outbox.dart`: Beak's own two migrations.
+- `packages/beak_backend/lib/src/service/beak_commit_receipts_migration.dart`, `packages/beak_backend/lib/src/service/beak_commit_receipts_created_at_migration.dart` and `packages/beak_backend/lib/src/service/beak_outbox.dart`: Beak's own three migrations.
 - `packages/beak_cli/lib/src/schema/beak_migration_emitter.dart` and `packages/beak_cli/lib/src/schema/beak_drift_migration_emitter.dart`: what `prepare` and `--from-drift` write.
 - [CLI commands](../reference/cli-commands.md#beak-makemigration) has the flags of `make:migration` and `migrate`.
 

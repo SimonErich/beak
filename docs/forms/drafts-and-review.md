@@ -142,7 +142,7 @@ The run ends with `All tests passed!`. To see the pieces, run Foodio (API on por
 | Symbol | Where it is documented |
 | --- | --- |
 | `BeakFormDrafts`, `BeakDraftStore`, `BeakMemoryDraftStore`, `BeakBrowserDraftStore` | `packages/beak_frontend/lib/src/form/beak_form_drafts.dart` |
-| `BeakDraftChange`, `BeakDraftChangeKind`, `BeakDraftConflict`, `BeakFieldExplanation` | `packages/beak_frontend/lib/src/form/beak_form_drafts.dart` |
+| `BeakDraftChange`, `BeakDraftChangeKind`, `BeakDraftConflict`, `BeakFieldExplanation`, `BeakFieldOrigin` | `packages/beak_frontend/lib/src/form/beak_draft_review.dart` |
 | `reviewBeforeSave`, `showInspector`, `drafts`, `showChangeBar` | [Screens and form layouts](../reference/screens-and-layouts.md#beakformscreen) |
 | `BeakFormHeader` | [Screens and form layouts](../reference/screens-and-layouts.md#beakformheader) |
 | `BeakFormSession` members: `reviewChanges`, `refreshForConflicts`, `resolveConflict`, `recover`, `explain` | `packages/beak_frontend/lib/src/form/beak_form_draft_runtime.dart`, `packages/beak_frontend/lib/src/form/beak_form_session.dart` |

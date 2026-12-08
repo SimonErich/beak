@@ -77,11 +77,12 @@ beak migrate fresh --seed
 $ beak migrate fresh --seed
   3 models · 2 resource classes · screens and overrides not applicable (lib/main.dart is authored)
   generated  1 of 8 files
-migrate:fresh complete (6 migration(s) applied).
+             lib/beak/server.g.dart
+migrate:fresh complete (7 migration(s) applied).
 seeded  ShopSeeder
 ```
 
-`fresh` dropped every table, ran all six migrations from the first (including the `AddCategoryToProducts` guard from chapter 3, which finds `category_id` already there and does nothing), and `--seed` ran the seeder. Run the seeder once more:
+`fresh` dropped every table, ran all seven migrations from the first (including the `AddCategoryToProducts` guard from chapter 3, which finds `category_id` already there and does nothing), and `--seed` ran the seeder. Run the seeder once more:
 
 ```bash
 beak seed
@@ -262,13 +263,14 @@ Migration                                        | Batch | Status
 -----------------------------------------------------------------
 [x] 20260926_000000_beak_commit_receipts             | 1     | applied
 [x] 20260927_000000_beak_outbox                      | 1     | applied
+[x] 20261205_000000_beak_commit_receipts_created_at  | 1     | applied
 [x] 20260929_174129_create_categories_table          | 1     | applied
 [x] 20260929_174339_create_products_table            | 1     | applied
 [x] 20260929_174548_create_category_attributes_table | 1     | applied
 [x] 20260929_174611_add_category_to_products         | 1     | applied
 ```
 
-Six applied, all in batch 1 because `fresh` ran them together. Your timestamps differ. Your project now has data you can rebuild in seconds and an API you have called with nothing but `curl`. Next the panel gets shaped: better columns, filters, search and an overview page.
+Seven applied, all in batch 1 because `fresh` ran them together. Your timestamps differ. Your project now has data you can rebuild in seconds and an API you have called with nothing but `curl`. Next the panel gets shaped: better columns, filters, search and an overview page.
 
 ## Continue reading
 

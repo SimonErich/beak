@@ -8,7 +8,7 @@ status: stable
 
 # Package graph
 
-Your app depends on one package, `beak`. Behind it sit thirteen more under `packages/`, and the edges between them decide where a piece of code has to live. After this page you can say which package may import worm, which may import obers_ui, and what stops either from leaking.
+Your app depends on one package, `beak`. Behind it sit the other Beak packages under `packages/`, and the edges between them decide where a piece of code has to live. After this page you can say which package may import worm, which may import obers_ui, and what stops either from leaking.
 
 ## The idea in one picture
 
@@ -32,6 +32,8 @@ flowchart TD
   S3[beak_storage_s3] -.-> CORE
   FTP[beak_storage_ftp] -.-> CORE
   GABEL[beak_theme_gabel] -.-> FE
+  TESTF[beak_test_flutter] -.-> FE
+  TESTF -.-> TEST
   SP[beak_serverpod] -.-> CORE
   SPF[beak_serverpod_flutter] -.-> FE
   SPF -.-> SP
@@ -55,6 +57,7 @@ Two packages float free of the Beak edges. `beak_cli` and `beak_serverpod_genera
 | `beak_backend` | Dart VM (Shelf) | `beak_core`, `beak_image` | `shelf`, `shelf_router`, `shelf_multipart`, `worm`, `worm_postgres`, `worm_sqlite`, `crypto`, `mime` |
 | `beak_frontend` | Flutter | `beak_core` | `obers_ui`, `obers_ui_autoforms`, `obers_ui_charts`, `signals`, `get_it`, `go_router`, `flutter_hooks` |
 | `beak_test` | pure Dart | `beak_core` | `test` |
+| `beak_test_flutter` | Flutter | `beak_core`, `beak_frontend`, `beak_test` | `flutter_test`, `go_router`, `obers_ui`, `signals` |
 | `beak_image` | pure Dart | `beak_core` | `image` |
 | `beak_storage_s3` | pure Dart | `beak_core` | `http`, `crypto` |
 | `beak_storage_ftp` | pure Dart | `beak_core` | none, plain sockets |
@@ -108,9 +111,9 @@ It holds what both sides speak: columns, rules, relationships, the query spec, `
 - `beak_cli` uses the drivers for `beak introspect` and the drift check in `beak doctor`, a build-time tool talking to a database.
 - `beak_serverpod_server` writes a worm adapter over a Serverpod session, covered in [The data source seam](data-source-seam.md).
 
-#### Only `beak_frontend` imports obers_ui
+#### obers_ui stays on the panel side
 
-It never touches `dart:io` or Shelf. `beak` depends on the three obers_ui packages as well, only to re-export them from `ui.dart` and `charts.dart`, so an app composing its own screens does not add three dependencies and keep their versions in step. All three are pinned to one commit of the `obers_ui` repository.
+`beak_frontend` builds the panel on obers_ui and never touches `dart:io` or Shelf. Three more packages depend on obers_ui, all on the panel side: `beak` only re-exports it from `ui.dart` and `charts.dart`, so an app composing its own screens does not add three dependencies and keep their versions in step; `beak_theme_gabel` themes its components; and `beak_test_flutter` pumps panels in widget tests. All of them pin the three packages to one commit of the `obers_ui` repository.
 
 #### Storage drivers are plug-ins
 

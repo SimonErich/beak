@@ -72,7 +72,7 @@ Authentication is one interface, called by the auth middleware on every request:
 
 `authSessions:` on `defaults.build` mounts `POST /api/auth/login`, `POST /api/auth/logout` and `GET /api/auth/me`, and installs a `TokenSessionAuthGuard` over the same store, so the tokens it issues are the tokens it checks. Pass `authGuard:` only to identify callers another way (a JWT, a gateway header); an explicit guard takes over.
 
-`BeakAuthSessions` takes a `TokenSessionStore`, a list of `BeakUserAccount`s and a `secret`. Each account stores `hashBeakPassword(password, secret: secret)`, an HMAC-SHA256 under that secret, and never the password. Beak has no environment variable for the secret. Read yours through `defaults.environment`, so a test that injects an environment injects it here too. An empty secret, or two accounts with one username, fails at startup with a `BeakConfigurationException`, so one account can never silently replace another.
+`BeakAuthSessions` takes a `TokenSessionStore`, a list of `BeakUserAccount`s and a `secret`. Each account stores `hashBeakPassword(password, secret: secret)`, a salted PBKDF2-HMAC-SHA256 hash (`pbkdf2-sha256$<iterations>$<salt>$<hash>`, 100,000 iterations by default, the secret mixed in as a pepper), and never the password. Login verifies in its own isolate; a hash an older version stored (unsalted HMAC-SHA256) still verifies, and `onPasswordRehash` receives a fresh hash to persist after such a sign-in. Nothing throttles login attempts. Beak has no environment variable for the secret. Read yours through `defaults.environment`, so a test that injects an environment injects it here too. An empty secret, or two accounts with one username, fails at startup with a `BeakConfigurationException`, so one account can never silently replace another.
 
 ```console
 $ curl -s -X POST localhost:8392/api/auth/login -H 'content-type: application/json' \
@@ -89,7 +89,7 @@ The default `InMemoryTokenSessionStore` gives every session 12 hours from login 
 | Property | What it is |
 | --- | --- |
 | Accounts | A list built at boot: no user table, no password change, no disabling one without a deploy |
-| Password hash | One shared secret, no per-user salt, no work factor. Compared in constant time, for an unknown username too |
+| Password hash | Salted PBKDF2-HMAC-SHA256, 100,000 iterations by default, with the shared secret as a pepper. Compared in constant time, for an unknown username too. A hash from an older version still verifies and is offered for re-hashing |
 | Login attempts | Not counted, throttled or locked out |
 | Sessions | Per process, so a second instance does not know the first one's tokens |
 
@@ -225,7 +225,7 @@ A hidden field is neither readable nor writable for those callers, and it only n
 What a `false` from `canReadField` does, everywhere:
 
 - The value is removed from responses and from eager-loaded relationships.
-- A filter, sort, search or aggregate that names the field is refused with `401` or `403`. It is not ignored, because an ignored filter would still tell the caller something.
+- A filter, sort or aggregate that names the field is refused with `401` or `403`. It is not ignored, because an ignored filter would still tell the caller something. A search is the exception: it drops the unreadable columns and runs over the readable ones, and is refused only when none is readable.
 - The column is left out of CSV exports, header included.
 - A relationship and its linking foreign key share one boundary. Reading, filtering or loading through a relationship needs both, and a belongs-to write needs the alias and the key even when the client sends only the key.
 
@@ -245,7 +245,7 @@ The check runs inside the graph commit, before the command's own availability te
 
 ## Uploads
 
-Uploading a file needs `canCreate` and write access to the column. Removing one needs `canDeleteUpload`, which under `BeakPolicies` is the `delete` part. Resolving a stored key's URL needs `canView`, read access to the column, and, when the model has a row scope, a visible record that references the key. `BeakUploadReadPolicy.canViewUpload` adds a key-aware check on top, for a hand-written policy.
+Uploading a file needs `canCreate` or update access to the model, and write access to the column. Removing one needs `canDeleteUpload`, which under `BeakPolicies` is the `delete` part, and, when the model has a row scope, no record outside that scope may reference the key (trashed records count), so a fresh upload nobody references can still be discarded. Resolving a stored key's URL needs `canView`, read access to the column, and, when the model has a row scope, a visible record that references the key. `BeakUploadReadPolicy.canViewUpload` adds a key-aware check on top, for a hand-written policy.
 
 A URL, once handed out, is only as private as the storage behind it. The local driver and a public bucket serve it to anyone who holds it. [Uploads and storage wiring](uploads-and-storage-wiring.md) has the details.
 

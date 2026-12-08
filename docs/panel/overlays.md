@@ -106,7 +106,7 @@ A toast is fire and forget. The level is `info`, `success`, `warning` or `error`
 
 A confirmation is the right tool when the answer changes what happens. For a delete the user is likely to want back, an undo window costs less. `BeakOptimistic` wraps obers_ui's `OiOptimisticAction`: apply the change locally now, show an undo snackbar with the message, and call the backend only when the window passes.
 
-```dart title="packages/beak_frontend/lib/src/data/optimistic.dart"
+```dart title="packages/beak_frontend/lib/src/data/beak_optimistic.dart"
 static Future<bool> mutate(
   BuildContext context, {
   required VoidCallback apply,

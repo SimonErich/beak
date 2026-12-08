@@ -464,7 +464,7 @@ Mounted under `/api/auth` when the server is built with `BeakAuthSessions`. They
 
 Wrong credentials are `401 Invalid username or password.`; a missing string in the body is a `422`. Logout without a `Bearer` header is `401`, and so is logging out with a token that is already revoked. `me` without a session is `401 Sign in to continue.`
 
-Passwords are compared as an HMAC-SHA256 hash under the server's secret (`hashBeakPassword`). Tokens are opaque and live in a `TokenSessionStore`; the default `InMemoryTokenSessionStore` keeps them in process memory for 12 hours and loses them on restart. A guard resolves the principal on every request. With no `Authorization` header the request is anonymous, and the policy decides.
+Passwords are verified against a salted PBKDF2-HMAC-SHA256 hash (`hashBeakPassword`), with the server's secret mixed in. Nothing throttles login attempts. Tokens are opaque and live in a `TokenSessionStore`; the default `InMemoryTokenSessionStore` keeps them in process memory for 12 hours and loses them on restart. A guard resolves the principal on every request. With no `Authorization` header the request is anonymous, and the policy decides.
 
 ## Health probes
 
@@ -514,6 +514,9 @@ Every failure is one JSON object. `beakErrorMappingMiddleware` maps the sealed `
 - `%`, `_` and `\` in `contains`, `startsWith`, `endsWith` and search terms match themselves. In a `like` or `ilike` operand, which is a pattern, `%` and `_` are wildcards and a backslash escapes the next character: `50\%` matches the text `50%`.
 - Timestamps in a spec travel as UTC instants, `2026-06-01T12:30:45.123Z`, whatever zone the client built them in.
 - A dotted sort key such as `category.name`, and an aggregate or summary column reached through a relationship, is a `422`. Sort by a column of the queried table.
+- A summary that groups by the primary key or a `unique` column is a `422` (`Summary group "id" holds a different value in every row; group by a column that rows share.`): it would return one group per row, up to the `limit`.
+- A `search` that names columns the caller may not read runs over the readable ones. When none is readable it is refused with `403`, as before.
+- A graph-commit receipt stores the plan without password values.
 - `If-Unmodified-Since` guards `PATCH` only. Graph commits carry their own `expectedUpdatedAt`.
 - Behind the Serverpod admin app the `/api` routes run through a tunnel with the same paths and bodies. `/api/auth/**`, the probes and the file route are not forwarded, see [Serverpod](../serverpod/index.md).
 
@@ -521,7 +524,7 @@ Every failure is one JSON object. `beakErrorMappingMiddleware` maps the sealed `
 
 - `packages/beak_backend/lib/src/endpoints/beak_resource_router.dart` mounts everything (`beakApiRouter`, `beakResourceRouter`).
 - `packages/beak_backend/lib/src/endpoints/crud_handlers.dart` holds the resource handlers.
-- `packages/beak_backend/lib/src/endpoints/commit_router.dart` and `packages/beak_backend/lib/src/service/beak_graph_commit_service.dart` implement the commit routes.
+- `packages/beak_backend/lib/src/endpoints/commit_router.dart` and `packages/beak_backend/lib/src/service/commit/beak_graph_commit_service.dart` implement the commit routes.
 - `packages/beak_backend/lib/src/endpoints/health_router.dart` and `packages/beak_backend/lib/src/endpoints/local_uploads_router.dart` hold the probes and the local file route.
 - `packages/beak_backend/lib/src/export/export_router.dart` and `packages/beak_backend/lib/src/uploads/upload_handler.dart` hold the export and upload handlers.
 - `packages/beak_backend/lib/src/auth/auth_router.dart` holds login, logout and `me`.

@@ -37,7 +37,7 @@ beak migrate
 beak dev
 ```
 
-`beak migrate` applies three migrations. Two are the framework's own tables (save receipts and the outbox), the third is yours:
+`beak migrate` applies four migrations. Three are the framework's own (save receipts, the outbox and a creation-time column on the receipts), the fourth is yours:
 
 ```console
 $ beak migrate
@@ -45,6 +45,7 @@ $ beak migrate
   generated  up to date (8 files)
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260727_160744_create_notes_table
 ```
 

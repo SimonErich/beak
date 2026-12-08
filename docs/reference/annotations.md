@@ -365,8 +365,6 @@ const BelongsToMany({
   this.foreignPivotKey,
   this.relatedPivotKey,
   this.searchOn = const <Symbol>[],
-  this.allowCreate = false,
-  this.maxAllowed,
   this.onDelete = BeakOnDelete.cascade,
   this.inverse = true,
 });
@@ -379,8 +377,6 @@ const BelongsToMany({
 | `foreignPivotKey` | `String?` | singular owner table plus `_id` | Pivot column pointing at this table. |
 | `relatedPivotKey` | `String?` | singular related table plus `_id` | Pivot column pointing at the related table. |
 | `searchOn` | `List<Symbol>` | `[]` (the related display column) | Fields the picker searches. Checked like `BelongsTo.searchOn`. |
-| `allowCreate` | `bool` | `false` | The relation manager may create related records inline. |
-| `maxAllowed` | `int?` | `null` | Highest number of related records. |
 | `onDelete` | `BeakOnDelete` | `BeakOnDelete.cascade` | What happens to the pivot rows when this row is deleted. |
 | `inverse` | `bool` | `true` | `false` stops Beak generating the mirrored relationship. |
 
@@ -427,10 +423,10 @@ enum BeakHandling {
 | `area` | `String?` | `null` | The `generate.areas` entry whose roles read and write the model |
 | `list` | `BeakHandling` | `stock` | `stock` (every row) or `custom` (the handler's `scope`) |
 | `create`, `update`, `delete` | `BeakHandling` | `off` | How each write runs; `derived` is for create and update only |
-| `commands` | `List<String>` | `[]` | Model commands the server handler runs; each is saved as an update that changes no field |
-| `access` | `Map<String, List<String>>` | `{}` | Roles that replace the area's for `read`, `write`, `create`, `update` or `delete` |
+| `commands` | `List<BeakCommand>` | `[]` | Model commands the server handler runs (`BeakCommand('restock')`); each is saved as an update that changes no field |
+| `access` | `Map<BeakAccessOperation, List<String>>` | `{}` | Roles that replace the area's for one operation: `{BeakAccessOperation.delete: ['owner']}`. The keys are `read`, `write`, `create`, `update` and `delete` |
 | `reason` | `String?` | `null` | Why the writes are closed; required on a model that opens none |
-| `restoreKey` | `List<String>?` | detected | The fields that identify a soft-deleted row to restore |
+| `restoreKey` | `List<Symbol>?` | detected | The fields that identify a soft-deleted row to restore (`[#sku]`) |
 
 `@ServerpodAdminModel.editable(area:)` opens stock create, update and delete in one
 word. Every other model starts read only.

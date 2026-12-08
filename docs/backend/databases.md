@@ -53,6 +53,7 @@ beak dev
 $ beak migrate
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260929_162002_create_products_table
 $ beak seed
 seeded  ProductSeeder
@@ -68,7 +69,7 @@ The URL carries the credentials, and `BeakBackendConfig.toString` prints the URL
 | --- | --- | --- |
 | Pool size | 10 connections | No variable. `adapterFromUrl(url, poolSize: n)` takes one if you build the adapter yourself |
 | Connecting | Lazy: the pool opens on first use | A wrong password or an unreachable host appears at the first query, which is usually `beak migrate` |
-| TLS | On for `?sslmode=require`, off for anything else | `sslmode=require` is the only value read. `verify-full` leaves TLS off, so check certificates at the network layer |
+| TLS | `sslmode` read as libpq reads it: `disable` and `allow` (or none) are plain TCP, `prefer` and `require` encrypt, `verify-ca` and `verify-full` also verify the certificate and host name | An unknown `sslmode` is refused rather than turning TLS off. `prefer` fails against a server without TLS instead of falling back |
 | Schema | `public` | Not configurable |
 | Port | `5432` when the URL has none | Name it in the URL |
 
@@ -120,9 +121,10 @@ If your backend is a Serverpod server, none of this page applies: Serverpod owns
 $ beak migrate status
 Migration                             | Batch | Status
 ------------------------------------------------------
-[x] 20260926_000000_beak_commit_receipts  | 1     | applied
-[x] 20260927_000000_beak_outbox           | 1     | applied
-[x] 20260929_162002_create_products_table | 1     | applied
+[x] 20260926_000000_beak_commit_receipts            | 1     | applied
+[x] 20260927_000000_beak_outbox                     | 1     | applied
+[x] 20261205_000000_beak_commit_receipts_created_at | 1     | applied
+[x] 20260929_162002_create_products_table           | 1     | applied
 ```
 
 With the server running, `/readyz` proves the same from the outside:

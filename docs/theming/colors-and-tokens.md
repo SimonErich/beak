@@ -28,14 +28,10 @@ Beak has two color vocabularies. Your schema and your blocks speak in seven sema
 | `info` | `info` | `info.base` | secondary button |
 | `muted` | `neutral` | `textMuted` | secondary button |
 
-`secondary` is the one name that differs: it means the theme's `accent` swatch. The badge column is this function, and the direct column is the function under it:
+`secondary` is the one name that differs: it means the theme's `accent` swatch. One extension holds both columns, `badge` for the badge and `resolve` for the direct color:
 
-```dart title="packages/beak_frontend/lib/src/table/column_cell_renderer.dart"
---8<-- "packages/beak_frontend/lib/src/table/column_cell_renderer.dart:oiBadgeColorFor"
-```
-
-```dart title="packages/beak_frontend/lib/src/blocks/views/beak_record_readers.dart"
---8<-- "packages/beak_frontend/lib/src/blocks/views/beak_record_readers.dart:resolveBeakColor"
+```dart title="packages/beak_frontend/lib/src/common/beak_color_theme.dart"
+--8<-- "packages/beak_frontend/lib/src/common/beak_color_theme.dart:BeakColorTheme"
 ```
 
 Action buttons only distinguish `primary` and `error`. An action declared with `BeakColor.success` renders as a secondary button, not a green one.
@@ -117,7 +113,7 @@ Open the Aviary's Content blocks page, look at the Badges card, and press the th
 
 ```console
 $ cd packages/beak_frontend
-$ flutter test --no-pub test/src/table/column_cell_renderer_test.dart --plain-name "BeakColor"
+$ flutter test --no-pub test/src/table/beak_cell_renderer_test.dart --plain-name "BeakColor"
 enum badges use the configured BeakColor and label
 every BeakColor maps onto an obers badge color
 All tests passed!
@@ -131,7 +127,8 @@ The Gabel package keeps a golden of a small showcase in each mode (`packages/bea
 | --- | --- |
 | `BeakColor` | `primary`, `secondary`, `success`, `warning`, `error`, `info`, `muted`. |
 | `Badges<T>` | Schema annotation: `Map<T, BeakColor>` for an enum field. |
-| `oiBadgeColorFor(BeakColor)` | The badge mapping, exported by `beak_frontend`. |
+| `BeakColorTheme` | Extension on `BeakColor`: `badge`, `resolve(context)`, `colorOf(colors)`, `swatchOf(colors)`. |
+| `oiBadgeColorFor(BeakColor)` | The badge mapping as a function; the same as `color.badge`. |
 | `OiColorSwatch` | `base`, `light`, `dark`, `muted`, `foreground`; `OiColorSwatch.from(base)` derives the rest. |
 | `OiColorScheme.copyWith` | Every slot listed above, plus `chart`. |
 | `OiBadgeThemeData(useSwatchColors:)` | Chooses the soft-badge recipe. |

@@ -74,6 +74,7 @@ BeakServeHost beakHost({Map<String, String>? environment}) => BeakServeHost(
   migrations: const [
     BeakCommitReceiptsMigration(),
     BeakOutboxMigration(),
+    BeakCommitReceiptsCreatedAtMigration(),
     CreateNotesTable(),
   ],
   seeders: const [],
@@ -82,7 +83,7 @@ BeakServeHost beakHost({Map<String, String>? environment}) => BeakServeHost(
 
 `BeakServeHost` owns the lifecycle. It resolves the environment (`.env` overlaid by the process environment) into a `BeakBackendConfig`, opens the adapter the `DATABASE_URL` scheme names, resolves the upload driver, builds the server and binds the port. With nothing configured that is a SQLite file `beak.db` beside the project, port `8080`, host `0.0.0.0` and local-disk uploads, so a first run needs no Docker and no `.env`.
 
-`BeakCommitReceiptsMigration` and `BeakOutboxMigration` at the top of the list are Beak's own framework tables. Yours follow, ordered by their declared `name` with a create-table migration moved behind the tables its foreign keys point at.
+`BeakCommitReceiptsMigration`, `BeakOutboxMigration` and `BeakCommitReceiptsCreatedAtMigration` at the top of the list create Beak's own framework tables. Yours follow, ordered by their declared `name` with a create-table migration moved behind the tables its foreign keys point at.
 
 `serve()` and `runCli()` are the two ways in, and both use the same registry and migration list, so the schema and the API cannot come from different sources. `bin/migrate.dart` is one line: `exit(await beakHost().runCli(args))`.
 
@@ -139,7 +140,7 @@ The body is `{code, message, fieldErrors?, requestId?}`. Validation failures car
 | `BeakTransportException` | 502 | an unexpected response or a failed tunnel; mainly raised on the client, but the switch is exhaustive |
 | anything else | 500 | opaque, sent to `onUnexpectedError` |
 
-Untyped failures are opaque, and so are a `BeakStorageException`, whose message quotes the system behind the driver (the caller gets `File storage failed.`), and a `BeakInternalException` (the caller gets `Internal server error.`). `onUnexpectedError` gets the original in each case. A `BeakConfigurationException` is the one typed `500` whose message goes to the client as written, which is convenient when a request is misconfigured. [Exceptions](../reference/exceptions.md) has the full family, and [Results and errors](../concepts/results-and-errors.md) shows how the client turns the envelope back into a typed exception.
+Untyped failures are opaque, and so are three typed ones: a `BeakStorageException`, whose message quotes the system behind the driver (the caller gets `File storage failed.`), a `BeakConfigurationException`, whose message describes how the server is wired (the caller gets `Server configuration error.`), and a `BeakInternalException` (the caller gets `Internal server error.`). Each keeps its code, and `onUnexpectedError` gets the original in each case. [Exceptions](../reference/exceptions.md) has the full family, and [Results and errors](../concepts/results-and-errors.md) shows how the client turns the envelope back into a typed exception.
 
 ### The Handler: authorize, parse, delegate
 

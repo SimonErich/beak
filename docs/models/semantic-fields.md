@@ -46,7 +46,7 @@ The meanings, what they store and what the reader sees:
 | `BeakDecimal` | `BeakDecimal` | Integer units at the scale | Localized number at its own scale |
 | `BeakSemantic.exactDecimal(scale: n)` | `BeakDecimal` | Integer units | Same, with the scale you choose |
 | `BeakSemantic.money(...)` | `BeakDecimal` | Integer units | Amount with its currency |
-| `BeakSemantic.percentage(scale: n)` | `double` | As the column | Percent, `n` being the stored value for 100% |
+| `BeakSemantic.percentage(percentageScale: n)` | `double` | As the column | Percent, `n` being the stored value for 100% |
 | `BeakSemantic.quantity(unit: 'kg')` | `int` or `double` | As the column | Number plus the unit |
 | `BeakSemantic.fileSize()` | `int` | Integer bytes | Binary units (KiB, MiB) |
 | `List<String>`, `List<int>`, `List<double>`, `List<bool>` | Typed list | JSON text | Items joined with commas |
@@ -94,8 +94,8 @@ Percentages come in three shapes, and the field says which:
 
 | You store | Declare | 2.5% is stored as |
 | --- | --- | --- |
-| A ratio | `double` with `percentage(scale: 1)` | `0.025` |
-| Percentage points | `double` with `percentage(scale: 100)` | `2.5` |
+| A ratio | `double` with `percentage(percentageScale: 1)` | `0.025` |
+| Percentage points | `double` with `percentage(percentageScale: 100)` | `2.5` |
 | An exact rate | `BeakDecimal` with `exactDecimal(scale: 2)` and `suffix: '%'` | `250` at scale 2 |
 
 The scale is the stored value that means 100%. The editor always shows percent, so an administrator types `2.5` in all three, and the codec converts. For the ratio shape, `beak prepare` adds `precision: 4` so the column keeps `0.025`, unless you pass a precision yourself. The shop's tax rate uses the third shape, which is the one to pick when the rate goes into a calculation (the shop's `ratePercent` feeds `percentOf` above).

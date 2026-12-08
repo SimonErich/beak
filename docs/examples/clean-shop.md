@@ -37,7 +37,7 @@ beak seed
 beak dev
 ```
 
-`beak migrate` runs the two framework migrations and then the shop's own, in name order. The shop has 22 of its own, in `lib/migrations/`:
+`beak migrate` runs the three framework migrations and then the shop's own, in name order. The shop has 22 of its own, in `lib/migrations/`:
 
 ```console
 $ beak migrate
@@ -45,6 +45,7 @@ $ beak migrate
   generated  up to date (25 files)
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260926_201252_create_companies_table
 migrated  20260926_201253_create_users_table
 ...

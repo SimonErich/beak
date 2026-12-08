@@ -239,7 +239,7 @@ These are the imports that do not go through `package:beak`. An app rarely needs
 | `package:beak_theme_gabel/beak_theme_gabel.dart` | `beak_theme_gabel` | Flutter, `obers_ui` | `GabelTheme`, `GabelLight`, `GabelDark`, `gabelNumericBodyStyle` and its siblings, `gabelIconSources`, the `gabelSansFamily` and `gabelMonoFamily` constants |
 | `package:beak_theme_gabel/testing.dart` | `beak_theme_gabel` | Flutter | `loadGabelFonts` |
 | `package:beak_serverpod/beak_serverpod.dart` | `beak_serverpod` | pure Dart | `ServerpodResource`, `ServerpodModel`, `ServerpodField`, `ServerpodDataSource`, the codecs and exception mapper |
-| `package:beak_serverpod/schema.dart` | `beak_serverpod` | pure Dart | `package:beak_core/schema.dart` plus the definition-class annotations `ServerpodModel`, `CommandInput`, `ReadOnly`, `Hidden` and `BeakHandling` |
+| `package:beak_serverpod/schema.dart` | `beak_serverpod` | pure Dart | `package:beak_core/schema.dart` plus the definition-class annotations `ServerpodAdminModel`, `CommandInput`, `ReadOnly`, `Hidden`, `BeakHandling` and `BeakAccessOperation` |
 | `package:beak_serverpod/wire.dart` | `beak_serverpod` | pure Dart | `BeakWireRequest`, `BeakWireResponse`, `BeakTunnelHttpClient`, `BeakTunnelDispatch`, the tunnel fault types |
 | `package:beak_serverpod_flutter/beak_serverpod_flutter.dart` | `beak_serverpod_flutter` | Flutter, `serverpod_client` | `ServerpodAuthAdapter`, `serverpodBeakDataSource`, `ServerpodAuthExceptionMapper`, and everything in `tunnel.dart` |
 | `package:beak_serverpod_flutter/tunnel.dart` | `beak_serverpod_flutter` | `serverpod_client`, no Flutter | `wire.dart` plus `ServerpodBeakHttpClient`, for Dart VM tools and tests |
@@ -277,7 +277,7 @@ These are the imports that do not go through `package:beak`. An app rarely needs
 - `packages/beak_core/lib/beak_core.dart`, `schema.dart` and `io.dart` are the three core libraries.
 - `packages/beak_frontend/lib/beak_frontend.dart` and `packages/beak_backend/lib/beak_backend.dart` are the two halves behind `panel.dart` and `server.dart`.
 - `tool/check_web_safe.dart` and `tool/check_no_material.dart` are the guards.
-- `packages/beak_cli/lib/src/commands/doctor_command.dart` holds the project-level web check (`serverImportChecks`).
+- `packages/beak_cli/lib/src/commands/doctor/server_import_checks.dart` holds the project-level web check (`serverImportChecks`).
 
 ## Continue reading
 

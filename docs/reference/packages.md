@@ -9,7 +9,7 @@ search: {boost: 2}
 
 # Packages
 
-Twenty-one packages live under `packages/`: fourteen Beak packages and seven vendored worm packages. An app installs one of them, `beak`. This page says what the others are, what they depend on, and which you add yourself.
+Every package in the tables below lives under `packages/`: the Beak packages and the vendored worm packages. An app installs one of them, `beak`. This page says what the others are, what they depend on, and which you add yourself.
 
 ## Import
 
@@ -88,7 +88,7 @@ A pubspec dependency costs nothing on its own, since only imports reach the comp
 
 | Package | Owns | Beak dependencies | Third-party of note |
 | --- | --- | --- | --- |
-| `beak_cli` | The `beak` executable: scaffolding, `prepare`, `dev`, `migrate`, `seed`, `introspect`, `eject`, `docs`, `agents`, `doctor`. Generates source as text and reads yours with the analyzer, so it imports no Beak package. See [CLI commands](cli-commands.md). | none | `analyzer`, `args`, `dart_style`, `yaml`, `yaml_edit`, `pub_semver`, `crypto`, `worm`, `worm_postgres`, `worm_sqlite` (to read a live schema) |
+| `beak_cli` | The `beak` executable: `create`, `init`, `prepare`, `generate`, `dev`, `migrate`, `seed`, `introspect`, `eject`, `docs`, `agents`, `doctor` and the `make:resource`, `make:definition` and `make:migration` scaffolds. Generates source as text and reads yours with the analyzer, so it imports no Beak package. See [CLI commands](cli-commands.md). | none | `analyzer`, `args`, `dart_style`, `path`, `yaml`, `yaml_edit`, `pub_semver`, `crypto`, `worm`, `worm_postgres`, `worm_sqlite` (to read a live schema) |
 | `beak_image` | `ImageTransformRunner`: executes the resize, re-encode and thumbnail steps of an image column. `beak_core` defines the steps and ships no codec. | `beak_core` | `image` |
 | `beak_storage_s3` | `S3StorageDriver` for AWS S3 and MinIO, `registerS3Storage`. It signs its own requests (SigV4) over `http` and `crypto`, so it drags in no S3 SDK | `beak_core` | `http`, `crypto` |
 | `beak_storage_ftp` | `FtpStorageDriver` over plain sockets, `registerFtpStorage`. FTP has no expiring links, so files are served from a configured public base URL. | `beak_core` | none |
@@ -210,10 +210,10 @@ Beak pins `obers_ui`, `obers_ui_autoforms` and `obers_ui_charts` by git commit, 
   obers_ui:
     git:
       url: https://github.com/SimonErich/obers_ui
-      ref: 2cecec0f724cfc0b2cdd36aae46396960008f80e
+      ref: 2b99629135f1939567fc5e2351824196d86c4c34
 ```
 
-Two pubspecs declare the three dependencies: `packages/beak/pubspec.yaml` and `packages/beak_frontend/pubspec.yaml`. `packages/beak_theme_gabel/pubspec.yaml` declares `obers_ui` alone, with the same ref. Examples and apps get them through `beak`. `test/obers_ui_pin_test.dart` fails if a pubspec under `packages/` or `examples/` points at a path above the repo root, or if the SHA differs anywhere. To work against a local checkout run `melos run link-obers-ui`, see [Working with obers_ui](../contributing/working-with-obers-ui.md).
+Two pubspecs declare the three dependencies: `packages/beak/pubspec.yaml` and `packages/beak_frontend/pubspec.yaml`. `packages/beak_theme_gabel/pubspec.yaml` and `packages/beak_test_flutter/pubspec.yaml` declare `obers_ui` alone, with the same ref. Examples and apps get them through `beak`. `test/obers_ui_pin_test.dart` fails if a pubspec under `packages/` or `examples/` points at a path above the repo root, or if the SHA differs anywhere. To work against a local checkout, see [Working with obers_ui](../contributing/working-with-obers-ui.md).
 
 ## Versions
 
@@ -230,7 +230,7 @@ All Beak packages share one version and move together. Each barrel that has a co
 | `beakCliVersion` | `'0.9.0'` | `packages/beak_cli/lib/src/version.dart`, not exported by `beak_cli.dart` |
 | `beakReleaseRef` | `'v0.9.0'` | same file: the git ref `beak create` and `beak init` pin |
 
-`beak`, `beak_test` and the four Serverpod packages export no version constant. `beak_cli` keeps its constant equal to its pubspec with `packages/beak_cli/test/src/version_test.dart`. The worm packages are at 0.1.0. `beak --version` prints `beak 0.9.0`, and `beak doctor` warns when the CLI and the project's resolved Beak differ in major or minor version.
+`beak`, `beak_test`, `beak_test_flutter`, `beak_theme_gabel` and the four Serverpod packages export no version constant. `beak_cli` keeps its constant equal to its pubspec with `packages/beak_cli/test/src/version_test.dart`. The worm packages are at 0.1.0. `beak --version` prints `beak 0.9.0`, and `beak doctor` warns when the CLI and the project's resolved Beak differ in major or minor version.
 
 ## Skills
 
@@ -238,8 +238,8 @@ Packages ship workflows for coding agents as `packages/<package>/skills/<name>/S
 
 | Package | Skills |
 | --- | --- |
-| `beak` | `beak-add-business-rule`, `beak-add-resource`, `beak-adopt-database`, `beak-evolve-schema`, `beak-secure-api`, `beak-upgrade` |
-| `beak_frontend` | `beak-frontend-build-screens` |
+| `beak` | `beak-add-business-rule`, `beak-add-resource`, `beak-adopt-database`, `beak-evolve-schema`, `beak-secure-api`, `beak-serverpod-add-model`, `beak-serverpod-bind-write`, `beak-upgrade` |
+| `beak_frontend` | `beak-frontend-add-action`, `beak-frontend-add-detail-screen`, `beak-frontend-add-export`, `beak-frontend-add-form`, `beak-frontend-add-list`, `beak-frontend-add-page`, `beak-frontend-add-wizard`, `beak-frontend-build-screens`, `beak-frontend-theme` |
 | `beak_serverpod` | `beak-serverpod-setup` |
 
 ## Repository tooling
@@ -275,7 +275,7 @@ Contributor detail is in [Dev infrastructure](../contributing/dev-infrastructure
 ## Source
 
 - `packages/*/pubspec.yaml` are the source of every version, description and dependency above.
-- `packages/beak/pubspec.yaml` and `packages/beak_frontend/pubspec.yaml` hold the obers_ui pin.
+- `packages/beak/pubspec.yaml`, `packages/beak_frontend/pubspec.yaml`, `packages/beak_theme_gabel/pubspec.yaml` and `packages/beak_test_flutter/pubspec.yaml` hold the obers_ui pin.
 - `melos.yaml` and the root `pubspec.yaml` define the workspace and the scripts.
 - `tool/` holds the scripts the table above names; `test/` holds their tests and `test/obers_ui_pin_test.dart`.
 - `examples/*/beak.yaml` and `examples/*/README.md` give the ports.

@@ -54,7 +54,7 @@ Both halves are covered by frontend package tests: the review shows `Title: Befo
 
 ```console
 $ cd packages/beak_frontend
-$ flutter test test/src/form/beak_import_view_test.dart --plain-name 'bulk'
+$ flutter test test/src/form/beak_batch_views_test.dart --plain-name 'bulk'
 All tests passed!
 ```
 

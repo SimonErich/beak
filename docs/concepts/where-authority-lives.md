@@ -63,14 +63,14 @@ A form save is a `POST /api/commits`, and `BeakGraphCommitService` treats the pl
 
 Steps 3 and 5 are the two worth reading. The authorization comes first on purpose, so application code never runs for a write the principal may not make:
 
-```dart title="packages/beak_backend/lib/src/service/beak_graph_commit_service.dart"
---8<-- "packages/beak_backend/lib/src/service/beak_graph_commit_service.dart:prepareGraph"
+```dart title="packages/beak_backend/lib/src/service/commit/plan_preparation.dart"
+--8<-- "packages/beak_backend/lib/src/service/commit/plan_preparation.dart:prepareGraph"
 ```
 
 And the two hooks you can supply:
 
-```dart title="packages/beak_backend/lib/src/service/beak_graph_commit_service.dart"
---8<-- "packages/beak_backend/lib/src/service/beak_graph_commit_service.dart:BeakSavePlanHooks"
+```dart title="packages/beak_backend/lib/src/service/commit/save_hooks.dart"
+--8<-- "packages/beak_backend/lib/src/service/commit/save_hooks.dart:BeakSavePlanHooks"
 ```
 
 A model that declares behavior, or whose validation rules read related rows, is closed to the per-record routes. The plain `POST` and `PATCH` answer with "This resource must be saved through a graph commit." so there is no side door around the behavior:

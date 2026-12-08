@@ -117,6 +117,16 @@ The skills are workflows with a verification gate. Each already contains an exam
 | `beak-secure-api` | `Use the beak-secure-api skill: support staff read only their own company's orders and never see cost prices; admins see everything. Prove it with API tests for query, export and aggregate.` |
 | `beak-upgrade` | `Use the beak-upgrade skill to move this project to Beak v0.10.0 and list every breaking change you applied.` |
 | `beak-frontend-build-screens` | `Use the beak-frontend-build-screens skill: split the product form into Overview and Pricing tabs, edit variants in an inline table, and add a category filter to the product table.` |
+| `beak-frontend-add-list` | `Use the beak-frontend-add-list skill: show sku, name and status on the product table, add a status quick filter, and sort by name.` |
+| `beak-frontend-add-form` | `Use the beak-frontend-add-form skill: a product form with a Basics card (name, status) and a Pricing tab, with the name required.` |
+| `beak-frontend-add-detail-screen` | `Use the beak-frontend-add-detail-screen skill: show a product's basics in one card, its variants as a read-only table, and its category as a link.` |
+| `beak-frontend-add-wizard` | `Use the beak-frontend-add-wizard skill: a three-step product wizard (basics, pricing, review) that saves only at the end.` |
+| `beak-frontend-add-action` | `Use the beak-frontend-add-action skill: add a confirmed "Archive" record action to the product list that calls our archive use case.` |
+| `beak-frontend-add-export` | `Use the beak-frontend-add-export skill: export sku, name and status for the product list with the current filter applied.` |
+| `beak-frontend-add-page` | `Use the beak-frontend-add-page skill: an overview page with three metrics and a latest-orders table, visible only to accounts with the finance role.` |
+| `beak-frontend-theme` | `Use the beak-frontend-theme skill: give the panel the Gabel theme and make the brand colour the primary token in light mode.` |
+| `beak-serverpod-add-model` | `Use the beak-serverpod-add-model skill to expose the Serverpod Invoice model in our Beak admin: read-only for now, with a reason naming the use case that must own payment changes. Run beak generate, make the definitions and the server analyze, and add the route-sweep case for the invoice list and detail pages.` |
+| `beak-serverpod-bind-write` | `Use the beak-serverpod-bind-write skill to run the writes of the PlacedOrder admin model through the existing order use cases: cancelling uses CancelOrderUseCase, every other change is refused. Prove that a command with extra field changes is refused and that the panel reads back the persisted row.` |
 | `beak-serverpod-setup` | `Use the beak-serverpod-setup skill to add a Beak admin to this Serverpod workspace for the Author and Book tables: staff read and write, nobody deletes, supplierCostInCents never leaves the server. Don't start the server; tell me when to run serverpod start.` |
 
 Add one line to any of them: `Show me the output of every command the skill's Gate section lists.`

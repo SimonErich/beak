@@ -556,7 +556,7 @@ BeakRelationInput inputCards({
   BeakToOneField? defaultOption,
   bool Function(BeakRecord option, BeakFormReader state)? defaultOptionMatch,
   bool selectDefaultOption = false,
-  String defaultOptionLabel = 'Default',
+  String? defaultOptionLabel,
   bool compact = false,
   EdgeInsetsGeometry? cardPadding,
   bool exclusive = true,
@@ -629,7 +629,7 @@ const BeakRelationInput({
   this.defaultOption,
   this.defaultOptionMatch,
   this.selectDefaultOption = false,
-  this.defaultOptionLabel = 'Default',
+  this.defaultOptionLabel,
   this.compact = false,
   this.cardPadding,
   this.codeField,
@@ -665,7 +665,7 @@ const BeakRelationInput({
 | `defaultOption` | `BeakToOneField?` | none | Related record on the owner draft marking the recommended card | `inputCards` |
 | `defaultOptionMatch` | `bool Function(BeakRecord option, BeakFormReader state)?` | none | Marks the recommended option by predicate; owner fields used must be in `dependencies` | `inputCards` |
 | `selectDefaultOption` | `bool` | `false` | Selects a matching default while nothing is selected; a manual choice wins | `inputCards` |
-| `defaultOptionLabel` | `String` | `'Default'` | Caption on the recommended option | `inputCards` |
+| `defaultOptionLabel` | `String?` | localized `Default` | Caption on the recommended option | `inputCards` |
 | `compact` | `bool` | `false` | Compact padding and a trailing selection check | `inputCards` |
 | `cardPadding` | `EdgeInsetsGeometry?` | presentation default | Inset of a choice card | `inputCards` |
 | `codeField` | `BeakScalarField<String>?` | none | Unique string field on the related model; required for `code` | `inputCode` (required) |
@@ -885,8 +885,8 @@ const BeakRelationCatalog({
   required this.template,
   this.options,
   this.disabledReason,
-  this.searchLabel = 'Search catalog',
-  this.addLabel = 'Add',
+  this.searchLabel,
+  this.addLabel,
   this.groupBy,
   this.variantLabel,
   this.price,
@@ -924,8 +924,8 @@ const BeakRelationCatalog({
 | `template` | `BeakRecordTemplate` | required | Presentation of each available catalog record |
 | `options` | `BeakOptionQuery Function(BeakFormReader)?` | default options of `selection` | Catalog query, evaluated against the collection owner's draft |
 | `disabledReason` | `BeakOptionDisabledReason?` | none | Why a catalog option cannot be added |
-| `searchLabel` | `String` | `'Search catalog'` | Search field label |
-| `addLabel` | `String` | `'Add'` | Label of the add action |
+| `searchLabel` | `String?` | localized `Search catalog` | Search field label |
+| `addLabel` | `String?` | localized `Add` | Label of the add action |
 | `groupBy` | `BeakScalarField<Object>?` | none | Groups options, for example variants by product |
 | `variantLabel` | `BeakScalarField<String>?` | none | Option text in a grouped variant selector |
 | `price` | `BeakScalarField<Object>?` | none | Formatted price beside the selected variant |
@@ -1220,8 +1220,8 @@ With `presentation: automatic`, the editor comes from the column kind, and from 
 - `packages/beak_frontend/lib/src/form/beak_input_presentation.dart`: `BeakInputPresentation`, `BeakInputOption`, and the choice, list, tag, attribute, range, date, exact-decimal, time, duration and JSON builders.
 - `packages/beak_frontend/lib/src/form/beak_gallery.dart`: `BeakGallery`, `galleryForm`, `BeakGalleryView`.
 - `packages/beak_frontend/lib/src/formatting/beak_field_format.dart`: `BeakFormattedField`, `currency()`, `formatted()`.
-- `packages/beak_frontend/lib/src/form/beak_value_input.dart` and `packages/beak_frontend/lib/src/form/field_widget_mapper.dart`: the automatic editor mapping.
-- `packages/beak_frontend/lib/src/form/beak_form_session.dart`: `BeakFormReader`, `BeakDraftRecord`, and the validation and submission rules above.
+- `packages/beak_frontend/lib/src/form/beak_value_input.dart` and `packages/beak_frontend/lib/src/form/beak_field_widget_mapper.dart`: the automatic editor mapping.
+- `packages/beak_frontend/lib/src/form/beak_form_session.dart`: `BeakFormReader`, `BeakDraftRecord`, and the validation and submission rules above; the validation pass itself is in `packages/beak_frontend/lib/src/form/session/draft_validation.dart`.
 
 ## Continue reading
 

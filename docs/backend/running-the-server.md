@@ -107,6 +107,7 @@ Pass what you want to change. Everything else keeps the value the host resolved.
 | `onUnexpectedError` | the error and its stack trace on stderr | [Middleware](middleware.md) |
 | `onWarning` | the boot warning on stderr | The `warning:` line in [Rules and limits](#rules-and-limits) |
 | `maxPerPage` | `200`: a larger `perPage` is answered at that size | [REST API](../reference/rest-api.md) |
+| `options` | none: `BeakCommitOptions()` | Every commit setting as one value, `writes:` and `trees:` included: [Transactional business rules](graph-business-rules.md#reuse-an-existing-domain-write) |
 | `preparePlan` | none | [Transactional business rules](graph-business-rules.md) |
 | `graphOnly` | none | [Transactional business rules](graph-business-rules.md) |
 | `finalizePlan` | none | [Durable effects](durable-effects.md) |

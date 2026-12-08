@@ -19,7 +19,7 @@ flowchart TB
     scope["BeakRecordScope<br/>hands a record to record blocks"] -.-> host
   end
   subgraph forms["Forms that edit"]
-    n["BeakFormNode<br/>open class, predicates over a live draft"] --> cf["BeakConfiguredForm<br/>renders read, create and edit"]
+    n["BeakFormNode<br/>sealed, predicates over a live draft"] --> cf["BeakConfiguredForm<br/>renders read, create and edit"]
     session["BeakFormSession<br/>the draft graph"] --> cf
   end
   wb["BeakWidgetBlock"] --> b
@@ -124,7 +124,7 @@ A custom input built this way stages typed changes into the draft, so Beak still
 
 They carry different things. A block holds configuration only, so a block tree can be `const`, compared, and rendered by one exhaustive switch. A form node holds field dependencies, validators, relationship drafts and predicates over a draft that doesn't exist until the form opens. Those are usually closures, so a form tree is usually not `const`. One union for both would have to give up the `const` guarantee or the live reads.
 
-The cost is a closed set on one side and an open one on the other. `BeakBlock` is sealed and the host is exhaustive. `BeakFormNode` is an ordinary abstract class, so you can write your own node, and the form host renders a node type it doesn't know as nothing (`_ => SizedBox.shrink()`). If you add a node type and it never shows, that is why. A sealed form family would catch it at compile time and forbid your own nodes; Beak chose the open one.
+Both families are closed. `BeakBlock` and `BeakFormNode` are sealed, and each host renders every type in one exhaustive switch, so a node type the form cannot draw fails the build instead of rendering as nothing. Your own content goes through the doors above: `BeakWidgetBlock` on a page, `BeakFormWidget` in a form.
 
 Editing a record graph has one runtime. A form saves through the form session and becomes a `BeakSavePlan`, with drafts, validation, conflicts and a receipt. The three blocks above skip the session on purpose (no draft, no conflict check, no review step): a card move is one field on one record. The server still validates and authorizes it. Anything bigger than that belongs in a form, and [Where authority lives](where-authority-lives.md) explains what the server does with either.
 

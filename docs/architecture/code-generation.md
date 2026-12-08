@@ -222,13 +222,14 @@ BeakServeHost beakHost({Map<String, String>? environment}) => BeakServeHost(
   migrations: const [
     BeakCommitReceiptsMigration(),
     BeakOutboxMigration(),
+    BeakCommitReceiptsCreatedAtMigration(),
     CreateNotesTable(),
   ],
   seeders: const [],
 );
 ```
 
-The two framework migrations come first, then yours, ordered by their declared `name`. Sorting by file name would put `create_order_items_table.dart` before `create_orders_table.dart` and the foreign key would point at a table that does not exist yet. Name order alone is not enough either: a create migration reads the model as it is now, so a table made in week one can point at a table made in week three. `prepare` moves the migration that creates the target ahead of the first create migration whose keys point at it (`BeakMigrationOrder`), and `doctor` compares the host with the same order. See [Graph commits](graph-commits.md) for what the receipts and outbox tables are for.
+The three framework migrations come first, then yours, ordered by their declared `name`. Sorting by file name would put `create_order_items_table.dart` before `create_orders_table.dart` and the foreign key would point at a table that does not exist yet. Name order alone is not enough either: a create migration reads the model as it is now, so a table made in week one can point at a table made in week three. `prepare` moves the migration that creates the target ahead of the first create migration whose keys point at it (`BeakMigrationOrder`), and `doctor` compares the host with the same order. See [Graph commits](graph-commits.md) for what the receipts and outbox tables are for.
 
 With a discovered resource class, the panel merges it into the defaults. This is generated output from a scratch copy of the quickstart after `beak eject resource notes`:
 
@@ -265,10 +266,10 @@ After a successful run, `prepare` also refreshes the files a coding agent reads 
 
 ### Write only what changed
 
-Every write goes through one helper:
+Every write goes through one helper on the command environment, which `beak generate` uses too:
 
-```dart title="packages/beak_cli/lib/src/commands/prepare_command.dart"
---8<-- "packages/beak_cli/lib/src/commands/prepare_command.dart:prepareWriteIfChanged"
+```dart title="packages/beak_cli/lib/src/cli_environment.dart"
+--8<-- "packages/beak_cli/lib/src/cli_environment.dart:prepareWriteIfChanged"
 ```
 
 That only works when the output is a pure function of the inputs. The lists are sorted (files by path, imports and symbols by path and name), the generated files carry no timestamp, and the formatter is pinned to a language version instead of the installed SDK's:
@@ -283,6 +284,15 @@ A formatter that disagreed with the SDK's would produce a diff nobody wrote, whi
 $ beak prepare
   1 model · 0 resource classes · 0 screens · 0 overrides
   generated  9 of 9 files
+             lib/resources/notes/models/note.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/panel.g.dart
+             lib/beak/app.g.dart
+             lib/beak/server.g.dart
+             lib/main.dart
+             bin/serve.dart
+             bin/migrate.dart
+  created    lib/migrations/create_notes_table.dart
 $ beak prepare
   1 model · 0 resource classes · 0 screens · 0 overrides
   generated  up to date (8 files)

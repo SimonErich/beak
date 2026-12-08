@@ -15,18 +15,15 @@ Beak's panel is built on obers_ui, and obers_ui is not on pub.dev: its own pubsp
 | You want to | Do this |
 | --- | --- |
 | Build Beak | `melos bootstrap`. Pub fetches obers_ui at the pinned commit. |
-| Move to a newer obers_ui | Change the six `ref:` lines, then `melos bootstrap` and `dart test test/obers_ui_pin_test.dart`. |
+| Move to a newer obers_ui | Change the eight `ref:` lines, then `melos bootstrap` and `dart test test/obers_ui_pin_test.dart`. |
 | Edit obers_ui and Beak together | Clone obers_ui next to Beak, then `melos run link-obers-ui`. |
 | Go back to the pin | `melos run unlink-obers-ui` |
 
 ## The pin
 
-!!! warning "The current pin is behind"
-    The pinned commit lacks obers_ui APIs that `beak_frontend` calls (the root `CHANGELOG.md` lists them under Known issues). `melos bootstrap` resolves, and then `flutter analyze` and every panel build fail. Until the pin moves to a pushed commit that has them, run `melos run link-obers-ui` before you touch anything that compiles the panel. The header of `.github/workflows/ci.yaml` names the CI jobs that stay red for the same reason.
+Four pubspecs declare the dependency. `packages/beak_frontend` builds the panel on all three obers_ui packages, and `packages/beak` re-exports them from `ui.dart` and `charts.dart`. `packages/beak_theme_gabel` and `packages/beak_test_flutter` declare `obers_ui` alone. No example declares it. A project reaches `OiIcons` and the rest of the widget set through `package:beak/ui.dart`, so it never adds an obers_ui dependency of its own.
 
-Two pubspecs declare the dependency: `packages/beak_frontend`, which builds the panel on it, and `packages/beak`, whose `ui.dart` and `charts.dart` re-export it. No example declares it. A project reaches `OiIcons` and the rest of the widget set through `package:beak/ui.dart`, so it never adds an obers_ui dependency of its own.
-
-Each pubspec declares three packages from one repository. Only the `ref` lines are elided below:
+`beak_frontend` and `beak` declare three packages from one repository. Only the `ref` lines are elided below:
 
 ```yaml title="packages/beak_frontend/pubspec.yaml"
   obers_ui:
@@ -48,21 +45,21 @@ Each pubspec declares three packages from one repository. Only the `ref` lines a
 Three details matter:
 
 - **`ref` is a full 40-character commit SHA, not a branch.** A branch name would make every build a different build. `obers_ui_autoforms` and `obers_ui_charts` live in the same repository and are addressed with `path:`.
-- **The three must agree, in both pubspecs.** They depend on each other inside the checkout, so a mismatch would resolve two copies of `obers_ui`. `test/obers_ui_pin_test.dart` fails if the SHAs diverge, if a ref is not a full SHA, or if anyone reintroduces a path dependency that leaves the repo.
+- **Every ref must agree, in all four pubspecs.** The three packages depend on each other inside the checkout, so a mismatch would resolve two copies of `obers_ui`. `test/obers_ui_pin_test.dart` fails if the SHAs diverge, if a ref is not a full SHA, or if anyone reintroduces a path dependency that leaves the repo.
 - **This is a pre-1.0 arrangement.** When obers_ui publishes, the pins become ordinary version constraints and this page shrinks to nothing.
 
 ## Bump the pin
 
-Update the `ref` in `packages/beak_frontend/pubspec.yaml` and in `packages/beak/pubspec.yaml`. Each declares three obers_ui packages, so that is six lines, all to the same SHA. Then resolve and run the pin test:
+Update the `ref` in `packages/beak_frontend/pubspec.yaml` and `packages/beak/pubspec.yaml`, three lines each, and in `packages/beak_theme_gabel/pubspec.yaml` and `packages/beak_test_flutter/pubspec.yaml`, one line each. That is eight lines, all to the same SHA. Then resolve and run the pin test:
 
 ```bash
-grep -n 'ref:' packages/beak_frontend/pubspec.yaml packages/beak/pubspec.yaml
+grep -n 'ref:' packages/beak/pubspec.yaml packages/beak_frontend/pubspec.yaml packages/beak_theme_gabel/pubspec.yaml packages/beak_test_flutter/pubspec.yaml
 melos bootstrap
 dart test test/obers_ui_pin_test.dart
 melos run analyze && melos run test
 ```
 
-The `grep` should print six lines carrying one SHA. The commit has to exist on the obers_ui remote. One that lives only in your local checkout resolves for nobody else, and `melos bootstrap` is where you find out.
+The `grep` should print eight lines carrying one SHA. The commit has to exist on the obers_ui remote. One that lives only in your local checkout resolves for nobody else, and `melos bootstrap` is where you find out.
 
 Bootstrapping rewrites the tracked lockfiles of the examples. Commit those changes with the bump.
 
@@ -86,7 +83,7 @@ linked examples/quickstart (obers_ui, obers_ui_autoforms, obers_ui_charts)
 Linked 3 packages against ../obers_ui.
 ```
 
-That is the output from a trimmed copy of the repo. The full repo links every example, `packages/beak_serverpod_flutter`, and the Serverpod workspace root in `examples/serverpod`, whose members share the overrides of their root.
+That is the output from a trimmed copy of the repo. The full repo also links `packages/beak_theme_gabel`, `packages/beak_test_flutter`, `packages/beak_serverpod_flutter`, every example, and the Serverpod workspace root in `examples/serverpod`, whose members share the overrides of their root.
 
 The block the tool writes sits under a marker comment, below the entries melos owns:
 
@@ -131,7 +128,7 @@ If a Beak screen exposes a missing component behavior, fix it in obers_ui and ad
 - The override files are git-ignored, the lockfiles are not. `pubspec_overrides.yaml` never reaches a commit. The `pubspec.lock` of `examples/clean_beak_config`, `examples/foodio-adminpanel` and `examples/showcase` is tracked, and `pub get` writes the linked state into it while you are linked, so `path: "../../../obers_ui"` can ride along in a commit. Before you commit, run `melos run unlink-obers-ui` and then `git grep -ln 'path: "../../../obers_ui' -- '*pubspec.lock'`. It prints nothing when every tracked lockfile records the pin.
 - A link is per checkout. Unlink before you tag a release, and before you compare behavior against CI, which always uses the pin.
 - `link-obers-ui` needs the sibling folder to be named `obers_ui`. The path is `../obers_ui`, relative to the Beak root, and there is no option to change it.
-- The Serverpod workspace has its own resolution. `examples/serverpod` is outside melos, so `melos bootstrap` does not resolve it. The link tool still writes its root overrides, and its README asks you to link once before running `dart pub get` there.
+- The Serverpod workspace has its own resolution. `examples/serverpod` is outside melos, so `melos bootstrap` does not resolve it. The link tool still writes its root overrides, so run `dart pub get` there after you link or unlink.
 
 ## Verify it
 
@@ -157,7 +154,7 @@ After `melos run unlink-obers-ui`, the same command prints nothing.
 
 | Thing | Where |
 | --- | --- |
-| The pins | `packages/beak_frontend/pubspec.yaml`, `packages/beak/pubspec.yaml` |
+| The pins | `packages/beak/pubspec.yaml`, `packages/beak_frontend/pubspec.yaml`, `packages/beak_theme_gabel/pubspec.yaml`, `packages/beak_test_flutter/pubspec.yaml` |
 | The pin test | `test/obers_ui_pin_test.dart` |
 | The link tool | `tool/link_obers_ui.dart`, run by `melos run link-obers-ui` and `melos run unlink-obers-ui` |
 | The sibling checkout | `../obers_ui`, relative to the Beak root |

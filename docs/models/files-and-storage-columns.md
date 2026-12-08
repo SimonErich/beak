@@ -157,7 +157,7 @@ A resumable draft, when a screen enables them, stores no file bytes. The panel s
 To pick from a camera or an asset library, or to send uploads through another transport, set `filePicker` or `uploader` on the `BeakResource`. A picker is this shape:
 
 ```dart
---8<-- "packages/beak_frontend/lib/src/form/upload_field.dart:BeakFilePicker"
+--8<-- "packages/beak_frontend/lib/src/form/beak_upload_field.dart:BeakFilePicker"
 ```
 
 Storage and the database are two systems, and Beak does not pretend otherwise. A crash between the upload and the commit leaves a file no row points at. Deleting a row, or replacing its key, does not delete the file either, because another record may still use that key, and a soft-deleted row can be restored with its file. Expire old unreferenced files with a job that checks references first.

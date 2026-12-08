@@ -19,12 +19,12 @@ You have a project written against the tree before the 0.9 cleanup, and you want
 | Method | Compile-driven. Let `beak prepare` and the analyzer produce the punch list |
 | Order | Schema classes, resource and screen options, typed references, blocks, server |
 | Biggest changes | One way to configure a resource, no string references, units in size names, typed policies |
-| Silent changes | Twelve, listed [below](#changes-that-do-not-fail-to-compile) |
+| Silent changes | Twenty-one, listed [below](#changes-that-do-not-fail-to-compile) |
 | Source of truth | [`CHANGELOG.md`](https://github.com/SimonErich/beak/blob/main/CHANGELOG.md) and the code |
 
 ## Do it in this order
 
-1. **Move the dependency.** Point the `beak` dependency at the release (or at a branch or checkout until `v0.9.0` is tagged, see [Installation](installation.md#the-release-is-not-tagged-yet)), install the matching CLI, and give the project the obers_ui override from the same page. `beak --version` should print `beak 0.9.0`.
+1. **Move the dependency.** Point the `beak` dependency at the release (or at a branch or checkout until `v0.9.0` is tagged, see [Installation](installation.md#the-release-is-not-tagged-yet)), and install the matching CLI. `beak --version` should print `beak 0.9.0`.
 2. **Run `beak prepare` and read the list.** It stops at the first batch of errors, writes nothing, and names the replacement for each:
 
    ```console
@@ -95,6 +95,13 @@ The rule is that Beak takes an object wherever it already knows the thing. The w
 | Reading a summary row by measure key string | `row.valueOf(portions)` |
 | A list preset or preset count referenced by its key | The `BeakQueryPreset` object |
 | `BeakNotificationSource(titleField: NotificationModel.title.column, ...)` | `titleField: NotificationModel.title`; the kanban and inbox blocks take typed field references too |
+| Block configs that took a `BeakColumn`: `startField: EventModel.start.column`, `imageUrlField: ...column`, `sizeField`, `isMineField`, `unreadField`, the invoice `fromFields` and `lineItemsForeignKey` | The typed field itself: `startField: EventModel.start`. Drop `.column`. A date parameter takes a `DateTime` field, a flag a `bool` field, a URL a `String` field, a size or map value a `num` field. Titles, names and money take any field |
+| `BeakSessionStore.signIn(username:, password:)`, `signOut()` | `login(email:, password:)` and `logout()`, the `BeakAuthAdapter` pair. `login` returns a result: use `.isOk` where you read the bool |
+| `BeakFormLayout.spacing`, the layout nodes' `gap:`, and `spacingInPixels:` if you tracked the 0.9 branch | `gapInPixels:` |
+| `'/login'`, `'/403'`, `'/lock'` and the other panel paths as string literals | `BeakRoutes.login`, `.forbidden`, `.lock`, `.home`, `.register`, `.recover`, `.maintenance`, `.comingSoon`, `.serverError` |
+| `extends BeakCard`, `BeakRow`, `BeakSection`, `BeakInput`, `BeakTab`, `BeakTabs` or another layout node | Not possible: the nodes are `final`. Compose them, or subclass `BeakFormLayout` |
+| `extends BeakResourceScreen` | The class is sealed. Use `BeakFormScreen`, `BeakTableScreen` or `BeakCustomResourceScreen` |
+| `beakRelationLink`, `beakSearchLabel`, `beakSearchShortcut`, `BeakHelpButton` | Not exported. `BeakHelp` and `openBeakCommandBar` stay |
 
 The summary and navigation rows come straight from foodio's history. Before:
 
@@ -183,6 +190,9 @@ BeakServer beakServer(BeakServerDefaults defaults) => defaults.build(
 | `MinioS3ObjectClient(minio: ...)` and `dependency_overrides: xml: ^7.0.1` | `HttpS3ObjectClient(httpClient: ..., clock: ...)`, and no override | A failing S3 response throws `S3ResponseException` |
 | An exhaustive `switch` over `BeakException` | Add arms for `BeakInternalException`, `BeakPayloadTooLargeException` and `BeakTransportException` | `BeakClient` reports a 5xx as `BeakInternalException` and a 413 as `BeakPayloadTooLargeException` |
 | A `BeakTransformRunner` of your own | Implement `inspect`, which reads an image's size from its header | `ImageTransformRunner` has it |
+| A custom `S3ObjectClient` | Add `String? contentDisposition` to `putObject` | The driver stores active content types (HTML, SVG, JavaScript) as `application/octet-stream` with `Content-Disposition: attachment`. `HttpS3ObjectClient` has it |
+| `beakApiRouter(preparePlan:, finalizePlan:, executeOperation:, trees:, mapException:, graphOnly:, commitReceipts:, maxStagedReceipts:)` | The same parameters, or one `options: BeakCommitOptions(...)` | `BeakServer` and `defaults.build` take `options:` too, which also carries `writes: BeakWriteBindings` and `tables: BeakFrameworkTables`. Nothing breaks: a parameter you pass wins over the same field of `options` |
+| `BeakTreeRule.apply(...)`, and the `principal` argument of `BeakTreeRule.validate` and `applyBeakTreeRules` | `applyBeakTreeRules(rules, plan, source, registry)` | `apply` had no caller. Commits run the rules for you |
 
 `package:beak_backend` no longer exports these internals: `WormQueryTranslator`, `WormRecordModel`, the column type mapper, `BeakCrudHandlers`, `BeakExportHandlers`, `registerExportRoutes`, `BeakUploadHandlers`, `registerUploadRoutes`, `registerBeakCommitRoutes`, `beakResourceRouter`, `beakLocalUploadsRouter`, `beakHealthRouter`, `generateUuidV4`, `CsvExportService`, `UploadService`, `BeakResourceService`, `ValidationService` and `beakRowScope`. Code that reached for one builds a server through `BeakServerDefaults.build` instead.
 
@@ -198,6 +208,8 @@ A panel that reads through an existing Serverpod client changes in three places.
 
 These compile and behave differently. Check them by hand.
 
+- A cell, detail row or block outside a `BeakFormattingScope` now formats with the default `BeakFormatting` policy (local time, locale format) instead of ISO text. The panel mounts a scope, so only widgets you place yourself change.
+- The selection bar of a list reads "3 selected" without the record noun.
 - `/` no longer shows a dashboard. It redirects to `home:` or the first visible navigation destination.
 - The default show page is derived from the model, with a read-only tab per to-many relationship, loaded by one query.
 - `rules: [BeakMaxLength(n)]` now sets the column length. A Postgres database created with the old default may show length drift in `beak doctor`. `beak make:migration --from-drift` adds columns only, so an altered length is a migration you write.
@@ -208,6 +220,13 @@ These compile and behave differently. Check them by hand.
 - A page is at most 200 rows. A request for more gets 200, and the envelope's `perPage` says so. Page through the rest, or take totals from a summary.
 - A wrong spec is a `422`, not a `500`. That covers an unknown table, field or relation, a dotted sort key and a non-numeric aggregate column.
 - Dates travel as UTC, and `BeakDateTimeValue` compares by instant.
+- **Run `beak prepare`, then `beak migrate`, on every database that already has Beak's tables.** Commits keep a creation time on their receipts now, through the framework migration `20261205_000000_beak_commit_receipts_created_at`. Until it is applied, a graph commit on a SQL database fails with `no such column created_at`. Receipts that exist get the migration time, so they become prunable from the upgrade, not from their real age. A host that maps the receipts onto its own table (Serverpod) names the column in `BeakCommitReceiptTable.createdAtColumn` instead.
+- Login hashes are salted PBKDF2 (`pbkdf2-sha256$...`). A hash stored by the earlier version (unsalted HMAC-SHA256) still verifies, and the next successful sign-in hands a fresh hash to `BeakAuthSessions.onPasswordRehash`. Persist it there, or replace the stored `hashBeakPassword(...)` values yourself. Nothing throttles login.
+- A graph commit's stored receipt no longer holds password values. Replaying a save with a different password is still a `409`.
+- Graph commits on Postgres and MySQL no longer queue behind each other inside one process. Other databases still do. Two saves of the same `saveId` are settled by the receipt's primary key.
+- A `BeakConfigurationException` reaches the client as `Server configuration error.` with its code, and the detail goes to `onUnexpectedError`, as a storage failure already did.
+- A search that names columns the caller may not read searches the readable ones instead of answering `403`. A summary grouped by the primary key or a unique column is a `422`.
+- `DATABASE_POOL_SIZE` (1 to 1000, default 10) sets the Postgres pool; any other value stops the boot.
 - A CSV cell that would run as a formula starts with `'`. A null cell is empty.
 - `beak make:resource --fields price:decimal` writes a `BeakDecimal`. It wrote a `double` before; the kind for that is now `double`.
 

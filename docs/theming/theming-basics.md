@@ -54,6 +54,7 @@ $ beak eject theme
 $ beak prepare
   1 model · 0 resource classes · 0 screens · 1 override
   generated  1 of 8 files
+             lib/beak/panel.g.dart
 ```
 
 ```dart title="lib/theme.dart"
@@ -97,10 +98,10 @@ The chosen mode is saved locally (browser `localStorage` / `SharedPreferences`) 
 
 ## Reading the theme in your own widgets
 
-Colors, spacing and radii are extensions on `BuildContext`: `context.colors`, `context.spacing`, `context.radius`, and `context.components` for per-component styles. A custom widget that uses them follows the theme and flips with the toggle. Beak's own blocks resolve their semantic colors this way:
+Colors, spacing and radii are extensions on `BuildContext`: `context.colors`, `context.spacing`, `context.radius`, and `context.components` for per-component styles. A custom widget that uses them follows the theme and flips with the toggle. Beak resolves a semantic `BeakColor` in one place, an extension your widgets can use too (`BeakColor.success.resolve(context)`):
 
-```dart title="packages/beak_frontend/lib/src/blocks/views/beak_record_readers.dart"
---8<-- "packages/beak_frontend/lib/src/blocks/views/beak_record_readers.dart:resolveBeakColor"
+```dart title="packages/beak_frontend/lib/src/common/beak_color_theme.dart"
+--8<-- "packages/beak_frontend/lib/src/common/beak_color_theme.dart:BeakColorTheme"
 ```
 
 The same idea in a widget of your own (illustrative; the names are real):

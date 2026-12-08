@@ -147,9 +147,10 @@ The vocabulary that carries meaning is sealed, so a `switch` over it must be exh
 | `BeakException` | the error-mapping middleware maps each one to a status |
 | `BeakResult` | a caller has to handle `BeakOk` and `BeakErr` |
 | `BeakBlock` | the block host renders each block type, or the build fails |
+| `BeakFormNode` | the form host renders each node type, or the build fails; custom content goes in a `BeakFormWidget` |
 | `BeakAccess` | access rules compose from a fixed set of building blocks |
 
-Two families are open on purpose, and they are the honest exceptions to the table: `BeakRecordRule` (you write your own cross-field rules) and `BeakFormNode` (the form host ignores a node type it doesn't know, where the block host would not compile). [The block system](the-block-system.md) explains the second.
+One family is open on purpose, and it is the honest exception to the table: `BeakRecordRule`, because you write your own cross-field rules. [The block system](the-block-system.md) explains how a form takes custom content without opening `BeakFormNode`.
 
 ### Where a string still exists
 
@@ -164,7 +165,7 @@ Every string below is a storage name, a wire key or an escape hatch. None of the
 | `BeakModelAction.name` | the command's identity on the wire | your code holds the `BeakModelAction` object and never writes the name |
 | `BeakRecord['title']` | the core-level lookup by key | it is what generated readers are built on |
 | a hand-written `BeakModel` | `BeakStringColumn(key: 'title')` | an adapter for a table Beak doesn't generate has to name its columns once |
-| `BeakClient` | table names in `query('products', spec)` | the documented raw REST client |
+| `BeakClient` | table names in `getOne('products', id)` and the other single-record calls | the documented raw REST client; `query`, `aggregate` and `export` take the table from their spec |
 | `BeakRule.validate(Object? value)`, `BeakScalarField<Object>` | an erased type | generic code (a form over any column) can't know `T`; a rule ignores a value of a type it doesn't apply to |
 | `BeakWidgetBlock`, `BeakFormWidget`, `BeakCustomColumn` | your own Flutter code | escape hatches; the type guarantees stop at their edge |
 

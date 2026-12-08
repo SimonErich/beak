@@ -107,7 +107,7 @@ Generated files (`*.g.dart`, `*.beak.dart`) are excluded from coverage (`*.g.dar
 | You changed | Run |
 | --- | --- |
 | A `beak_cli` emitter | `dart run ../../packages/beak_cli/bin/beak.dart prepare` in each example, then commit the output |
-| The scaffold in `packages/beak_cli/lib/src/commands/create_command.dart` | recreate `examples/quickstart`; `quickstart_parity_test.dart` compares the two file by file |
+| The scaffold in `packages/beak_cli/lib/src/commands/create_command.dart` or `packages/beak_cli/lib/src/project/beak_scaffold.dart` | recreate `examples/quickstart`; `quickstart_parity_test.dart` compares the two file by file |
 | `docs/`, a file a docs page quotes with `--8<--`, `CHANGELOG.md`, the templates in `docs/_agents/blocks` | `melos run agent-docs` |
 | `packages/*/skills` | `dart test test/published_skills_test.dart` |
 

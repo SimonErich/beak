@@ -79,7 +79,7 @@ A field type Beak cannot map is an error from `beak prepare`, listed on [Annotat
 | `indexed` | `bool` | `false` | `indexed` | The generated migration adds an index. |
 | `unique` | `bool` | `false` | `unique` | A unique index. The server also preflights it. |
 | `rules` | `List<BeakRule>` | `const []` | `rules` | [Validation rules](validation-rules.md), in order. |
-| `semantic` | `BeakSemantic` | `BeakSemantic()` | `semantic` | Domain meaning and lossless codec, see [Semantic kinds](#semantic-kinds). |
+| `semantic` | `BeakSemantic` | `BeakSemantic.none()` | `semantic` | Domain meaning and lossless codec, see [Semantic kinds](#semantic-kinds). |
 | `defaultValue` | `Object?` | `null` | `defaultValue` | Initial value for a new record when none is supplied. |
 
 Members every column exposes:
@@ -204,8 +204,6 @@ A timestamp column, declared as `DateTime`. Tables and detail views follow `form
 | --- | --- | --- | --- | --- |
 | `format` | `BeakDateFormat` | `BeakDateFormat.standard` | `@Column(format:)` | Display format in tables and detail views. |
 
-`withFormat(BeakDateFormat format)` returns a copy with another format and every other property kept.
-
 ```dart title="packages/beak_core/lib/src/columns/beak_date_time_column.dart"
 enum BeakDateFormat {
   /// Locale-aware absolute date and time.
@@ -315,32 +313,36 @@ The escape hatch: a column drawn by a builder registered on the frontend under a
 A `BeakSemantic` gives a column domain meaning and a lossless codec without changing its physical column. It is inferred for `BeakDate`, `BeakTime`, `Duration`, `BeakDecimal`, `BeakJsonObject` and primitive lists, and set with `@Column(semantic: ...)` for the rest.
 
 ```dart title="packages/beak_core/lib/src/columns/beak_semantic.dart"
-const BeakSemantic.email() : this(kind: BeakSemanticKind.email);
-const BeakSemantic.url() : this(kind: BeakSemanticKind.url);
-const BeakSemantic.phone() : this(kind: BeakSemanticKind.phone);
-const BeakSemantic.slug() : this(kind: BeakSemanticKind.slug);
-const BeakSemantic.uuid() : this(kind: BeakSemanticKind.uuid);
-const BeakSemantic.password() : this(kind: BeakSemanticKind.password);
-const BeakSemantic.calendarDate() : this(kind: BeakSemanticKind.calendarDate);
-const BeakSemantic.time() : this(kind: BeakSemanticKind.time);
-const BeakSemantic.duration() : this(kind: BeakSemanticKind.duration);
+const BeakSemantic.email() : this._(kind: BeakSemanticKind.email);
+const BeakSemantic.url() : this._(kind: BeakSemanticKind.url);
+const BeakSemantic.phone() : this._(kind: BeakSemanticKind.phone);
+const BeakSemantic.slug() : this._(kind: BeakSemanticKind.slug);
+const BeakSemantic.uuid() : this._(kind: BeakSemanticKind.uuid);
+const BeakSemantic.password() : this._(kind: BeakSemanticKind.password);
+const BeakSemantic.calendarDate()
+  : this._(kind: BeakSemanticKind.calendarDate);
+const BeakSemantic.time() : this._(kind: BeakSemanticKind.time);
+const BeakSemantic.duration() : this._(kind: BeakSemanticKind.duration);
 const BeakSemantic.exactDecimal({int scale = 2})
-  : this(kind: BeakSemanticKind.exactDecimal, scale: scale);
+  : this._(kind: BeakSemanticKind.exactDecimal, scale: scale);
 const BeakSemantic.money({
   int scale = 2,
   String? currency,
   BeakColumn? currencyColumn,
-}) : this(
+}) : this._(
        kind: BeakSemanticKind.money,
        scale: scale,
        currency: currency,
        currencyColumn: currencyColumn,
      );
-const BeakSemantic.percentage({num scale = 100})
-  : this(kind: BeakSemanticKind.percentage, percentageScale: scale);
+const BeakSemantic.percentage({num percentageScale = 100})
+  : this._(
+      kind: BeakSemanticKind.percentage,
+      percentageScale: percentageScale,
+    );
 const BeakSemantic.quantity({String? unit})
-  : this(kind: BeakSemanticKind.quantity, unit: unit);
-const BeakSemantic.fileSize() : this(kind: BeakSemanticKind.fileSize);
+  : this._(kind: BeakSemanticKind.quantity, unit: unit);
+const BeakSemantic.fileSize() : this._(kind: BeakSemanticKind.fileSize);
 ```
 
 The list and object semantics take a schema argument:
@@ -352,7 +354,7 @@ const BeakSemantic.list(
   int? maxItems,
   bool distinctItems = false,
   List<BeakRule> itemRules = const [],
-}) : this(
+}) : this._(
        kind: BeakSemanticKind.primitiveList,
        listItemType: itemType,
        minItems: minItems,
@@ -361,7 +363,7 @@ const BeakSemantic.list(
        itemRules: itemRules,
      );
 const BeakSemantic.object(BeakObjectSchema schema)
-  : this(kind: BeakSemanticKind.object, objectSchema: schema);
+  : this._(kind: BeakSemanticKind.object, objectSchema: schema);
 ```
 
 | Kind | Dart type | Stored as | Checked by |

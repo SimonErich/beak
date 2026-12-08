@@ -65,7 +65,7 @@ $ curl ... -d '{"table":"products","search":{"term":"zzz","columns":["name"]}}'
 
 | Search names | Result |
 | --- | --- |
-| A column the caller may not read, or a relationship on the path they may not read | `401` anonymous, `403` signed in. The search is refused, not silently narrowed, because a narrowed search would still leak |
+| A column the caller may not read, or a relationship on the path they may not read | Dropped from the search, which runs over the columns the caller may read. It cannot leak: a dropped column is never matched. When none of the named columns is readable the search is refused, `401` anonymous and `403` signed in |
 | A related model the caller may not view | The same, and each hop applies that model's row scope |
 | A password column | `422`: `Password column "..." cannot be searched.` |
 | A JSON or custom column | `422`. `searchable: true` on a custom column fails here, at search time |
@@ -133,7 +133,7 @@ Three details of the formatted form bite in practice:
 
 - A null cell is an empty cell, whatever `emptyValue` says. The policy's placeholder (an em dash by default) is for the screen; a file gets nothing.
 - Times are UTC. The policy JSON never carries the browser's zone, so the server does not guess one. Send `"timeZoneOffsetMinutes": 120` for a fixed offset (`14:59` becomes `16:59`). There are no named zones and no daylight saving.
-- Malformed options are a `422` and never a silent fallback: an unknown locale is `Malformed export formatting: Unsupported formatting locale.`, and `raw` together with `formatting` or `formats` is `Raw exports cannot also request display formatting.`
+- Malformed options are a `422` and never a silent fallback: an unknown locale is `Malformed spec body: Unsupported formatting locale.`, and `raw` together with `formatting` or `formats` is `Raw exports cannot also request display formatting.`
 
 Exact decimals and money are formatted from their scaled integers, never through a floating-point value in between. `raw` keeps the storage form (`12.5` for a plain decimal, integer units for exact money), which is the right choice for a downstream job and the wrong one for a person.
 
@@ -141,7 +141,7 @@ Exact decimals and money are formatted from their scaled integers, never through
 
 A composed list gets its export button from `BeakListExport(fields:, label:, fileName:, raw:)`. The button freezes the query and selection at the moment of the click, sends the columns in the order the fields are listed, and attaches the panel's `BeakFormatting` and the formats that typed presentation fields carry, so a downloaded amount matches what the user saw. It needs a data source that implements `BeakExportDataSource`, which the HTTP one does. [Composed lists](../panel/composed-lists.md) shows the configuration, and [Export to CSV](../recipes/export-to-csv.md) the recipe.
 
-From Dart, `BeakClient.export(table, spec, formatting:, columns:, formats:, raw:)` calls the same route and returns the CSV as a string.
+From Dart, `BeakClient.export(spec, formatting:, columns:, formats:, raw:)` calls the same route for the spec's table and returns the CSV as a string.
 
 ## Rules and limits
 
@@ -151,7 +151,7 @@ From Dart, `BeakClient.export(table, spec, formatting:, columns:, formats:, raw:
 | `%`, `_` and `\` in a term match themselves | Searching `%` finds the rows that contain a percent sign. `contains`, `startsWith` and `endsWith` filters behave the same. A `like` or `ilike` operand is a pattern, so there `%` and `_` stay wildcards and a backslash escapes the next character |
 | Text matching is `LIKE` | Case-insensitive on Postgres. On SQLite only for ASCII letters: `plain` matches `PLAIN`, and `äpf` does not match `Äpfel` |
 | A bad column in `search` is a `422` | Validate keys in your client. The panel only sends keys from your resource definition |
-| A search over an unreadable column is refused | Do not put a field in `globalSearchSources` that some roles cannot read, or their search fails as a whole |
+| A search over an unreadable column narrows | The search drops the columns the caller may not read and runs over the rest, so a role that reads only some of a source's fields finds matches in those. When none is readable the search is refused. Put in `globalSearchSources` only fields that every role that uses the source can read, or its search quietly covers less |
 | An export has no row limit | Every matching row is streamed. Filter it, and put a proxy timeout in front of a very large table |
 | A failure after the first page truncates the file | The response is already `200`. Compare the row count with `total` from a query if the file matters |
 | A cell that would run as a formula gets a leading quote | A value that begins with `=`, `+`, `-` or `@` (after any spaces, or with a tab or carriage return in front) is written with a `'` in front, so `=1+1` arrives as text: `'=1+1`. A cell that is only a number, such as `-5`, is left alone. The quote is part of the cell, so a job that reads the file back strips it |

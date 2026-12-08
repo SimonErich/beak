@@ -76,7 +76,7 @@ The scheme picks the driver, in one place, so `beak dev`, `bin/migrate.dart` and
 | `postgres://...?sslmode=require` | Postgres over TLS |
 | `beak.db` (no scheme) | Boot error: `DATABASE_URL must be an absolute URL` |
 
-`sslmode=require` is the only value recognized. Any other value, including `verify-full`, leaves TLS off, so put certificate checking at the network layer if you need it. The Postgres pool has ten connections, and there is no variable for that number.
+`sslmode` is read as libpq reads it: `require` encrypts, `verify-full` (or `verify-ca`) also verifies the server certificate and host name, and `disable` turns TLS off. An unknown value stops the server at startup instead of silently dropping TLS. The Postgres pool has ten connections, and there is no variable for that number.
 
 The configuration object redacts the credentials when printed, so logging it is safe.
 

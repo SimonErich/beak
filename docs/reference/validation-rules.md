@@ -212,19 +212,19 @@ const BeakSameAs(this.field, this.other, {this.message});
 
 ```dart title="packages/beak_core/lib/src/validation/beak_record_rule.dart"
 const BeakBeforeField(
-  this.field,
-  this.other, {
-  this.inclusive = false,
-  this.message,
+  super.field,
+  super.other, {
+  super.inclusive = false,
+  super.message,
 });
 ```
 
 ```dart title="packages/beak_core/lib/src/validation/beak_record_rule.dart"
 const BeakAfterField(
-  this.field,
-  this.other, {
-  this.inclusive = false,
-  this.message,
+  super.field,
+  super.other, {
+  super.inclusive = false,
+  super.message,
 });
 ```
 
@@ -355,7 +355,7 @@ Real output, `BeakValidation().validate` on the quickstart `NoteModel` with an o
 - `packages/beak_core/lib/src/validation/beak_validation.dart` holds `BeakValidation`.
 - `packages/beak_core/lib/src/validation/beak_async_validation.dart` holds `BeakAsyncValidation`.
 - `packages/beak_core/lib/src/validation/beak_validation_data_source.dart` holds the preflight transport types.
-- `packages/beak_frontend/lib/src/form/beak_form_controller_builder.dart` maps rules to form validators.
+- `packages/beak_frontend/lib/src/form/beak_form_controller.dart` maps rules to form validators.
 - `packages/beak_backend/lib/src/service/validation_service.dart` applies the validator at the write boundary.
 
 ## Continue reading

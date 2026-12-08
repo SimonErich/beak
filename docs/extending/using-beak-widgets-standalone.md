@@ -36,6 +36,12 @@ $ beak init --example
   updated .gitignore
   1 model · 1 resource class · screens and overrides not applicable (lib/admin_main.dart is authored)
   generated  6 of 6 files
+             lib/resources/notes/models/note.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/server.g.dart
+             bin/serve.dart
+             bin/migrate.dart
+  created    lib/migrations/create_notes_table.dart
   agents     AGENTS.md created · CLAUDE.md created · docs Beak 0.9.0, .dart_tool/beak/docs/ai-index.md
 
   next:
@@ -219,7 +225,7 @@ Then `flutter run -d chrome -t lib/admin_main.dart` boots the panel.
 | `registerBeakDependencies`, `beakLocator`, `beakDependencies`, `BeakDependencyScope` | `package:beak/panel.dart` | The dependency container and its lookup. |
 | `beakPanelRoutes(config)` | `package:beak/panel.dart` | The panel's routes for a host router. |
 | `BeakPanelConfig`, `BeakAuthConfig` | `package:beak/panel.dart` | The panel's configuration and its auth options. |
-| `beak init` | `beak_cli` | `[--entrypoint <path>] [--beak-ref <ref> \| --beak-path <dir>] [--example] [--[no-]pub] [--dry-run]`. |
+| `beak init` | `beak_cli` | `[--entrypoint <path>] [--beak-ref <ref> \| --beak-path <dir>] [--[no-]example] [--[no-]pub] [--dry-run]`. |
 
 Sources: `packages/beak_frontend/lib/src/panel/beak_router.dart`, `packages/beak_frontend/lib/src/di/beak_locator.dart`, `packages/beak_frontend/lib/src/form/beak_configured_form.dart`, `packages/beak_cli/lib/src/commands/init_command.dart`.
 

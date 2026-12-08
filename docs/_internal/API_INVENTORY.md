@@ -22,6 +22,9 @@ Pure Dart. No Flutter, no worm. The shared vocabulary both sides speak.
   `BeakSaveOperation`, `BeakRecordRef`, `BeakSaveResult` (`src/data/beak_commit.dart`):
   graph persistence and explicit per-operation outcomes.
 - `BeakStagedCommitDataSource`: capability fallback for ordinary CRUD sources.
+- `BeakConditionalWriteDataSource` (`src/data/beak_conditional_write_data_source.dart`):
+  optional interface for a source that accepts `expectedUpdatedAt`; implementing
+  it turns `commitCapabilities.conditionalWrites` on. `WormDataSource` implements it.
 - `BeakRelationFilter`: one child satisfies the grouped filter.
 - `BeakFutureDate`: client/server future-date validation.
 
@@ -35,7 +38,7 @@ Pure Dart. No Flutter, no worm. The shared vocabulary both sides speak.
 - Leaf columns (13): `BeakStringColumn` (`placeholder`, `maxLength`),
   `BeakTextColumn`, `BeakIntColumn` (`min`, `max`), `BeakDecimalColumn`
   (`precision`=2, `prefix`, `suffix`), `BeakBoolColumn` (`trueLabel`,
-  `falseLabel`), `BeakDateTimeColumn` (`format` `BeakDateFormat`; `withFormat`),
+  `falseLabel`), `BeakDateTimeColumn` (`format` `BeakDateFormat`),
   `BeakEnumColumn<T extends Enum>` (`values`, `defaultValue`, `badgeColors`,
   `labelOf`; `badgeColorFor`, `labelFor`, `valueByName`), `BeakJsonColumn` (JSON
   as text; `valueType` is String), `BeakRichTextColumn`, `BeakColorColumn`,
@@ -83,7 +86,7 @@ Pure Dart. No Flutter, no worm. The shared vocabulary both sides speak.
 - `BeakBelongsTo` (`foreignKey`), `BeakHasOne` (`foreignKey`),
   `BeakHasMany` (`foreignKey`, `onDelete`=restrict),
   `BeakBelongsToMany` (`pivotTable`, `foreignPivotKey`, `relatedPivotKey`,
-  `allowCreate`, `maxAllowed`, `onDelete`=cascade).
+  `onDelete`=cascade).
 - `BeakOnDelete` enum: cascade, ormCascade, restrict, setNull, setDefault,
   noAction (mirrors worm 1:1).
 
@@ -152,6 +155,9 @@ Pure Dart. No Flutter, no worm. The shared vocabulary both sides speak.
   `POST /api/{table}/query`; the panel's command bar uses `globalSearchSources`.
 
 ### Storage (`src/storage/`)
+- `BeakActiveContent` (`src/storage/beak_active_content.dart`): `types` and
+  `isActive(String)`, the one list of content types a browser would run, shared
+  by the local uploads router and the S3 driver.
 - `BeakStorageDriver` (interface): `id`, `put`, `get`, `delete`, `url`, `exists`.
 - `BeakStorageConfig` (sealed): `driverId`. `BeakS3Config`
   (`endpoint,bucket,accessKey,secretKey,region,usePathStyle,publicBaseUrl`),
@@ -188,8 +194,15 @@ Pure Dart. No Flutter, no worm. The shared vocabulary both sides speak.
   cells and explicit action placement without replacing CRUD/command handling.
 - `BeakSavedViewStore.model`, `BeakListExport`, `BeakRefreshPolicy`: persisted
   query views, server-side CSV projection, and optional shared foreground polling.
-- `BeakNavigation`, `BeakNavigationSection`, `BeakNavigationItem`: primary rails,
-  contextual navigation and links retaining list return state.
+- `BeakNavigation`, `BeakNavigationSection`, `BeakNavigationItem`
+  (`isVisibleTo(access)`): primary rails, contextual navigation and links
+  retaining list return state.
+- `BeakQueryState.uriParameter`, `.encoded` and `BeakQueryState.decode`: the
+  `list` URL parameter. `BeakQueryController.countOf` and `.presetOf` read a
+  preset's count and its resolved state; `readUri`/`writeUri` delegate to them.
+- `BeakSavedViewStore.read` / `.apply`: load and apply a saved view to a list.
+- `BeakResourceSearchResult`, `beakSearchResources`, `beakSearchResourcePage`
+  (`src/panel/beak_global_search.dart`; both functions take `strings:`).
 - `BeakFormHeader`, `BeakFormTemplate`, `BeakFormSummary`, `BeakFormMetrics`,
   `BeakFormNotice`, `BeakFormCapacity`, `BeakFormProgress`, `BeakFormTimeline`,
   `BeakFormActions`: session-bound presentation regions sharing draft state.
@@ -242,7 +255,9 @@ The Flutter panel. Built on obers_ui / obers_ui_autoforms / obers_ui_charts.
   navigationGroup?, showInNav=true, framed=true}`.
 - `BeakAuthConfig`: `{adapter?, register=false, recover=false,
   idleLockTimeout?, lockUserName?, onUnlock?}` (unlock callbacks return
-  `Future<bool>`).
+  `Future<bool>`); `resolveAdapter(context)`.
+- `BeakSessionStore` (`src/auth/beak_session_store.dart`): `login(email:,
+  password:)` and `logout()` (were `signIn(username:, ...)` / `signOut()`).
 - `BeakMaintenanceConfig`: `{maintenanceTitle, maintenanceDescription?,
   estimatedReturn?, comingSoonTitle, comingSoonDescription?, launchAt?,
   redirectTo?}`.
@@ -253,8 +268,15 @@ The Flutter panel. Built on obers_ui / obers_ui_autoforms / obers_ui_charts.
   `beakNavigationCommands(config, go)`.
 - Notifications: `BeakNotificationSource({model, titleField, bodyField?,
   timeField?, readField?, categoryField?})`, `BeakNotificationBell`.
-- Routing: `createBeakRouter(config) -> GoRouter`; `BeakRoutes` (static
-  `list/create/show/edit`).
+- Routing: `createBeakRouter(config) -> GoRouter`; `BeakRoutes` (route constants
+  and patterns, plus static `list/create/show/edit`).
+- `beakSearchHint`: the search field hint, localized.
+- `BeakResourceScreen` is sealed. `beakSearchLabel`, `beakSearchShortcut`,
+  `BeakHelpButton` and `beakRelationLink` are not exported.
+- `BeakLocalizations` gained `formActionOutcomeUnknown`, `linkUnsupported`,
+  `linkNoApplication`, `linkCouldNotOpen`, `linkNoAddress`. `launchBeakUri`,
+  `openBeakLink`, `BeakModelActionRunner.execute` and `showBeakActionInput`
+  take an optional `strings:`.
 - Pages: `BeakResourceListPage/ShowPage/CreatePage/EditPage`, `BeakScreenView`,
   `BeakPageScaffold`.
 
@@ -319,9 +341,12 @@ one `BeakBlockHost` renderer. ~48 variants:
 - `BeakAction` (sealed `{key, label, icon?, color?, requiresConfirmation}`):
   `BeakRecordAction`, `BeakBulkAction`, `BeakGlobalAction`; `BeakActionButton`;
   built-in view/edit/delete/create.
-- `BeakFilterDef` (sealed `{column, label}`): `BeakSelectFilter`, `BeakBoolFilter`,
-  `BeakTextFilter`, `BeakDateRangeFilter`; `BeakFilterBar`.
-- `BeakDataTable` (HookWidget; server-side sort/filter/paginate), `BeakTableAction`.
+- `BeakFilterDef` (sealed `{column, label}`; `BeakFilterDef.scalar`):
+  `BeakSelectFilter`, `BeakBoolFilter`, `BeakTextFilter`, `BeakDateRangeFilter`;
+  `BeakFilterBar`. Source split into `beak_filter_def.dart`, `beak_filter_bar.dart`
+  and `beak_filter_summary.dart`.
+- `BeakDataTable` (HookWidget; server-side sort/filter/paginate), `BeakTableAction`,
+  `BeakTableViewModel` (`delete(id)` returns the `BeakException?`).
 - No dashboard type: a custom overview is a `BeakScreen` with `path: '/'`.
   `BeakChartType` {line,bar,pie,donut,area,radar,funnel}, `BeakChartPoint`,
   `BeakChartMapper`, `BeakBubblePoint/Mapper`, `BeakCandle/Mapper`,
@@ -349,8 +374,10 @@ Shelf server. The only package that imports worm.
 - Auth (`src/auth/`): `BeakPolicy` (`canView/canCreate/canUpdate/canDelete/
   canDeleteUpload`), `BeakRowPolicy`, `BeakUploadReadPolicy.canViewUpload`,
   `BeakAllowAllPolicy`, `enforcePolicyDecision`, `BeakPrincipal` (from `beak_core`),
-  `BeakAuthGuard`, `TokenSessionAuthGuard`, `BeakAuthSessions`, `BeakUserAccount`,
-  `hashBeakPassword`, `BeakAuthHandlers`, `beakAuthRouter`, `TokenSessionStore`,
+  `BeakAuthGuard`, `TokenSessionAuthGuard`, `BeakAuthSessions` (`onPasswordRehash`), `BeakUserAccount`,
+  `hashBeakPassword(password, {secret, iterations})` (pbkdf2), `verifyBeakPassword`
+  (returns a `BeakPasswordVerdict`), `hashBeakPasswordInBackground`,
+  `defaultBeakPasswordIterations`, `BeakAuthHandlers`, `beakAuthRouter`, `TokenSessionStore`,
   `InMemoryTokenSessionStore`, `beakAuthMiddleware`, `beakPrincipal`.
 - Data/worm (`src/data/worm/`): `WormDataSource(registry, {adapter, now?})`,
   `adapterFromUrl`, `initializeBeakDatabase`, `BeakBaselineMigration`,
@@ -361,9 +388,24 @@ Shelf server. The only package that imports worm.
 - Middleware (`src/server/middleware/`): `beakRequestLogMiddleware`,
   `BeakRequestLogEntry`, `beakCorsMiddleware`, `beakJsonMiddleware`,
   `readJsonObject`, `readBeakSpec`, `beakErrorMappingMiddleware`.
+- Commits and receipts: `BeakGraphCommitService` (`onUnexpectedError`, after
+  `mapException`), `BeakUnexpectedErrorListener`, `BeakCommitReceiptTable`
+  (`createdAtColumn`, `prune(adapter, {olderThan, now?})`),
+  `BeakCommitReceiptsMigration`, `BeakCommitReceiptsCreatedAtMigration`
+  (`column = 'created_at'`; the third framework migration, after the outbox).
+- `BeakCommitOptions` (`src/server/beak_commit_options.dart`): the commit
+  settings in one object, `{preparePlan, finalizePlan, executeOperation, writes,
+  trees, mapException, graphOnly, tables, maxStagedReceipts}` plus `copyWith`.
+  `beakApiRouter`, `BeakServer` and `BeakServerDefaults.build` take it as
+  `options:`; a parameter passed next to it wins over the same field. `writes`
+  and `executeOperation` together throw a `BeakConfigurationException`.
+- `BeakTreeRule` (`src/service/commit/beak_tree_rule.dart`): `apply` is removed.
+  `validate(plan, source, registry)` and `applyBeakTreeRules(rules, plan, source,
+  registry)` no longer take a `principal`; commits run the rules themselves.
 - Storage wiring: `createDefaultStorageRegistry`, `resolveStorage`.
-- Config: `BeakBackendConfig` (`{databaseUrl, port=8080, host='0.0.0.0'}`,
-  `fromEnv`), `BeakEnv` (`parse/loadFile/resolve`).
+- Config: `BeakBackendConfig` (`{databaseUrl, port=8080, host='0.0.0.0',
+  databasePoolSize=10}`, `fromEnv` reading `DATABASE_POOL_SIZE`), `BeakEnv`
+  (`parse/loadFile/resolve`).
 
 ---
 
@@ -382,11 +424,11 @@ Shelf server. The only package that imports worm.
 ---
 
 ## beak_storage_s3 (`packages/beak_storage_s3/lib/beak_storage_s3.dart`)
-- `registerS3Storage(BeakStorageRegistry)`, `S3StorageDriver` (`+.fromConfig`),
+- `registerS3Storage(BeakStorageRegistry, {operationTimeout})` (`Duration?`; explicit, else `BeakS3Config.operationTimeout`, else the 120 s default), `S3StorageDriver` (`+.fromConfig`),
   `S3ObjectClient` (interface), `HttpS3ObjectClient`.
 
 ## beak_storage_ftp (`packages/beak_storage_ftp/lib/beak_storage_ftp.dart`)
-- `registerFtpStorage(BeakStorageRegistry)`, `FtpStorageDriver` (`+.fromConfig`),
+- `registerFtpStorage(BeakStorageRegistry, {operationTimeout})` (`Duration?`; explicit, else `BeakFtpConfig.operationTimeout`, else the 30 s default), `FtpStorageDriver` (`+.fromConfig`),
   `FtpTransport` (interface), `SocketFtpTransport`, `FtpProtocolException`.
 
 ## beak_image (`packages/beak_image/lib/beak_image.dart`)

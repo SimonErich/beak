@@ -28,7 +28,7 @@ A screen is attached to a resource through `BeakResource.screens`. Each screen c
 
 | Class | Extends | Roles | Serves |
 | --- | --- | --- | --- |
-| `BeakResourceScreen` | none (abstract) | required | Base of the four below |
+| `BeakResourceScreen` | none (sealed) | required | Base of the four below |
 | `BeakFormScreen` | `BeakResourceScreen` | `{create, edit}` by default | One layout for create, edit and, when `read` is added, the show page |
 | `BeakWizardScreen` | `BeakFormScreen` | `{create, edit}` by default | The same form as validated steps |
 | `BeakTableScreen` | `BeakResourceScreen` | fixed to `{list}` | The list page, with typed columns, a base query or a composed list |
@@ -280,17 +280,7 @@ The builder receives `null` as `recordId` on the list and create routes, and the
 A page that belongs to the panel rather than to a resource. Register it in `BeakPanelConfig.pages`.
 
 ```dart title="packages/beak_frontend/lib/src/panel/beak_screen.dart"
-const BeakScreen({
-  required this.path,
-  required this.title,
-  required this.icon,
-  required this.body,
-  this.navigationTitle,
-  this.navigationGroup,
-  this.showInNav = true,
-  this.framed = true,
-  this.canAccess,
-});
+--8<-- "packages/beak_frontend/lib/src/panel/beak_screen.dart:BeakScreen"
 ```
 
 | Parameter | Type | Default | Meaning |
@@ -304,6 +294,7 @@ const BeakScreen({
 | `showInNav` | `bool` | `true` | Whether the screen appears in the sidebar. Set false for detail pages reached only by navigation (e.g. an invoice document). |
 | `canAccess` | `bool Function()?` | none | Live access guard for navigation, routes, search and rendering; null allows access. Server policies still authorize data. |
 | `framed` | `bool` | `true` | Whether to provide the standard page header, gutters and scrolling. The frame does not add a card or background behind the body: card, chart and table blocks own their surfaces. Wrap the body in a `BeakCardBlock` to deliberately place it on one shared surface. Set false for full-bleed screens like a calendar or kanban board. |
+| `heading` | `BeakScreenHeading Function(BuildContext context)?` | `null` | The framed header, built again each hour and whenever the language changes, for a title that follows the time of day and a subtitle such as today's date. Without one the header shows `title`. |
 
 ## Layout containers
 
@@ -312,17 +303,17 @@ const BeakScreen({
 ```dart title="packages/beak_frontend/lib/src/form/beak_form_layout.dart"
 const BeakFormLayout({
   required this.children,
-  this.spacingInPixels = 16,
+  this.gapInPixels = 16,
   this.showChangeIndicators = false,
   super.visibleIf,
   super.enabledIf,
-});
+}) : assert(gapInPixels >= 0);
 ```
 
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `children` | `List<BeakFormNode>` | required | Ordered child nodes rendered in this layout |
-| `spacingInPixels` | `double` | `16` | Vertical spacing for plain layouts and tab contents |
+| `gapInPixels` | `double` | `16` | Space between consecutive children: stacked rows, a row's columns, or a section's heading and content. Every layout container takes it. |
 | `showChangeIndicators` | `bool` | `false` | Marks modified field headings and added owned rows while editing a persisted record. Markers use the existing draft baseline, not extra state. |
 | `visibleIf` | `BeakVisibility?` | none | Predicate over the live draft; false hides the node and its descendants |
 | `enabledIf` | `BeakVisibility?` | none | Predicate over the live draft; false disables the node and its descendants |
@@ -357,7 +348,7 @@ const BeakCard({
   this.collapsible = false,
   this.initiallyExpanded = true,
   this.presentation = BeakCardPresentation.surface,
-  super.spacingInPixels,
+  super.gapInPixels,
   super.visibleIf,
   super.enabledIf,
 }) : _standardTitle = null;
@@ -380,7 +371,7 @@ language.
 | `collapsible` | `bool` | `false` | Allows collapsing the card without removing its fields from the draft |
 | `initiallyExpanded` | `bool` | `true` | Initial expansion state when `collapsible` is enabled |
 | `presentation` | `BeakCardPresentation` | `BeakCardPresentation.surface` | Surface geometry; the same draft owns both presentations |
-| `spacingInPixels` | `double` | `16` | Vertical spacing for plain layouts and tab contents |
+| `gapInPixels` | `double` | `16` | Space between consecutive children |
 | `visibleIf` | `BeakVisibility?` | none | Predicate over the live draft; false hides the node and its descendants |
 | `enabledIf` | `BeakVisibility?` | none | Predicate over the live draft; false disables the node and its descendants |
 
@@ -398,13 +389,12 @@ const BeakSection({
   this.titleColor,
   this.trailing,
   this.headingGapInPixels = 4,
-  this.gapInPixels = 16,
+  super.gapInPixels,
   this.divider = false,
-  this.dividerAfterSpacingInPixels = 0,
+  this.dividerSpacingInPixels = 0,
   super.visibleIf,
   super.enabledIf,
-}) : assert(headingGapInPixels >= 0),
-     assert(gapInPixels >= 0);
+}) : assert(headingGapInPixels >= 0);
 ```
 
 | Parameter | Type | Default | Meaning |
@@ -419,7 +409,7 @@ const BeakSection({
 | `headingGapInPixels` | `double` | `4` | Spacing between the heading and its supporting description |
 | `gapInPixels` | `double` | `16` | Spacing between the heading group and each content node |
 | `divider` | `bool` | `false` | Separates this section from a preceding section with the themed divider |
-| `dividerAfterSpacingInPixels` | `double` | `0` | Additional spacing after a section separator, independent of content gaps |
+| `dividerSpacingInPixels` | `double` | `0` | Space between the separator and the section heading, independent of content gaps |
 | `visibleIf` | `BeakVisibility?` | none | Predicate over the live draft; false hides the node and its descendants |
 | `enabledIf` | `BeakVisibility?` | none | Predicate over the live draft; false disables the node and its descendants |
 
@@ -430,7 +420,7 @@ const BeakRow({
   required super.children,
   this.columns = 2,
   this.minColumnWidthInPixels = 280,
-  this.gapInPixels = 16,
+  super.gapInPixels,
   this.columnWidths = const [],
   this.padding = EdgeInsets.zero,
   super.visibleIf,
@@ -477,7 +467,7 @@ const BeakTabs({
 const BeakTab({
   required this.title,
   required super.children,
-  super.spacingInPixels,
+  super.gapInPixels,
   this.icon,
   this.badge,
   this.showValidationBadge = true,
@@ -493,7 +483,7 @@ const BeakTab({
 | --- | --- | --- | --- |
 | `title` | `String` | required | Text displayed on the tab selector |
 | `children` | `List<BeakFormNode>` | required | Ordered child nodes rendered in this layout |
-| `spacingInPixels` | `double` | `16` | Vertical spacing for plain layouts and tab contents |
+| `gapInPixels` | `double` | `16` | Space between consecutive children |
 | `icon` | `IconData?` | none | Optional icon displayed beside the tab title |
 | `badge` | `BeakValueBinding<int>?` | none | Optional live count; validation errors take precedence when present |
 | `showValidationBadge` | `bool` | `true` | Whether this tab exposes a validation count beside its title |
@@ -517,7 +507,7 @@ const BeakWizardStep({
   this.footerHint,
   this.footerHintBuilder,
   this.dependencies = const [],
-  super.spacingInPixels,
+  super.gapInPixels,
   super.visibleIf,
   super.enabledIf,
 });
@@ -536,7 +526,7 @@ const BeakWizardStep({
 | `footerHint` | `String?` | none | Supporting text between the back and continue actions in a rail wizard |
 | `footerHintBuilder` | `String Function(BeakFormReader state, BeakFormatPolicy formatting)?` | none | Live footer guidance; ordinary navigation and validation remain automatic |
 | `dependencies` | `List<BeakFieldRef<Object>>` | `const []` | Related values used by live step metadata, loaded with the form |
-| `spacingInPixels` | `double` | `16` | Vertical spacing for plain layouts and tab contents |
+| `gapInPixels` | `double` | `16` | Space between consecutive children |
 | `visibleIf` | `BeakVisibility?` | none | Predicate over the live draft; false hides the node and its descendants |
 | `enabledIf` | `BeakVisibility?` | none | Predicate over the live draft; false disables the node and its descendants |
 
@@ -565,7 +555,7 @@ const BeakReviewSection({
 | `children` | `List<BeakFormNode>` | required | Ordered child nodes rendered in this layout |
 | `stepIndex` | `int?` | none | Zero-based wizard step opened by the automatic Edit link |
 | `divider` | `bool` | `true` | Separates review rows; the final row can lead directly into totals |
-| `dividerSpacingInPixels` | `double` | `20` | Space between this row and its optional separator |
+| `dividerSpacingInPixels` | `double` | `20` | Space between the review content and its optional separator |
 | `padding` | `EdgeInsetsGeometry` | `EdgeInsets.zero` | Insets around the review content, before its separator |
 | `contentPadding` | `EdgeInsetsGeometry` | `EdgeInsets.zero` | Insets within the content column, independent of the row heading |
 | `titleStyle` | `TextStyle?` | none | Optional heading typography within a compact review hierarchy |
@@ -1121,12 +1111,7 @@ const BeakCalculated({
 ### BeakFormWidget
 
 ```dart title="packages/beak_frontend/lib/src/form/beak_form_layout.dart"
-const BeakFormWidget({
-  required this.builder,
-  this.showOnRead = true,
-  super.visibleIf,
-  super.enabledIf,
-});
+--8<-- "packages/beak_frontend/lib/src/form/beak_form_layout.dart:BeakFormWidget"
 ```
 
 | Parameter | Type | Default | Meaning |
@@ -1135,6 +1120,7 @@ const BeakFormWidget({
 | `showOnRead` | `bool` | `true` | Whether this custom content is useful on a record's read surface |
 | `visibleIf` | `BeakVisibility?` | none | Predicate over the live draft; false hides the node and its descendants |
 | `enabledIf` | `BeakVisibility?` | none | Predicate over the live draft; false disables the node and its descendants |
+| `relationLoads` | `List<BeakRelationLoad>` | `const []` | Relations the content reads, loaded with the record |
 
 ## Draft access
 

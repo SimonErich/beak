@@ -75,7 +75,7 @@ import 'package:beak_serverpod_generator/beak_serverpod_generator.dart';
 | `The verification request or password was rejected.` | Wrong code, expired request, or a password Serverpod refuses | Start the flow again |
 | `The device session is no longer valid.` | Serverpod answered 401 to a call of the auth adapter | Sign in |
 | `Access denied.` | Serverpod answered 403 to a call of the auth adapter | The account lacks a scope |
-| `Authentication transport failed.` | The server could not be reached, or answered a status the adapter does not classify (a `BeakTransportException`); or an error nothing mapped (a `BeakConfigurationException`). The panel itself shows `The operation could not be completed.` for both. Pass an `exceptionMapper` for your own domain exceptions | Check the connection, or map it |
+| `Authentication transport failed.` | The server could not be reached, or answered a status the adapter does not classify (a `BeakTransportException`); or an error nothing mapped (a `BeakInternalException`). The panel itself shows `The operation could not be completed.` for both. Pass an `exceptionMapper` for your own domain exceptions | Check the connection, or map it |
 | `The operation could not be completed.` | The panel's generic text for a configuration, storage, internal or transport failure. The real message is kept from the user, so the `BeakConfigurationException` rows of the bridge table below do not appear in the panel as written | Read the exception in the log or reproduce it in a test, then look the message up here |
 | `Start a new email verification request.` | A registration or recovery step ran with no open request | Begin again from the email step |
 
@@ -86,7 +86,7 @@ import 'package:beak_serverpod_generator/beak_serverpod_generator.dart';
 | `Unsupported query for resource "<key>".` | `BeakConfigurationException` | A filter beyond AND of equalities, a second sort, a sort or search the endpoint has no field for, relation loads, or archived rows without `includeArchived` | Remove it from the screen, or bind an explicit `query:` callback |
 | `Ambiguous or missing query field "<name>".` | `BeakConfigurationException` | A filter or sort name resolves to several paths, or none | Pass `sortFields`, or rename the descriptor |
 | `The endpoint page origin must be configured as zero or one.` | `BeakConfigurationException` | `firstPage` is neither 0 nor 1 | Use 0 or 1 |
-| `Resource "<key>" does not support <operation>.` | `BeakValidationException` | The operation was never bound: create, update, delete, forceDelete, restore, batchGet, aggregate, editValues, attach or detach | Bind it, or leave the action out of the screen |
+| `Resource "<key>" does not support <operation>.` | `BeakConfigurationException` | The operation was never bound: create, update, delete, forceDelete, restore, batchGet, aggregate, editValues, attach or detach | Bind it, or leave the action out of the screen |
 | `Unknown resource "<key>".` | `BeakConfigurationException` | A request named a resource no source registered | Check the `resource:` key |
 | `Invalid or duplicate resource "<key>".` | `BeakConfigurationException` | Two resources share a key, or a key is empty | Use unique keys |
 | `Unsupported aggregate.` | `BeakConfigurationException` | An aggregate other than a plain count | Bind your own `aggregate:` |

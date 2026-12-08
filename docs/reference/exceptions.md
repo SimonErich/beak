@@ -46,9 +46,9 @@ The family lives in `beak_core`, so server code, panel code and tests share the 
 
 | Member | Type | Meaning |
 | --- | --- | --- |
-| `code` | `String` | Stable machine-readable category. The only field a client should switch on. |
+| `code` | `BeakErrorCode` | Stable machine-readable category. The only field a client should switch on. `code.wireName` is the string the JSON body carries. |
 | `message` | `String` | Text for a person. Not stable, do not parse it. |
-| `toString()` | `String` | `<runtimeType>(<code>): <message>` |
+| `toString()` | `String` | `<runtimeType>(<code.wireName>): <message>` |
 
 Because the class is `sealed`, a `switch` over a `BeakException` is checked for completeness. Adding a variant breaks every mapper that does not handle it.
 
@@ -267,9 +267,9 @@ A graph commit answers `200` even when the save failed. The failure travels insi
 | `BeakSaveMode` | `atomic`, `staged` | One transaction, or one checkpoint per operation |
 | `BeakSaveResult` | `saveId`, `mode`, `outcomes`, `rootOperationId` | The receipt. `complete`, `hasUnknown` and `identities` are derived. |
 
-`BeakSaveError.fromException` keeps a recognized `BeakException` as is (a `BeakValidationException` keeps its `fieldErrors`) and turns anything else into code `unknown` with the message `The write outcome could not be confirmed.` Its `code` is a plain string holding the same values as `BeakException.code`.
+`BeakSaveError.fromException` keeps a recognized `BeakException` as is (a `BeakValidationException` keeps its `fieldErrors`) and turns anything else into an error with no `code` and the message `The write outcome could not be confirmed.` Its `code` is a `BeakErrorCode?`, written as the same wire names as `BeakException.code`. A receipt whose error names a code this version does not know decodes with a `null` code, so an older client still reads a newer server's receipt.
 
-`BeakOperationResult.reason` is a plain string too. These are the values the code sets:
+`BeakOperationResult.reason` is a `BeakOperationReason?`, written by its name. Decoding refuses a name it does not know. These are the values the code sets:
 
 | `reason` | Set by | Status | Meaning |
 | --- | --- | --- | --- |
@@ -284,7 +284,7 @@ A graph commit answers `200` even when the save failed. The failure travels insi
 | `receiptLost` | `BeakFormCommitRepository` | `unknown` | A reload found a pending save and the source keeps receipts in memory only, so its 404 proves nothing. The form asks the user to check and discard |
 | `restoredPendingSave` | draft runtime | `unknown` | A reload found a stored snapshot of a save in flight |
 
-A `saveId` with an `unknown` outcome is never replayed. `GET /api/commits/{saveId}` resolves it. When a receipt has to become an exception again (a single-record delete through `ModelBeakDataSource`), the first outcome error is mapped back by `code`: `validation`, `authorization`, `authentication`, `not_found`, `configuration` and `storage` keep their type, and everything else becomes `BeakConflictException`.
+A `saveId` with an `unknown` outcome is never replayed. `GET /api/commits/{saveId}` resolves it. When a receipt has to become an exception again (a single-record delete through `ModelBeakDataSource`), `BeakSaveError.toException()` rebuilds the first outcome error through `BeakException.fromCode`, so every code keeps its type. An error with no code becomes `BeakConflictException`.
 
 ## Failures in the panel
 
@@ -313,25 +313,29 @@ A `BeakException` becomes a `BeakErr`. Any other `Exception` is offered to `mapE
 
 ## Mapping a host's own failures
 
-A host that has its own exception type, a Serverpod project for one, maps it to Beak's family at the edge. `BeakException.forCategory(category, message, {field})` picks the subtype from a `BeakErrorCategory`, so the mapper never names a Beak exception class:
+A host that has its own exception type, a Serverpod project for one, maps it to Beak's family at the edge. `BeakException.fromCode(code, message, {fieldErrors})` picks the subtype from a `BeakErrorCode`, so the mapper never names a Beak exception class. `BeakClient` decodes error bodies through the same factory:
 
 ```dart title="packages/beak_core/lib/src/common/beak_exception.dart"
---8<-- "packages/beak_core/lib/src/common/beak_exception.dart:BeakErrorCategory"
+--8<-- "packages/beak_core/lib/src/common/beak_exception.dart:BeakErrorCode"
 ```
 
-| Category | Becomes | HTTP |
+| Code | Becomes | HTTP |
 | --- | --- | --- |
-| `validation` | `BeakValidationException`, with `fieldErrors: {field: [message]}` when `field` is given | 422 |
+| `validation` | `BeakValidationException`, with `fieldErrors` when given | 422 |
 | `notFound` | `BeakNotFoundException` | 404 |
-| `unauthenticated` | `BeakAuthenticationException` | 401 |
-| `forbidden` | `BeakAuthorizationException` | 403 |
+| `authentication` | `BeakAuthenticationException` | 401 |
+| `authorization` | `BeakAuthorizationException` | 403 |
+| `configuration` | `BeakConfigurationException` | 500 |
+| `storage` | `BeakStorageException` | 500 |
 | `conflict` | `BeakConflictException` | 409 |
-| `unexpected` | `BeakInternalException` | 500 |
+| `internal` | `BeakInternalException` | 500 |
+| `payloadTooLarge` | `BeakPayloadTooLargeException` | 413 |
+| `transport` | `BeakTransportException` | 502 |
 
-`field` only applies to `validation` and is ignored for the others. The message reaches the caller, except for `unexpected`, where the server replaces it with the fixed body. The package tests pin every row:
+`fieldErrors` only applies to `validation` and is ignored for the others. The message reaches the caller, except for `storage` and `internal`, where the server replaces it with a fixed body. The package tests pin every row:
 
 ```dart title="packages/beak_core/test/src/common/beak_exception_test.dart"
---8<-- "packages/beak_core/test/src/common/beak_exception_test.dart:forCategoryTests"
+--8<-- "packages/beak_core/test/src/common/beak_exception_test.dart:fromCodeTests"
 ```
 
 ## Exceptions outside the family
@@ -351,8 +355,8 @@ These are not `BeakException`s, because nothing maps them to an HTTP response.
 
 - Switch on `code` or on the exception type. Never parse `message`.
 - Only `BeakValidationException` carries `fieldErrors`. A `BeakSaveError` also carries them, so a form can show receipt errors on the fields.
-- `code` values are strings, not an enum. `BeakSaveError.code` and `BeakOperationResult.reason` are plain strings on the wire, so a client matches them with a default branch.
-- Typed messages are sent as written, except two that the middleware replaces and reports to `onUnexpectedError`: `BeakStorageException` becomes `File storage failed.` and `BeakInternalException` becomes `Internal server error.`. Keep secrets out of the message of every other exception you throw from a policy or preparer, `BeakConfigurationException` included.
+- `code` is a `BeakErrorCode` in Dart and its `wireName` string on the wire. A client of the JSON API that is not written in Dart matches the strings with a default branch, because a newer server may add a code.
+- Typed messages are sent as written, except three that the middleware replaces and reports to `onUnexpectedError`: `BeakStorageException` becomes `File storage failed.`, `BeakConfigurationException` becomes `Server configuration error.` and `BeakInternalException` becomes `Internal server error.`. Keep secrets out of the message of every other exception you throw from a policy or preparer.
 - `BeakClient` lets the `http` package's `ClientException` (a refused connection) propagate, and `beakRun` rethrows it unless `mapException` maps it. The panel's data source does the mapping for you: a `ClientException` or a `TimeoutException` that your `mapException` does not claim becomes a `BeakTransportException` with a generic message, so a list shows its error state instead of loading for ever.
 
 ## Source

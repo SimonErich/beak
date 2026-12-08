@@ -64,7 +64,7 @@ A show page loads the record and the relations its layout renders with one filte
 
 Relation tabs on the show page are seeded from what the parent already loaded, and a to-many is paged rather than read whole:
 
-```dart title="packages/beak_frontend/lib/src/detail/relation_manager.dart"
+```dart title="packages/beak_frontend/lib/src/detail/beak_relation_manager.dart"
   /// How many related rows to read at a time.
   ///
   /// A to-many can be unbounded, so the manager reads a page and offers to
@@ -135,7 +135,7 @@ Three properties of the running process matter once the data is large enough tha
 
 ### One isolate handles all requests
 
-`shelf_io.serve` runs on the isolate that called it, so CPU work in a handler stops every other request in that process until it finishes. The place this shows is image uploads. An image column decodes the file once, to run its transforms, in pure Dart on that isolate (the dimensions come from the header first, so a file that declares more than the column allows never gets that far). Decoding a 12-megapixel, 18 MiB JPEG stalled a test isolate for 1 - 3 seconds on the machine that wrote this page (noise compresses badly, so this is a worst case; a typical photo is faster). During that time the server answered nothing else. Set `maxSizeInBytes` on every image column, and run two or more server processes behind the proxy if uploads are common (the built-in login keeps its sessions per process, so read the note on that in [Security](security.md) first).
+`shelf_io.serve` runs on the isolate that called it, so CPU work in a handler stops every other request in that process until it finishes. Image uploads are the heaviest work a Beak server does, so they run elsewhere: an image column decodes the file once, to run its transforms, and `ImageTransformRunner` does that in a short-lived isolate of its own (the dimensions come from the header first, on the request isolate, so a file that declares more than the column allows never gets that far). Decoding a 12-megapixel, 18 MiB JPEG took 1 - 3 seconds on the machine that wrote this page (noise compresses badly, so this is a worst case; a typical photo is faster), and the server keeps answering other requests meanwhile. At most two transforms run at once (`maxConcurrentTransforms`) and further uploads wait for a slot, so a burst of uploads is slow rather than out of memory. Set `maxSizeInBytes` on every image column, and run two or more server processes behind the proxy if uploads are common (the built-in login keeps its sessions per process, so read the note on that in [Security](security.md) first).
 
 ### Graph commits run one at a time per process
 

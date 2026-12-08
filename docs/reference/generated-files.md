@@ -75,6 +75,13 @@ Real output from a project with two models, `Note` and `Tag`, related through `@
 $ beak prepare
   2 models · 0 resource classes · 0 screens · 0 overrides
   generated  7 of 11 files
+             lib/resources/notes/models/note.beak.dart
+             lib/resources/tags/models/tag.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/panel.g.dart
+             lib/beak/server.g.dart
+  created    lib/migrations/create_tags_table.dart
+  created    lib/migrations/create_note_tag_table.dart
   agents     up to date · docs not materialized: .dart_tool/package_config.json not found; run `flutter pub get` first
 ```
 
@@ -185,11 +192,11 @@ const BeakHasMany({
   super.translations,
   required super.relatedTable,
   required super.displayColumnKey,
-  required this.foreignKey,
+  required super.foreignKey,
   super.searchColumnKeys,
   super.displayTranslation,
   this.onDelete = BeakOnDelete.restrict,
-  this.owned = false,
+  super.owned,
 });
 ```
 
@@ -362,7 +369,7 @@ final class BeakApp extends StatelessWidget {
 }
 ```
 
-`server.g.dart` builds the backend host. It registers the two framework migrations first, then yours in the order of their declared `name`, which is why a generated migration's name starts with a timestamp.
+`server.g.dart` builds the backend host. It registers the three framework migrations first, then yours in the order of their declared `name`, which is why a generated migration's name starts with a timestamp.
 
 ```dart title="examples/quickstart/lib/beak/server.g.dart"
 BeakServeHost beakHost({Map<String, String>? environment}) => BeakServeHost(
@@ -371,6 +378,7 @@ BeakServeHost beakHost({Map<String, String>? environment}) => BeakServeHost(
   migrations: const [
     BeakCommitReceiptsMigration(),
     BeakOutboxMigration(),
+    BeakCommitReceiptsCreatedAtMigration(),
     CreateNotesTable(),
   ],
   seeders: const [],

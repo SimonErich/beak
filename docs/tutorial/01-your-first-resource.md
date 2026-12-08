@@ -81,6 +81,10 @@ Changed 142 dependencies!
   0 models · 0 resource classes · screens and overrides not applicable (lib/main.dart is authored)
   no models yet: add a @Resource class under lib/, or run `beak make:resource Product`, then `beak prepare` again
   generated  4 of 5 files
+             lib/beak/registry.g.dart
+             lib/beak/server.g.dart
+             bin/serve.dart
+             bin/migrate.dart
   agents     AGENTS.md updated · docs Beak 0.9.0, .dart_tool/beak/docs/ai-index.md
 
   next:
@@ -136,6 +140,10 @@ beak prepare
 $ beak prepare
   1 model · 0 resource classes · screens and overrides not applicable (lib/main.dart is authored)
   generated  4 of 7 files
+             lib/resources/categories/models/category.beak.dart
+             lib/beak/registry.g.dart
+             lib/beak/server.g.dart
+  created    lib/migrations/create_categories_table.dart
   agents     up to date · docs Beak 0.9.0, .dart_tool/beak/docs/ai-index.md
 ```
 
@@ -255,10 +263,11 @@ $ beak migrate
   generated  up to date (6 files)
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260929_174129_create_categories_table
 ```
 
-Three migrations ran. The first two belong to the framework: one keeps the receipts that make saves replayable, the other the queue for durable effects. They exist in every project. The third is yours, and its timestamp will differ from the one printed here. A `beak.db` file now sits next to `pubspec.yaml`; it is git-ignored.
+Four migrations ran. The first three belong to the framework: one keeps the receipts that make saves replayable, one is the queue for durable effects, and one adds a creation time to the receipts. They exist in every project. The fourth is yours, and its timestamp will differ from the one printed here. A `beak.db` file now sits next to `pubspec.yaml`; it is git-ignored.
 
 Start the API:
 

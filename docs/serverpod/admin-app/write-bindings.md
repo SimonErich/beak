@@ -229,8 +229,8 @@ status and message. A project whose models are all stock passes
 A writable translation table (a unique index over the owner foreign key and
 the locale) restores a soft-deleted row: creating a row with a key the trash
 still holds brings that row back instead of inserting a second one, keeping
-its identity and creation time. `@ServerpodAdminModel(restoreKey: [...])` names the
-fields for any other table. A live duplicate is a field error on the last key
+its identity and creation time. `@ServerpodAdminModel(restoreKey: [#sku])` names the
+fields for any other table, as symbols. A live duplicate is a field error on the last key
 column. No handler code is involved.
 
 ## Keeping a tree a tree
@@ -288,7 +288,7 @@ the form highlights the offending picker. A blocked delete is a conflict.
 - `packages/beak_serverpod_server/lib/src/beak_serverpod_write.dart`
 - `packages/beak_cli/lib/src/serverpod/handler_emitter.dart`
 - `packages/beak_backend/lib/src/writes/`
-- `packages/beak_backend/lib/src/auth/beak_tree_rule.dart`
+- `packages/beak_backend/lib/src/service/commit/beak_tree_rule.dart`
 - `packages/beak_serverpod_server/lib/src/beak_serverpod_engine.dart`
 
 ### Pruning receipts

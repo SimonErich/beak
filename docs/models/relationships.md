@@ -220,7 +220,7 @@ beak doctor
 | `@BelongsTo` | annotation | `label`, `foreignKey`, `searchOn`, `onDelete`, `inverse` |
 | `@HasMany` | annotation | `label`, `foreignKey`, `onDelete`, `owned` |
 | `@HasOne` | annotation | `label`, `foreignKey`, `owned` |
-| `@BelongsToMany` | annotation | `label`, `pivotTable`, `foreignPivotKey`, `relatedPivotKey`, `searchOn`, `allowCreate`, `maxAllowed`, `onDelete`, `inverse` |
+| `@BelongsToMany` | annotation | `label`, `pivotTable`, `foreignPivotKey`, `relatedPivotKey`, `searchOn`, `onDelete`, `inverse` |
 | `BeakBelongsTo`, `BeakHasMany`, `BeakHasOne`, `BeakBelongsToMany` | `beak_core` | The generated constants in `XRelations` |
 | `BeakOnDelete` | enum | `cascade`, `ormCascade`, `restrict`, `setNull`, `setDefault`, `noAction` |
 | `BeakToOneField`, `BeakToManyField` | `beak_core` | The typed references in `XFields` |

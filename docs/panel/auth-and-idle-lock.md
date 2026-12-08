@@ -164,8 +164,8 @@ auth: BeakAuthConfig(
 
 The timer covers every routed page, a full-screen form included. Pointer down, pointer move, scroll and any key press reset it, in dialogs and sheets too, so typing a long form does not lock the panel mid-sentence. When it fires, the router goes to `/lock`:
 
-```dart title="packages/beak_frontend/lib/src/panel/beak_router.dart"
---8<-- "packages/beak_frontend/lib/src/panel/beak_router.dart:idleLock"
+```dart title="packages/beak_frontend/lib/src/panel/beak_idle_lock.dart"
+--8<-- "packages/beak_frontend/lib/src/panel/beak_idle_lock.dart:idleLock"
 ```
 
 `/lock` shows the obers_ui lock screen with `lockUserName` (default: the panel title) and a password field. Whatever the visitor types goes to `onUnlock`, and a `true` answer sends them to `/`. Until then the panel stays closed: a request for any other page, the browser's Back button or a typed address, lands on `/lock` again. Signing out, or a different account signing in, ends the lock too. A refresh of permissions that fails or is still running does not. Beak ships no default check: an absent `onUnlock` rejects every password. What to verify is up to you, usually the password against your backend. Illustrative, with a stand-in for that check:
@@ -269,7 +269,7 @@ Import `package:beak/panel.dart`. The server types are in `package:beak/server.d
 
 | Symbol | Kind | What it is |
 | --- | --- | --- |
-| `BeakSessionStore` | class | Default adapter. `state`, `session`, `token`, `isSignedIn`, `signIn`, `login`, `logout`, `signOut`. `refresh` does nothing |
+| `BeakSessionStore` | class | Default adapter. `state`, `session`, `token`, `isSignedIn`, `login`, `logout`. `refresh` does nothing |
 | `BeakAuthState` | sealed class | `BeakAuthLoading`, `BeakAuthGuest`, `BeakAuthAuthenticated`, `BeakAuthFailure` |
 | `BeakAuthIdentity` | class | `id`, `displayName`, `canAccessPanel` (default `true`) |
 | `BeakEmailVerificationFlow` | interface | `start`, `verify`, `complete`, `dispose` |
@@ -280,7 +280,7 @@ Import `package:beak/panel.dart`. The server types are in `package:beak/server.d
 | `BeakLogoutButton` | widget | Sign-out button for an adapter |
 | `beakAuthRoutes`, `beakPanelRoutes`, `createBeakRouter` | functions | Routes for a host router, and the full router |
 | `registerBeakDependencies` | function | Registers the client, session store and data source. `externalAuthentication: true` skips the first two |
-| `BeakAuthSessions`, `BeakUserAccount`, `hashBeakPassword` | server | Accounts, and the password hash under a secret |
+| `BeakAuthSessions`, `BeakUserAccount`, `hashBeakPassword` | server | Accounts, and the salted password hash under a secret |
 | `TokenSessionStore`, `InMemoryTokenSessionStore` | server | Where sessions live; the in-memory one takes a `sessionTtl` |
 
 ## Continue reading

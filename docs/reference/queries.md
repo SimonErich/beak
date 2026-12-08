@@ -36,7 +36,6 @@ import 'package:beak/beak.dart';
 | `BeakAggregateSpec` | One number: count, sum or avg | `POST /api/{table}/aggregate` body | `model.count`, `model.sum`, `model.avg` |
 | `BeakSummarySpec` | Grouped measures over the whole matching population | `POST /api/{table}/summary` body | `model.summary(...)` |
 | `BeakOptionQuery` | Picker source: a model plus a spec, no I/O | Not serialized | `field.options(...)`, `XModel.options(...)` |
-| `BeakTableRef` | Typed handle for a table name | The table name string | `model.ref` |
 
 Application code never writes a table name, a column key or a relation key. Every entry point starts from a model (`const ProductModel()`) and uses its generated field references (`ProductModel.price`). The constructors that take raw keys (`BeakQuerySpec(table: ...)`, `BeakFieldFilter.forKey`, `BeakSort(...)`) are the decoder path.
 
@@ -149,18 +148,7 @@ The first snippet is illustrative (it uses the generated `BookModel`); the JSON 
 | `BeakRelationFilter` | `BeakRelationFilter(String relationKey, BeakFilter filter)` | `relation` | `relation`, `filter` | Owners with at least one related record satisfying the whole inner filter |
 
 ```dart title="packages/beak_core/lib/src/query/beak_filter.dart"
-const BeakFieldFilter({
-  required BeakColumn column,
-  required this.operator,
-  this.value = const BeakNullValue(),
-}) : _column = column,
-     _columnKey = null;
-const BeakFieldFilter.forKey(
-  String columnKey,
-  this.operator, [
-  this.value = const BeakNullValue(),
-]) : _columnKey = columnKey,
-     _column = null;
+--8<-- "packages/beak_core/lib/src/query/beak_filter.dart:fieldFilterConstructors"
 ```
 
 `BeakFilter.allOf` is the one way a list of filters becomes one predicate: `null` for an empty list, the single element for a list of one, otherwise a `BeakAndFilter`.
@@ -186,34 +174,34 @@ Predicates are methods on the generated field references. Each returns a `BeakFi
 | --- | --- | --- | --- |
 | `BeakScalarField<T>` | `eq(T? value)` | `eq`, or `isNull` for `null` | |
 | `BeakScalarField<T>` | `notEq(T? value)` | `neq`, or `isNotNull` for `null` | |
+| `BeakScalarField<T>` | `isIn(Iterable<T> values)` | `inList` | Each value encoded through the column |
+| `BeakScalarField<T>` | `notIn(Iterable<T> values)` | `notInList` | Each value encoded through the column |
 | `BeakScalarField<T extends num>` | `gt`, `gte`, `lt`, `lte` | `gt`, `gte`, `lt`, `lte` | `int` and `double` fields |
-| `BeakScalarField<T extends Comparable<T>>` | `gt`, `gte`, `lt`, `lte` | `gt`, `gte`, `lt`, `lte` | `BeakDecimal`, `BeakDate`, `BeakTime`, `Duration`, `DateTime`, `String` fields |
+| `BeakScalarField<T extends num>` | `between(T low, T high)` | `between` | Both bounds included |
+| `BeakScalarField<T extends Comparable<T>>` | `gt`, `gte`, `lt`, `lte`, `between` | `gt`, `gte`, `lt`, `lte`, `between` | `BeakDecimal`, `BeakDate`, `BeakTime`, `Duration`, `DateTime`, `String` fields |
 | `BeakScalarField<String>` | `contains(String value)` | `contains` | Case-insensitive substring |
+| `BeakScalarField<String>` | `startsWith(String value)` | `startsWith` | Case-insensitive prefix |
+| `BeakScalarField<String>` | `endsWith(String value)` | `endsWith` | Case-insensitive suffix |
 | `BeakToOneField` | `eq(BeakRecord? record)` | `eq` or `isNull` on the foreign key | Belongs-to only |
 | `BeakToOneField` | `equalsId(Object? id)` | `eq` or `isNull` on the foreign key | Belongs-to only; no loaded record needed |
 | `BeakToOneField` | `matches(BeakFilter filter)` | Wraps `filter` in a `BeakRelationFilter` | Build `filter` from the target model's fields |
 | `BeakToManyField` | `any(BeakFilter filter)` | Wraps `filter` in a `BeakRelationFilter` | One related record satisfies the whole `filter` |
 
 ```dart title="packages/beak_core/lib/src/model/beak_field_ref.dart"
-extension BeakNumericFieldPredicates<T extends num> on BeakScalarField<T> {
-  BeakFilter gt(T value) => _compare(BeakOperator.gt, value);
-  BeakFilter gte(T value) => _compare(BeakOperator.gte, value);
-  BeakFilter lt(T value) => _compare(BeakOperator.lt, value);
-  BeakFilter lte(T value) => _compare(BeakOperator.lte, value);
-}
+--8<-- "packages/beak_core/lib/src/model/beak_field_ref.dart:BeakNumericFieldPredicates"
 ```
 
-`bool` and enum fields have `eq` and `notEq` only. The operators without a method (`like`, `ilike`, `startsWith`, `endsWith`, `inList`, `notInList`, `between`, `notBetween`) are written with the column constant that `beak prepare` generates next to the model:
+`bool` and enum fields have `eq`, `notEq`, `isIn` and `notIn`. The operators without a method (`like`, `ilike`, `notBetween`) are written with the column constant that `beak prepare` generates next to the model:
 
 ```dart
 BeakFieldFilter(
-  column: BookColumns.priceInCents,
-  operator: BeakOperator.between,
-  value: BeakValue.of([1000, 2000]),
+  column: BookColumns.title,
+  operator: BeakOperator.like,
+  value: BeakValue.of('The %'),
 )
 ```
 
-That snippet is illustrative. `BookColumns.priceInCents` is the generated column constant.
+That snippet is illustrative. `BookColumns.title` is the generated column constant.
 
 ### Operators
 
@@ -584,22 +572,24 @@ Sources: `BeakToOneField.options({search, filter})` uses the relationship's sear
 The list screen keeps user choices in a `BeakQueryState` and derives the spec from it. The permanent scope (`base`) is never serialized.
 
 ```dart title="packages/beak_frontend/lib/src/query/beak_query_controller.dart"
-return BeakQuerySpec(
-  table: model.table,
-  filter: BeakFilter.allOf([
-    ?base.filter,
-    ?preset?.filter,
-    for (final entry in effectiveFilters(value).entries)
-      if (entry.key != excludingFilter) entry.value,
-  ]),
-  search: value.search.trim().isEmpty || searchKeys.isEmpty
-      ? base.search
-      : BeakSearch(value.search.trim(), searchKeys),
-  sorts: value.sorts,
-  relationLoads: base.relationLoads,
-  pagination: BeakPagination(page: value.page, perPage: value.perPage),
-  withTrashed: base.withTrashed,
-);
+return base
+    .replacingFilter(
+      BeakFilter.allOf([
+        ?base.filter,
+        ?preset?.filter,
+        for (final entry in effectiveFilters(value).entries)
+          if (entry.key != excludingFilter) entry.value,
+      ]),
+    )
+    .replacingSearch(
+      value.search.trim().isEmpty || searchKeys.isEmpty
+          ? base.search
+          : BeakSearch(value.search.trim(), searchKeys),
+    )
+    .copyWith(
+      sorts: value.sorts,
+      pagination: BeakPagination(page: value.page, perPage: value.perPage),
+    );
 ```
 
 When a list declares no search fields, the search runs over the model's `searchable` columns. `BeakQueryState` rejects a page below 1, a page size below 1 and a page size above 200 (`BeakPagination.maxPerPage`). See [Filter builders](filter-builders.md) for how filter controls produce the predicates in `effectiveFilters`.

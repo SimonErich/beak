@@ -68,15 +68,15 @@ The contract has one sharp edge. `null` means anonymous, meaning no credentials 
 | Property | What it is | Why it matters |
 | --- | --- | --- |
 | Accounts | A `List<BeakUserAccount>` built at boot | No user table, no password change, no disabling an account without a deploy |
-| Password hash | HMAC-SHA256 under one shared secret | A fast hash with no per-user salt and no work factor; not a password KDF |
+| Password hash | Salted PBKDF2-HMAC-SHA256, 100,000 rounds by default, the secret mixed in as a pepper | Costs a quarter of a second per login in its own isolate; raise `iterations` for a stronger work factor (600,000 costs about 1.3 s) |
 | Login attempts | Not counted, throttled or locked out | Every attempt is a 401 line in the request log and nothing more |
 | Sessions | `InMemoryTokenSessionStore`, per process | A restart signs everyone out, and a second process does not know the first one's tokens |
 
-```dart title="packages/beak_backend/lib/src/auth/auth_router.dart"
---8<-- "packages/beak_backend/lib/src/auth/auth_router.dart:hashBeakPassword"
+```dart title="packages/beak_backend/lib/src/auth/password_hash.dart"
+--8<-- "packages/beak_backend/lib/src/auth/password_hash.dart:hashBeakPassword"
 ```
 
-Tokens themselves are sound: 256 bits from `Random.secure()`, hex-encoded, 12 hours by default (`sessionTtl`). Login compares hashes in constant time, and hashes the password even for a username that does not exist, so timing does not reveal which usernames are real. The weak parts are the accounts and the store around them.
+Tokens themselves are sound: 256 bits from `Random.secure()`, hex-encoded, 12 hours by default (`sessionTtl`). Login derives the hash in constant time, and pays one derivation even for a username that does not exist, so timing does not reveal which usernames are real. A hash an older version stored (an unsalted HMAC digest) still verifies; the sign-in then hands a fresh hash to `BeakAuthSessions.onPasswordRehash` so you can store it. Nothing throttles login attempts, so put a rate limit in front of `/api/auth/login`. The weak parts are the accounts and the store around them.
 
 For production, put the identity somewhere that already does this well and let Beak consume it. Implement `BeakAuthGuard` over your identity provider or gateway, and implement `TokenSessionStore` over shared storage if you keep Beak's own sessions:
 
@@ -152,8 +152,8 @@ That last point has a consequence. A file column with no `allowedTypes` accepts 
 
 Every driver shares one key validator, which rejects anything that could leave the storage root, and control characters, which would end an FTP command early:
 
-```dart title="packages/beak_core/lib/src/storage/beak_storage_key.dart"
---8<-- "packages/beak_core/lib/src/storage/beak_storage_key.dart:validate"
+```dart title="packages/beak_core/lib/src/storage/beak_storage_keys.dart"
+--8<-- "packages/beak_core/lib/src/storage/beak_storage_keys.dart:validate"
 ```
 
 Stored files are public by design. The local driver serves `/uploads/...` with no authentication, and the URL is the only secret. The read route, `GET /api/<table>/<column>/upload?key=`, does check the read policy and the row scope, but it hands back a URL that then works for anyone who holds it. On a private S3 bucket that URL is presigned and expires after `signedUrlLifetime` (default one hour); with `BEAK_S3_PUBLIC_BASE_URL` set, or on the local, FTP and memory drivers, it is the permanent public address. The URL in the upload response is always the plain one. Files that must stay private need a proxy in front of the driver that authorizes the read. The upload and delete routes follow the write and delete rules of `BeakPolicies`.
@@ -174,7 +174,7 @@ Response headers come from three places. `dart:io` adds `x-content-type-options:
 
 ## Errors, logs and what a response reveals
 
-The error-mapping middleware is the one catch boundary. A typed `BeakException` becomes its status and JSON body; anything else becomes an opaque 500 with the message `Internal server error.` and the request id, and the real error goes to the `onUnexpectedError` listener (stderr by default). `BeakConfigurationException` is a 500 that carries its message as written, because it names a setting the operator has to fix. `BeakInternalException` and `BeakStorageException` do not. An internal message describes a broken invariant, so the caller gets `Internal server error.`. A storage driver's message can include an endpoint or a bucket name, so the caller gets `File storage failed.`. In both cases the full message goes to `onUnexpectedError`.
+The error-mapping middleware is the one catch boundary. A typed `BeakException` becomes its status and JSON body; anything else becomes an opaque 500 with the message `Internal server error.` and the request id, and the real error goes to the `onUnexpectedError` listener (stderr by default). Three typed failures are opaque too, because their messages describe the server rather than the request. A `BeakConfigurationException` names tables, hooks and settings, so the caller gets `Server configuration error.`. An internal message describes a broken invariant, so the caller gets `Internal server error.`. A storage driver's message can include an endpoint or a bucket name, so the caller gets `File storage failed.`. Each keeps its code, and the full message goes to `onUnexpectedError`.
 
 The request log records the method, the path (without the query string), the status, the duration and the request id. It never records bodies or tokens. The probes `GET /healthz` and `GET /readyz` sit outside `/api` and outside authentication, on purpose, and a failing `/readyz` names no cause.
 
@@ -190,7 +190,7 @@ These are limits of the current implementation. Each is worth a decision before 
 | No rate limiting, on login or anywhere | Unlimited attempts | A proxy rule, or a Shelf middleware in `middleware:` |
 | A `BeakSemantic.password` column is write-only over HTTP | No response carries its stored value, and a filter, sort or aggregate over it is a `422`. The value you send on a create is stored as sent | Store a hash, never the password: hash it in your own preparer or action before it is written |
 | Unrestricted file columns keep the client's extension | See Uploads | Always set `allowedTypes` |
-| Image decoding happens on the request isolate | The header is checked first and `ImageTransformRunner` refuses more than 50 million pixels, but a large legal image still stalls the process for a moment | Set `maxSizeInBytes` and `maxDimensions`; see [Performance](performance.md) |
+| Image decoding costs memory | The header is checked first and `ImageTransformRunner` refuses more than 50 million pixels. Decoding runs off the request isolate, at most two images at a time, so a burst of large legal images queues and holds up to two decoded bitmaps (about 400 MB at the ceiling) | Set `maxSizeInBytes` and `maxDimensions`; see [Performance](performance.md) |
 | Draft persistence is plain JSON in browser storage | Anyone with the browser profile can read it | Use `BeakFormDrafts` only where that is acceptable; scope its `context` to the user and tenant, never to a token |
 
 ## Rules and limits

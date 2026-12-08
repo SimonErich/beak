@@ -102,7 +102,7 @@ Each rule names who may `read`, `write` and `delete`. Reading is any signed-in a
 --8<-- "packages/beak_backend/test/src/auth/beak_policies_handlers_test.dart:policyRules"
 ```
 
-Now the honest part about the accounts. They live in a list built at boot, the hash is one shared secret without per-user salt, sessions live in process memory and last 12 hours, and nobody throttles login attempts. That is a login for building a panel, not an account system. For production, implement `BeakAuthGuard` over your identity provider or gateway, and keep the `BeakPolicies` half exactly as it is. [Auth and policies](../backend/auth-and-policies.md) has the interface and the full limits.
+Now the honest part about the accounts. They live in a list built at boot, passwords are hashed with a per-user salt but accounts are fixed at boot, sessions live in process memory and last 12 hours, and nobody throttles login attempts. That is a login for building a panel, not an account system. For production, implement `BeakAuthGuard` over your identity provider or gateway, and keep the `BeakPolicies` half exactly as it is. [Auth and policies](../backend/auth-and-policies.md) has the interface and the full limits.
 
 Regenerate and start the API:
 
@@ -114,6 +114,7 @@ beak dev
 $ beak dev
   3 models · 2 resource classes · screens and overrides not applicable (lib/main.dart is authored)
   generated  1 of 8 files
+             lib/beak/server.g.dart
   panel      run this in another terminal:
                flutter run -d chrome
   api        starting…
@@ -345,7 +346,7 @@ void main() {
     final anonymous = BeakClient(baseUrl: api.baseUrl);
     addTearDown(anonymous.close);
     await expectLater(
-      anonymous.query('products', const ProductModel().query()),
+      anonymous.query(const ProductModel().query()),
       throwsA(isA<BeakAuthenticationException>()),
     );
   });
@@ -353,10 +354,7 @@ void main() {
   test('staff may read but not delete, managers may delete', () async {
     final staff = await ShopTestApi.start();
     addTearDown(staff.dispose);
-    final page = await staff.client.query(
-      'products',
-      const ProductModel().query(),
-    );
+    final page = await staff.client.query(const ProductModel().query());
     expect(page.items, isNotEmpty);
     final id = page.items.first['id']!.raw!;
     await expectLater(
@@ -370,10 +368,7 @@ void main() {
     );
     addTearDown(manager.dispose);
     await manager.client.delete('products', id);
-    final left = await manager.client.query(
-      'products',
-      const ProductModel().query(),
-    );
+    final left = await manager.client.query(const ProductModel().query());
     expect(left.items.map((record) => record['id']!.raw), isNot(contains(id)));
   });
 }
@@ -436,6 +431,7 @@ export HOST=127.0.0.1
 $ ./build/migrate/bundle/bin/migrate migrate
 migrated  20260926_000000_beak_commit_receipts
 migrated  20260927_000000_beak_outbox
+migrated  20261205_000000_beak_commit_receipts_created_at
 migrated  20260929_174129_create_categories_table
 migrated  20260929_174339_create_products_table
 migrated  20260929_174548_create_category_attributes_table
