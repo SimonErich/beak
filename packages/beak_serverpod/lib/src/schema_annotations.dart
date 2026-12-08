@@ -22,6 +22,32 @@ enum BeakHandling {
   custom,
 }
 
+/// An operation whose roles [ServerpodAdminModel.access] sets, in place of
+/// the area's.
+///
+/// ```dart
+/// @ServerpodAdminModel(
+///   area: 'catalog',
+///   access: {BeakAccessOperation.delete: ['catalogOwner']},
+/// )
+/// ```
+enum BeakAccessOperation {
+  /// Listing, counting, exporting and opening records.
+  read,
+
+  /// Every write: the default for [create], [update] and [delete].
+  write,
+
+  /// Creating a record, instead of [write].
+  create,
+
+  /// Changing a record and running its commands, instead of [write].
+  update,
+
+  /// Deleting a record, instead of [write].
+  delete,
+}
+
 /// Marks a `@Resource` schema class as a Serverpod model the admin exposes.
 ///
 /// The class has the Serverpod model's name and declares the fields it
@@ -95,16 +121,19 @@ final class ServerpodAdminModel {
   /// changes no field.
   final List<BeakCommand> commands;
 
-  /// Roles that replace the area's for one operation (`read`, `write`,
-  /// `create`, `update`, `delete`); all of them must be held.
-  final Map<String, List<String>> access;
+  /// Roles that replace the area's for one operation; all of them must be
+  /// held.
+  final Map<BeakAccessOperation, List<String>> access;
 
   /// Why the model is read only, or why its writes are closed.
   final String? reason;
 
-  /// The fields that identify a soft-deleted row to restore, or `null` to
-  /// detect them.
-  final List<String>? restoreKey;
+  /// The fields that identify a soft-deleted row to restore (`[#sku]`), or
+  /// `null` to detect them.
+  ///
+  /// Symbols, as `searchOn` takes them: `beak generate` writes the model's
+  /// typed field references from this class, so none exists yet to name here.
+  final List<Symbol>? restoreKey;
 }
 
 /// One server command a definition opens.
@@ -116,7 +145,11 @@ final class BeakCommand {
   /// Declares the command [name], optionally with a typed [input].
   const BeakCommand(this.name, {this.input});
 
-  /// Stable wire identity, the `BeakModelAction` name.
+  /// Stable wire identity: the `BeakModelAction` and the server handler
+  /// method `beak generate` writes take this name.
+  ///
+  /// It is a string because it declares the command rather than referring to
+  /// one: the typed action exists only once it is generated from this name.
   final String name;
 
   /// The `@CommandInput` model, or `null` for a command without input.

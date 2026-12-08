@@ -207,6 +207,11 @@ base class ServerpodResource<T, Id extends Object, Create, Update>
     return idCodec.decode(BeakValue.of(value));
   }
 
+  /// The record [value] becomes, its identity under the primary key's key.
+  ///
+  /// The identity is written under `'id'` as well, for a primary key with
+  /// another key: the panel's relation manager and relation links read a
+  /// related record's identity from `'id'`.
   BeakRecord _encode(T value) {
     final record = codec.encode(value);
     final id = idCodec.encode(identify(value));
@@ -316,7 +321,10 @@ base class ServerpodResource<T, Id extends Object, Create, Update>
 }
 
 /// Fails explicitly when a resource has no corresponding domain operation.
+///
+/// A [BeakConfigurationException]: the input is not at fault, the resource
+/// binds no callback for [operation].
 Never unsupportedServerpodOperation(String resource, String operation) =>
-    throw BeakValidationException(
+    throw BeakConfigurationException(
       'Resource "$resource" does not support $operation.',
     );

@@ -2,7 +2,7 @@
 /// `beak generate`.
 ///
 /// One import gives a definitions package `@Resource`, `@Column`, the
-/// relationship annotations and `@ServerpodModel`:
+/// relationship annotations and `@ServerpodAdminModel`:
 ///
 /// ```dart
 /// import 'package:beak_core/beak_core.dart';

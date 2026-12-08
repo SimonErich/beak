@@ -87,11 +87,11 @@ void main() {
       );
       expect(
         () => source.delete('users', id),
-        throwsA(isA<BeakValidationException>()),
+        throwsA(isA<BeakConfigurationException>()),
       );
       expect(
         () => source.restore('users', id),
-        throwsA(isA<BeakValidationException>()),
+        throwsA(isA<BeakConfigurationException>()),
       );
       expect(await source.getOne('users', id), isNull);
       expect(source.binding('users').operations, {
@@ -109,8 +109,43 @@ void main() {
         () => source.detach('users', id, 'roles', [id]),
       ];
       for (final run in unsupported) {
-        await expectLater(run(), throwsA(isA<BeakValidationException>()));
+        await expectLater(
+          run(),
+          throwsA(
+            isA<BeakConfigurationException>().having(
+              (error) => error.message,
+              'message',
+              startsWith('Resource "users" does not support '),
+            ),
+          ),
+        );
       }
+    },
+  );
+
+  test(
+    'a record carries its identity under its primary key and under "id"',
+    () async {
+      const keyed = ServerpodModel(
+        resource: 'accounts',
+        columns: [BeakStringColumn(key: 'name', label: 'Name')],
+        primaryKey: BeakStringColumn(key: 'accountId', label: 'Account'),
+        displayColumn: BeakStringColumn(key: 'name', label: 'Name'),
+      );
+      final source = ServerpodResource<_User, UuidValue, Never, Never>(
+        model: keyed,
+        codec: const _NameCodec(),
+        idCodec: ServerpodCodecs.uuid,
+        identify: (user) => user.id,
+        query: (_) async =>
+            const BeakPage(items: [], total: 0, page: 1, perPage: 20),
+        get: (requested) async => _User(requested, 'Ada'),
+      ).dataSource;
+
+      final record = await source.getOne('accounts', id);
+
+      expect(record?['accountId']?.raw, id.uuid);
+      expect(record?['id']?.raw, id.uuid);
     },
   );
 
@@ -327,6 +362,19 @@ final class _UserCodec extends ServerpodCodec<_User> {
   @override
   _User decode(BeakRecord value) => _User(
     ServerpodCodecs.uuid.decode(value['id']),
+    ServerpodCodecs.string.decode(value['name']),
+  );
+}
+
+/// Encodes no identity, so the resource alone writes it.
+final class _NameCodec extends ServerpodCodec<_User> {
+  const _NameCodec();
+  @override
+  BeakRecord encode(_User value) =>
+      BeakRecord(values: {'name': ServerpodCodecs.string.encode(value.name)});
+  @override
+  _User decode(BeakRecord value) => _User(
+    ServerpodCodecs.uuid.decode(value['accountId']),
     ServerpodCodecs.string.decode(value['name']),
   );
 }

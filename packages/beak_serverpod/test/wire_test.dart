@@ -160,7 +160,7 @@ void main() {
         httpClient: client,
       );
       await expectLater(
-        beak.query('book', const BeakQuerySpec(table: 'book')),
+        beak.query(const BeakQuerySpec(table: 'book')),
         throwsA(
           isA<BeakAuthorizationException>().having(
             (e) => e.message,
@@ -184,7 +184,7 @@ void main() {
           ),
         );
         await expectLater(
-          typed.query('book', const BeakQuerySpec(table: 'book')),
+          typed.query(const BeakQuerySpec(table: 'book')),
           throwsA(matcher),
           reason: '$status',
         );

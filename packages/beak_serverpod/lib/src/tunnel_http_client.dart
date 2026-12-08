@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:beak_core/beak_core.dart' show BeakErrorCode;
 import 'package:http/http.dart' as http;
 
 import 'wire.dart';
@@ -85,7 +86,7 @@ base class BeakTunnelHttpClient extends http.BaseClient {
                 'content-type': 'application/json; charset=utf-8',
               },
               body: jsonEncode({
-                'code': _codeFor(statusCode),
+                'code': _codeFor(statusCode).wireName,
                 'message': message,
               }),
             ),
@@ -109,12 +110,12 @@ base class BeakTunnelHttpClient extends http.BaseClient {
     );
   }
 
-  static String _codeFor(int statusCode) => switch (statusCode) {
-    401 => 'authentication',
-    403 => 'authorization',
-    404 => 'not_found',
-    409 => 'conflict',
-    413 => 'payload_too_large',
-    _ => 'transport',
+  static BeakErrorCode _codeFor(int statusCode) => switch (statusCode) {
+    401 => BeakErrorCode.authentication,
+    403 => BeakErrorCode.authorization,
+    404 => BeakErrorCode.notFound,
+    409 => BeakErrorCode.conflict,
+    413 => BeakErrorCode.payloadTooLarge,
+    _ => BeakErrorCode.transport,
   };
 }
