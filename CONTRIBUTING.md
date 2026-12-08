@@ -23,10 +23,15 @@ Coding agents: [AGENTS.md](AGENTS.md) is the short version of these rules, plus 
 
 Beak is a Melos monorepo:
 
-- `packages/beak_*` — the framework (core, backend, frontend, storage drivers,
-  image, CLI).
+- `packages/beak` and `packages/beak_*` — the framework: the `beak` umbrella an
+  app depends on, core, backend, frontend, CLI, the test kits (`beak_test`,
+  `beak_test_flutter`), image, the storage drivers, the Gabel theme and the four
+  Serverpod packages. The [package table in the README](README.md#packages) says
+  what each one is.
 - `examples/*` — the demo projects (models, server, Flutter panel) and the E2E
-  acceptance suites. `examples/clean_beak_config` is the worked example the tutorial builds.
+  acceptance suites: `quickstart`, `clean_beak_config` (the worked example the
+  tutorial builds), `foodio-adminpanel`, `showcase`, and `serverpod`, a
+  Serverpod 4 workspace outside the Melos scope with two CI jobs of its own.
 - `packages/worm*` — the **vendored** worm ORM and its drivers. These are
   consumed as path dependencies and are *not* in the Melos scope, so
   `melos run analyze` and `melos run test` skip them. They are still edited
@@ -34,14 +39,14 @@ Beak is a Melos monorepo:
   keep such a change small, say in the PR why Beak needed it, and run
   `melos run test-worm`, which CI runs too.
 
-`beak_frontend` and `beak` reference **`obers_ui`** by pinned git commit, so
-`melos bootstrap` fetches it and a plain clone of this repo is all you need. If
-your change spans both repositories, clone obers_ui beside this one and run
-`melos run link-obers-ui` to swap the pin for your working copy, and
-`melos run unlink-obers-ui` to switch back. Unlink before you commit: linked
-example lockfiles record a path into your sibling checkout. (Melos 6.3.3 appends
-`-- --unlink` to the end of the whole script, so `link-obers-ui -- --unlink`
-cannot unlink.)
+`beak`, `beak_frontend`, `beak_theme_gabel` and `beak_test_flutter` reference
+**`obers_ui`** by pinned git commit, so `melos bootstrap` fetches it and a plain
+clone of this repo is all you need. If your change spans both repositories,
+clone obers_ui beside this one and run `melos run link-obers-ui` to swap the pin
+for your working copy, and `melos run unlink-obers-ui` to switch back. Unlink
+before you commit: linked example lockfiles record a path into your sibling
+checkout. (Melos 6.3.3 appends `-- --unlink` to the end of the whole script, so
+`link-obers-ui -- --unlink` cannot unlink.)
 
 ## Setup
 
@@ -52,8 +57,9 @@ melos bootstrap                      # resolve every package
 # 2. Local services (Postgres + MinIO) — waits for health, inits the bucket:
 melos run up
 
-# 3. Environment file for the reference server / integration tests:
-cp .env.example .env
+# 3. Optional, for a Beak server you run against those services. It reads
+#    .env from its working directory, so copy the settings there:
+cp .env.example path/to/server/.env
 ```
 
 Local dev ports are remapped so they don't collide with default installs
@@ -71,7 +77,7 @@ published on `127.0.0.1` only, because the credentials are throwaways:
 
 ## The gate (Definition of Done)
 
-Every change must keep all four green, run from the repo root:
+Every change must keep all six green, run from the repo root:
 
 ```bash
 melos run analyze        # 0 issues, plus the repo guards and docs checks
@@ -128,8 +134,13 @@ rationale.
   `fix(beak_backend): map malformed spec bodies to 422`.
 - Keep PRs focused; describe the change and how you verified it. New behavior
   needs tests; changed behavior needs updated tests.
-- Ensure the full gate is green locally before opening the PR — CI runs the same
-  four commands.
+- Ensure the full gate is green locally before opening the PR. CI
+  (`.github/workflows/ci.yaml`) runs the same six commands, and adds release
+  web builds of every Beak-only example, an install smoke test (install the CLI
+  from source, `beak create`, `beak prepare`) and the two jobs that gate the
+  Serverpod workspace in `examples/serverpod`. A change to the docs also runs
+  `.github/workflows/docs.yml`, which builds the site with `mkdocs build
+  --strict`.
 
 We recommend protecting `main` with required status checks (analyze, format,
 test, coverage) and a linear history.

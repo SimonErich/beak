@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/SimonErich/beak/actions/workflows/ci.yaml/badge.svg)](https://github.com/SimonErich/beak/actions/workflows/ci.yaml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-![Dart](https://img.shields.io/badge/Dart-%5E3.11-0175C2?logo=dart)
+![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart)
 ![Flutter](https://img.shields.io/badge/Flutter-%3E%3D3.44-02569B?logo=flutter)
 
 Beak is the toolbox for the admin panel that almost every Dart or Flutter app
@@ -13,14 +13,10 @@ and the CSV export. The panel is built on obers_ui with no Material, and nobody
 writes an endpoint, a string field reference or a `dynamic`.
 
 > [!IMPORTANT]
-> Beak is pre-1.0 and `0.9.0` is not tagged yet, so two things are rough today.
-> A plain `beak create` pins `ref: v0.9.0`, which `pub get` cannot resolve until
-> the tag exists: use `beak create --beak-path <repo root of a checkout>` (an
-> absolute path, and `packages/beak` is appended) or `--beak-ref <branch>`.
-> And the panel needs an obers_ui commit that is not pushed yet: the pin in the
-> pubspecs is older than the code, so a project resolved from it does not compile
-> `beak_frontend`. [Getting it running today](#getting-it-running-today) says what
-> works meanwhile.
+> Beak is pre-1.0 and `0.9.0` is not tagged yet. A plain `beak create` pins
+> `ref: v0.9.0`, which `pub get` cannot resolve until the tag exists: use
+> `beak create --beak-path <repo root of a checkout>` (an absolute path, and
+> `packages/beak` is appended) or `--beak-ref <branch>`.
 
 ## One definition
 
@@ -147,33 +143,6 @@ wiring and serves the API on `:8080`; the panel is the `flutter run` line it
 prints, in a second terminal. Set `DATABASE_URL` for Postgres instead of the
 SQLite file. `beak doctor` checks the setup.
 
-### Getting it running today
-
-The server side needs nothing from obers_ui: `beak create`, `beak prepare`,
-`beak migrate` and `beak dev` (the API) work as shown above, and `beak_core`,
-`beak_backend` and `beak_cli` do not depend on it. The panel does, because
-`beak_frontend` builds on obers_ui components (`OiFilterChip`, `OiPageLayout`,
-`OiCapacityIndicator` and more) that the pinned commit lacks and that no public
-obers_ui commit has yet. Until obers_ui publishes them and the pin moves, the
-panel compiles only against an obers_ui checkout that already has them.
-
-If you have one, put it next to the project, add a `pubspec_overrides.yaml`
-beside its `pubspec.yaml` and run `flutter pub get`:
-
-```yaml
-dependency_overrides:
-  obers_ui:
-    path: ../obers_ui
-  obers_ui_autoforms:
-    path: ../obers_ui/packages/obers_ui_autoforms
-  obers_ui_charts:
-    path: ../obers_ui/packages/obers_ui_charts
-```
-
-With that in place a fresh `beak create` project passes its own `flutter test`.
-Inside this repository `melos run link-obers-ui` does the same for every package
-and example.
-
 ## Packages
 
 An app depends on one package, `beak`. The rest is what it is built from, and a
@@ -185,8 +154,9 @@ few opt-in extras.
 | [`beak_core`](packages/beak_core) | Pure Dart: the schema annotations, typed columns and rules, relationships, the serializable `BeakQuerySpec`, the storage abstraction, the `BeakDataSource` seam, and the docs bundle agents read. |
 | [`beak_backend`](packages/beak_backend) | The Shelf server: generated CRUD, query, relation, aggregate and summary endpoints, graph commits with an outbox, uploads, auth, export, and the typed deny-by-default policy DSL. Over the worm ORM. |
 | [`beak_frontend`](packages/beak_frontend) | The Flutter panel: `BeakPanel`, tables, forms, wizards, detail pages, blocks and charts on obers_ui. HookWidget, Signals, GetIt, go_router. |
-| [`beak_cli`](packages/beak_cli) | The `beak` command: `create`, `init`, `prepare`, `dev`, `migrate`, `seed`, `introspect`, `eject`, `doctor`, `agents`, `docs`, `make:*`. |
+| [`beak_cli`](packages/beak_cli) | The `beak` command: `create`, `init`, `prepare`, `generate`, `dev`, `migrate`, `seed`, `introspect`, `eject`, `doctor`, `agents`, `docs`, `make:resource`, `make:definition`, `make:migration`. |
 | [`beak_test`](packages/beak_test) | `InMemoryBeakDataSource`, `BeakRecordingDataSource`, the executable data-source contract, record factories. |
+| [`beak_test_flutter`](packages/beak_test_flutter) | Flutter-side test helpers: the route sweep that mounts a panel and visits every visible screen at phone and desktop widths. |
 | [`beak_image`](packages/beak_image) | The image transform runner behind image columns. |
 | [`beak_storage_s3`](packages/beak_storage_s3), [`beak_storage_ftp`](packages/beak_storage_ftp) | Storage drivers for S3 or MinIO and for FTP. `memory` and `local` ship in `beak_core`. |
 | [`beak_theme_gabel`](packages/beak_theme_gabel) | The official Gabel theme: tokens, type ramp, component themes, icons and the Mona Sans and JetBrains Mono fonts. Opt in with `theme: GabelTheme()`. |
@@ -261,10 +231,11 @@ $ beak agents --check  # exit 1 while any of it is out of date, write nothing
 
 The docs bundle ships inside `beak_core` (`doc/agent-docs`, built by
 `melos run agent-docs`) with `ai-index.md` as the entry point that routes a task
-to a page and lists the APIs an agent probably remembers wrong. Eight workflow
-skills come with it: `beak-add-resource`, `beak-evolve-schema`,
-`beak-adopt-database`, `beak-add-business-rule`, `beak-secure-api`,
-`beak-upgrade`, `beak-frontend-build-screens` and `beak-serverpod-setup`. The
+to a page and lists the APIs an agent probably remembers wrong. The workflow
+skills ship inside the packages that own them (`packages/beak/skills`,
+`packages/beak_frontend/skills` and `packages/beak_serverpod/skills`), and
+`beak agents` installs those of every Beak package the project resolves;
+[Set up your agent](https://simonerich.github.io/beak/ai/setup/) covers them. The
 published site serves [`/llms.txt`](https://simonerich.github.io/beak/llms.txt),
 `/llms-full.txt` and a Markdown twin of every page. This repository has its own
 [AGENTS.md](AGENTS.md) for contributors.
@@ -290,7 +261,7 @@ file a page quotes, or this changelog, run `melos run agent-docs` and commit the
 bundle; `melos run check-agent-docs` fails when it is stale.
 
 `beak`, `beak_frontend`, `beak_theme_gabel` and `beak_test_flutter` depend on
-obers_ui by pinned git commit (`2cecec0f724cfc0b2cdd36aae46396960008f80e`), so
+obers_ui by pinned git commit (`2b99629135f1939567fc5e2351824196d86c4c34`), so
 `melos bootstrap` needs that commit to be fetchable from
 `github.com/SimonErich/obers_ui`. It is, and it carries the components the panel
 uses. To develop against a local checkout instead (`../obers_ui`), run:

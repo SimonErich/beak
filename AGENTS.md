@@ -25,10 +25,13 @@ reading.
 | packages/beak_cli | The `beak` CLI, including `beak agents` and `beak docs` |
 | packages/beak_serverpod* | The Serverpod bridge: wire types, server engine, Flutter client and auth, generator |
 | packages/beak_test, beak_image, beak_storage_* | Testing toolkit, image transforms, storage drivers |
+| packages/beak_test_flutter | Flutter test helpers: the route sweep that visits every visible screen of a panel at phone and desktop widths |
 | packages/beak_theme_gabel | The official Gabel theme (`GabelTheme`) with its fonts. Opt-in: `beak` does not depend on it |
 | packages/worm* | Vendored ORM, outside the melos scope (`melos run test-worm`) |
 | examples/quickstart | Byte-identical to `beak create quickstart` (`quickstart_parity_test`) |
 | examples/clean_beak_config | The golden-path shop the docs quote |
+| examples/foodio-adminpanel | The Gabel food-ordering admin: composed lists, wizard, documents, durable effects, its own theme |
+| examples/showcase | Every block type, column kind and relationship kind, with tests that fail when Beak grows one it does not show |
 | examples/serverpod | A real Serverpod 4 workspace with exact serverpod pins. Melos ignores it: run its tests by hand |
 | docs/ | MkDocs source. `docs/_internal` and `docs/_agents` are unpublished |
 | tool/ | The gates |
